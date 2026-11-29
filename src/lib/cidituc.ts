@@ -197,6 +197,24 @@ export function personaDeRespuesta(cuerpo: unknown): PersonaCidituc | null {
   };
 }
 
+/**
+ * La clave con la que se reconoce a una persona entre las fichas: su DNI, sólo
+ * dígitos y sin ceros adelante.
+ *
+ * CiDiTuc manda el **CUIL** —11 dígitos: el prefijo, el DNI completado con
+ * ceros a 8 y el dígito verificador—, pero el padrón de Feria Digital guarda el
+ * **DNI**, de 7 u 8. Comparados tal cual no coinciden nunca, y un feriante del
+ * padrón que entraba con CiDiTuc terminaba en la encuesta, a punto de
+ * duplicar su ficha (visto el 29/11/2026: las cuatro cuentas de CiDiTuc tenían
+ * CUIL; las 989 fichas del padrón, DNI). Las fichas creadas desde la encuesta
+ * guardan el CUIL, así que la misma clave se saca de los dos lados.
+ */
+export function claveDeDocumento(documento: string): string {
+  const digitos = documento.replace(/\D/g, "");
+  const dni = digitos.length === 11 ? digitos.slice(2, 10) : digitos;
+  return dni.replace(/^0+/, "");
+}
+
 export type MotivoFallo = "sin-perfil" | "token-invalido" | "sin-documento";
 
 export type ResultadoPerfil =

@@ -1,11 +1,40 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  claveDeDocumento,
   mismoEstado,
   nuevoEstado,
   personaDeRespuesta,
   urlDeIngreso,
 } from "@/lib/cidituc";
+
+// Documentos inventados: ninguno es de una persona real.
+describe("claveDeDocumento", () => {
+  it("saca el DNI del CUIL que manda CiDiTuc", () => {
+    expect(claveDeDocumento("20123456781")).toBe("12345678");
+  });
+
+  it("con un DNI de 7 cifras, el CUIL trae un cero que no cuenta", () => {
+    // CUIL 27-05123456-x contra el DNI 5123456 del padrón.
+    expect(claveDeDocumento("27051234564")).toBe("5123456");
+    expect(claveDeDocumento("5123456")).toBe("5123456");
+  });
+
+  it("el DNI del padrón queda igual, y el CUIL de la misma persona coincide", () => {
+    expect(claveDeDocumento("12345678")).toBe(claveDeDocumento("23123456789"));
+  });
+
+  it("ignora puntos, guiones y espacios", () => {
+    expect(claveDeDocumento("12.345.678")).toBe("12345678");
+    expect(claveDeDocumento("20-12345678-1")).toBe("12345678");
+    expect(claveDeDocumento(" 012345678 ")).toBe("12345678");
+  });
+
+  it("sin dígitos no hay clave", () => {
+    expect(claveDeDocumento("")).toBe("");
+    expect(claveDeDocumento("sin dni")).toBe("");
+  });
+});
 
 describe("urlDeIngreso", () => {
   const url = urlDeIngreso("abc123");

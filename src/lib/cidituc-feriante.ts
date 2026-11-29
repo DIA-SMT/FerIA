@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { abrirSesion } from "@/lib/auth/sesion";
 import { prisma } from "@/lib/db";
-import type { PersonaCidituc } from "@/lib/cidituc";
+import { claveDeDocumento, type PersonaCidituc } from "@/lib/cidituc";
 
 /**
  * De una identidad de CiDiTuc a una sesión de FerIA.
@@ -37,22 +37,35 @@ interface FichaMinima {
 /**
  * Busca la ficha del feriante por documento.
  *
- * La comparación normaliza a dígitos de los dos lados porque el padrón
- * importado y el registro a mano guardan el DNI como vino escrito: «20.123.456»
- * y «20123456» son la misma persona y un `=` no los ve iguales.
+ * Se compara por `claveDeDocumento` de los dos lados: el DNI sin puntos ni
+ * ceros adelante, sacado del CUIL cuando el documento lo es. CiDiTuc manda el
+ * CUIL, el padrón tiene el DNI, y el registro a mano lo guardaba como vino
+ * escrito («20.123.456»). El SQL repite la regla de `claveDeDocumento`; si
+ * cambia una, cambia la otra.
  *
- * Si alguien tuviera dos fichas con el mismo documento —dos emprendimientos—
- * se engancha una sola, la que ya tenga cuenta o, si ninguna la tiene, la más
- * antigua. La otra la reasigna la Dirección a mano; es un caso raro y adivinar
- * sería peor.
+ * Si alguien tiene dos fichas con el mismo documento —dos emprendimientos; en
+ * el padrón son 78 personas— se engancha una sola, la que ya tenga cuenta o,
+ * si ninguna la tiene, la más antigua: una cuenta tiene una sola ficha. La otra
+ * la reasigna la Dirección a mano; adivinar sería peor.
  */
-async function fichaPorDocumento(
+// Exportada para poder probarla contra la base sin pasar por el ingreso.
+export async function fichaPorDocumento(
   documento: string,
 ): Promise<FichaMinima | null> {
+  const clave = claveDeDocumento(documento);
+  if (!clave) return null;
+
   const filas = await prisma.$queryRaw<FichaMinima[]>`
     SELECT id, "usuarioId"
-    FROM vendedores
-    WHERE regexp_replace(coalesce(dni, ''), '[^0-9]', '', 'g') = ${documento}
+    FROM (
+      SELECT id, "usuarioId", "creadoEn",
+             regexp_replace(coalesce(dni, ''), '[^0-9]', '', 'g') AS digitos
+      FROM vendedores
+    ) AS fichas
+    WHERE ltrim(
+      CASE WHEN length(digitos) = 11 THEN substr(digitos, 3, 8) ELSE digitos END,
+      '0'
+    ) = ${clave}
     ORDER BY ("usuarioId" IS NULL), "creadoEn" ASC
     LIMIT 1
   `;
