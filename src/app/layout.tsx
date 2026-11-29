@@ -75,6 +75,13 @@ export const metadata: Metadata = {
   description:
     "Conocé las ferias de artesanos, emprendedores y gastronómicas de San Miguel de Tucumán. Recorré los stands online y contactá directamente a cada feriante.",
   applicationName: "Ferias Municipales SMT",
+  // Agregado al inicio del iPhone: abre sin la barra de Safari y con este
+  // nombre debajo del ícono (el manifiesto lo dice para Android).
+  appleWebApp: {
+    capable: true,
+    title: "Ferias SMT",
+    statusBarStyle: "default",
+  },
   authors: [{ name: "Municipalidad de San Miguel de Tucumán" }],
   keywords: [
     "ferias",
@@ -134,6 +141,18 @@ aplicar();
 m.addEventListener("change",function(){if(!elegido())aplicar();});
 }catch(e){}})();`;
 
+/**
+ * Atrapa el aviso de Android de que el sitio se puede instalar
+ * (`beforeinstallprompt`) y lo guarda para el botón «Agregar al inicio» (ver
+ * `agregar-al-inicio.tsx`). Va acá porque el aviso puede llegar antes de que
+ * cargue React, y si nadie lo escucha se pierde. `preventDefault` saca el
+ * cartelito automático de Chrome: el botón es la puerta.
+ */
+const SCRIPT_INSTALAR = `(function(){try{
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__fsInstalar=e;window.dispatchEvent(new Event("fs-instalable"));});
+window.addEventListener("appinstalled",function(){window.__fsInstalar=null;});
+}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // El script de arriba cambia la clase de <html> antes de hidratar: sin
@@ -144,7 +163,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        <script
+          dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA + SCRIPT_INSTALAR }}
+        />
       </head>
       <body className="min-h-dvh">{children}</body>
     </html>

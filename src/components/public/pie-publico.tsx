@@ -5,6 +5,7 @@ import {
   DialogoTerminos,
 } from "@/components/public/dialogo-terminos";
 import { TerminosContenido } from "@/components/public/terminos-contenido";
+import { EnlaceAgregarAlInicio } from "@/components/ui/agregar-al-inicio";
 import { IconoInfo } from "@/components/ui/iconos";
 import { LogoMunicipal } from "@/components/ui/logo-municipal";
 
@@ -60,6 +61,9 @@ export function PiePublico() {
               La plataforma oficial de las ferias itinerantes. Conocé a los
               feriantes, recorré sus stands online y contactalos directamente.
             </p>
+
+            {/* Sólo en el celular, y no si ya se abrió desde el ícono. */}
+            <EnlaceAgregarAlInicio className="mt-6" />
 
             {/* Autoría: es la firma del equipo que construyó la plataforma, no
                 letra chica legal, así que va con la marca. Abajo a la derecha

@@ -567,3 +567,32 @@ export function IconoTrompo(props: PropsIcono) {
     </Base>
   );
 }
+
+export function IconoCelular(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" />
+    </Base>
+  );
+}
+
+/** El «Compartir» del iPhone: una caja con una flecha hacia arriba. */
+export function IconoCompartirIos(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M12 14V3.5M8.5 7L12 3.5 15.5 7" />
+      <path d="M8 10H6.5A1.5 1.5 0 005 11.5v8A1.5 1.5 0 006.5 21h11a1.5 1.5 0 001.5-1.5v-8a1.5 1.5 0 00-1.5-1.5H16" />
+    </Base>
+  );
+}
+
+/** El «Agregar a inicio» del iPhone: un más dentro de un cuadrado. */
+export function IconoAgregarAInicio(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </Base>
+  );
+}

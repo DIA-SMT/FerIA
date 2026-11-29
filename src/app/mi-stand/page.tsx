@@ -4,6 +4,7 @@ import {
   VistaStand,
   type ParticipacionVistaStand,
 } from "@/components/public/vista-stand";
+import { TarjetaAgregarAlInicio } from "@/components/ui/agregar-al-inicio";
 import { Alerta } from "@/components/ui/alerta";
 import { AvisoDeLlegada } from "@/components/ui/aviso-flotante";
 import {
@@ -343,6 +344,9 @@ export default async function PaginaMiStand({
         )}
 
         <LineaDeInteres resumen={interes} />
+
+        {/* Sólo en el celular, hasta que la agrega o dice «Ahora no». */}
+        <TarjetaAgregarAlInicio />
       </div>
 
       <VistaStand
