@@ -42,9 +42,17 @@ import { hayCanon } from "@/lib/modulo-canon";
  * de promedio) y fue el único que respetó la regla de no usar markdown más
  * allá de los enlaces: Sonnet metió negritas igual. Para un endpoint público,
  * gana Flash.
+ *
+ * El 29/11/2026 se pasó de `gemini-2.5-flash` a `gemini-3-flash-preview`:
+ * OpenRouter daba de baja el 2.5 el 1/12. Se midieron tres reemplazos con las
+ * mismas baterías (público, cálculo de precios y panel): el 3.1 Flash Lite
+ * sumó mal el costo de cada unidad y el 3.5 Flash Lite cerró la cuenta sin
+ * tener las horas de trabajo; el 3 Flash hizo la cuenta bien, con todos los
+ * botones, y rechaza lo mismo que el anterior. Cuesta ~1,6 veces más
+ * (US$ 0,50 / 3,00 por millón) y tarda ~3 s en vez de ~1,5.
  */
 export const MODELO_ASISTENTE_POR_DEFECTO =
-  process.env.OPENROUTER_MODELO_ASISTENTE ?? "google/gemini-2.5-flash";
+  process.env.OPENROUTER_MODELO_ASISTENTE ?? "google/gemini-3-flash-preview";
 
 /** Un turno de la conversación, como lo maneja el widget. */
 export interface TurnoAsistente {
