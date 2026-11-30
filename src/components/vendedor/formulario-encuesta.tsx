@@ -216,7 +216,7 @@ export function FormularioEncuesta({
       <Tarjeta>
         <TarjetaEncabezado
           titulo="¿Querés estar en una feria presencial?"
-          descripcion="Es opcional. Podés tener tu stand online y pedir una feria después, o no pedir ninguna."
+          descripcion="Es opcional. Podés tener tu stand online y anotarte en una feria después, o en ninguna."
         />
         <TarjetaCuerpo className="space-y-4">
           <Campo htmlFor="feriaId" etiqueta="Feria" errores={errores?.feriaId}>

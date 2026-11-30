@@ -73,37 +73,103 @@ export function abreEnFecha(edicion: EdicionConHorario, fecha: Date): boolean {
 /** Hasta cuántos días hacia adelante busca la portada las próximas fechas. */
 export const DIAS_DE_AGENDA = 60;
 
+/** Una tarjeta de la agenda de la portada. */
+export interface TarjetaDeAgenda<E> {
+  edicion: E;
+  /** El próximo día que abre, de hoy en adelante. */
+  desde: Date;
+  /**
+   * El último día del evento, si es corto: el mismo `desde` en una edición de
+   * un solo día y en las largas, que siguen abriendo semana tras semana.
+   */
+  hasta: Date;
+}
+
+/** El primer día que abre la edición, de `hoy` en adelante, o `null`. */
+function proximaFecha(
+  edicion: EdicionConHorario,
+  hoy: Date,
+  dias: number,
+): Date | null {
+  for (let i = 0; i <= dias; i++) {
+    const fecha = new Date(hoy.getTime() + i * UN_DIA);
+    if (abreEnFecha(edicion, fecha)) return fecha;
+  }
+  return null;
+}
+
 /**
- * Las tarjetas de ferias de la portada: una por feria y por día, de hoy en
- * adelante.
+ * El último día que abre un evento corto, el que termina dentro de la semana
+ * que arranca en `desde`: un fin de semana, un fin de semana largo, unos días
+ * seguidos. En una edición larga es `desde`, porque un rango hasta la semana
+ * que viene daría a entender que ahí termina.
+ */
+function finDelEvento(edicion: EdicionConHorario, desde: Date): Date {
+  if (edicion.fechaFin.getTime() > desde.getTime() + 6 * UN_DIA) return desde;
+  let hasta = desde;
+  for (
+    let fecha = new Date(desde.getTime() + UN_DIA);
+    fecha.getTime() <= edicion.fechaFin.getTime();
+    fecha = new Date(fecha.getTime() + UN_DIA)
+  ) {
+    if (abreEnFecha(edicion, fecha)) hasta = fecha;
+  }
+  return hasta;
+}
+
+/**
+ * Una tarjeta por edición que abre algún día entre `hoy` y `dias` días
+ * después, ordenadas por el próximo día que abren. Las ediciones que no abren
+ * en ese plazo quedan afuera.
  *
- * Primero, lo que queda de esta semana. Si esta semana ya no queda nada, las
- * próximas fechas que haya, y `deEstaSemana` en false para que el título no
- * diga «de esta semana». Hasta el 26/11/2026 mostraba la semana entera desde
- * el lunes: un jueves aparecían las ferias del lunes, ya terminadas, y nada
- * de lo que venía.
+ * La usan la portada (`agendaDeLaPortada`) y «Mis ferias» del feriante.
+ */
+export function tarjetasDeAgenda<E extends EdicionConHorario>(
+  hoy: Date,
+  ediciones: E[],
+  dias: number,
+): TarjetaDeAgenda<E>[] {
+  return (
+    ediciones
+      .flatMap((edicion) => {
+        const desde = proximaFecha(edicion, hoy, dias);
+        return desde
+          ? [{ edicion, desde, hasta: finDelEvento(edicion, desde) }]
+          : [];
+      })
+      // `sort` es estable: el mismo día quedan en el orden en que vinieron.
+      .sort((a, b) => a.desde.getTime() - b.desde.getTime())
+  );
+}
+
+/**
+ * Las tarjetas de ferias de la portada: una por edición, ordenadas por el
+ * próximo día que abren.
+ *
+ * Hasta el 30/11/2026 era una por edición y por día, y una feria de sábado y
+ * domingo salía en dos tarjetas iguales salvo por la fecha. Ahora es una sola,
+ * con los dos días en el taco.
+ *
+ * Primero, lo que arranca esta semana. Si esta semana ya no queda nada, las
+ * próximas que haya, y `deEstaSemana` en false para que el título no diga «de
+ * esta semana». Hasta el 26/11/2026 mostraba la semana entera desde el lunes:
+ * un jueves aparecían las ferias del lunes, ya terminadas, y nada de lo que
+ * venía.
  *
  * Es genérica para que la portada pueda traer de cada edición las columnas que
  * necesita mostrar —el nombre de la feria, su slug, su foto— sin que esto las
- * conozca. Acá sólo se decide qué día abre cada cual.
+ * conozca. Acá sólo se decide qué días abre cada cual.
  */
 export function agendaDeLaPortada<E extends EdicionConHorario>(
   hoy: Date,
   ediciones: E[],
   maximo: number,
-): { deEstaSemana: boolean; tarjetas: Array<{ fecha: Date; edicion: E }> } {
+): { deEstaSemana: boolean; tarjetas: TarjetaDeAgenda<E>[] } {
   const domingo = (semanaDe(hoy)[6] as Date).getTime();
-  const tarjetas = Array.from(
-    { length: DIAS_DE_AGENDA + 1 },
-    (_, i) => new Date(hoy.getTime() + i * UN_DIA),
-  ).flatMap((fecha) =>
-    ediciones
-      .filter((edicion) => abreEnFecha(edicion, fecha))
-      .map((edicion) => ({ fecha, edicion })),
-  );
+  const tarjetas = tarjetasDeAgenda(hoy, ediciones, DIAS_DE_AGENDA);
 
   const deEstaSemana = tarjetas.filter(
-    (tarjeta) => tarjeta.fecha.getTime() <= domingo,
+    (tarjeta) => tarjeta.desde.getTime() <= domingo,
   );
   return deEstaSemana.length > 0
     ? { deEstaSemana: true, tarjetas: deEstaSemana.slice(0, maximo) }
@@ -142,6 +208,58 @@ export function etiquetaDeFecha(fecha: Date): {
     dia: NOMBRES_CORTOS[diaDeFecha(fecha)].toUpperCase(),
     numero: fecha.getUTCDate(),
     mes: MESES_CORTOS[fecha.getUTCMonth()] as string,
+  };
+}
+
+const MESES_LARGOS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/**
+ * «Del 30 de noviembre al 6 de diciembre», o «Del 7 al 13 de diciembre»: la
+ * semana de `fecha`, de lunes a domingo, sin el año.
+ */
+export function rangoDeLaSemana(fecha: Date): string {
+  const semana = semanaDe(fecha);
+  const lunes = semana[0] as Date;
+  const domingo = semana[6] as Date;
+  const mesFin = MESES_LARGOS[domingo.getUTCMonth()];
+  if (lunes.getUTCMonth() === domingo.getUTCMonth()) {
+    return `Del ${lunes.getUTCDate()} al ${domingo.getUTCDate()} de ${mesFin}`;
+  }
+  const mesInicio = MESES_LARGOS[lunes.getUTCMonth()];
+  return `Del ${lunes.getUTCDate()} de ${mesInicio} al ${domingo.getUTCDate()} de ${mesFin}`;
+}
+
+/**
+ * El taco de una tarjeta de la agenda: un día, «SÁB · 5 · DIC», o un evento de
+ * varios, «5–6 · DIC» (o «30–1 · NOV–DIC»). En el de varios no van los
+ * nombres de los días: ya los dice el horario de la tarjeta, «Sáb y Dom».
+ */
+export function etiquetaDeTarjeta(
+  desde: Date,
+  hasta: Date,
+): { dia: string | null; numero: string; mes: string } {
+  const inicio = etiquetaDeFecha(desde);
+  if (hasta.getTime() === desde.getTime()) {
+    return { ...inicio, numero: String(inicio.numero) };
+  }
+  const fin = etiquetaDeFecha(hasta);
+  return {
+    dia: null,
+    numero: `${inicio.numero}–${fin.numero}`,
+    mes: inicio.mes === fin.mes ? inicio.mes : `${inicio.mes}–${fin.mes}`,
   };
 }
 
@@ -251,4 +369,34 @@ export function resumenHorario(edicion: EdicionConHorario): string | null {
   if (horas) return horas;
   if (dias) return dias;
   return edicion.horario;
+}
+
+/**
+ * El horario de una tarjeta de la agenda: el de `resumenHorario`, pero con
+ * los días aunque la edición no los tenga cargados.
+ *
+ * Sin días cargados la edición abre todos los del rango (ver `abreEnFecha`),
+ * así que se pueden decir: los de esta vez en un evento corto («Mié · 18 a
+ * 00»), «Todos los días» en uno largo. En la agenda hace falta, porque la
+ * tarjeta no lleva la fecha cuando la semana ya la muestra arriba. Sólo se
+ * hace si hay horas: sin horas, `resumenHorario` cae al texto libre, y unos
+ * días inventados lo taparían.
+ */
+export function horarioDeTarjeta(tarjeta: {
+  edicion: EdicionConHorario;
+  desde: Date;
+  hasta: Date;
+}): string | null {
+  const { edicion, desde, hasta } = tarjeta;
+  if (edicion.diasSemana.length > 0 || !edicion.horaApertura) {
+    return resumenHorario(edicion);
+  }
+  const larga = edicion.fechaFin.getTime() > desde.getTime() + 6 * UN_DIA;
+  const dias = larga
+    ? DIAS_EN_ORDEN
+    : Array.from(
+        { length: (hasta.getTime() - desde.getTime()) / UN_DIA + 1 },
+        (_, i) => diaDeFecha(new Date(desde.getTime() + i * UN_DIA)),
+      );
+  return resumenHorario({ ...edicion, diasSemana: dias });
 }

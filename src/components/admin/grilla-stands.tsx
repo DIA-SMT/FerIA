@@ -27,6 +27,8 @@ export interface VendedorAsignable {
 interface PropsGrilla {
   stands: StandGrilla[];
   vendedores: VendedorAsignable[];
+  /** Los que se anotaron para esta edición: se ofrecen primero. */
+  anotados?: string[];
 }
 
 /**
@@ -36,7 +38,11 @@ interface PropsGrilla {
  * asignación. La acción vuelve a validar todo del lado del servidor: acá sólo
  * evitamos ofrecer feriantes que ya tienen stand en esta misma edición.
  */
-export function GrillaStands({ stands, vendedores }: PropsGrilla) {
+export function GrillaStands({
+  stands,
+  vendedores,
+  anotados = [],
+}: PropsGrilla) {
   const [seleccionado, setSeleccionado] = useState<StandGrilla | null>(null);
 
   const ocupados = stands.filter((stand) => stand.vendedor !== null);
@@ -119,6 +125,7 @@ export function GrillaStands({ stands, vendedores }: PropsGrilla) {
           key={seleccionado.id}
           stand={seleccionado}
           vendedores={vendedores}
+          anotados={anotados}
           ocupadosPorOtros={ocupados
             .filter((stand) => stand.id !== seleccionado.id)
             .map((stand) => stand.vendedor?.id)
@@ -137,21 +144,34 @@ export function GrillaStands({ stands, vendedores }: PropsGrilla) {
 function PanelAsignacion({
   stand,
   vendedores,
+  anotados,
   ocupadosPorOtros,
   alCerrar,
 }: {
   stand: StandGrilla;
   vendedores: VendedorAsignable[];
+  anotados: string[];
   ocupadosPorOtros: string[];
   alCerrar: () => void;
 }) {
   const [estado, accion] = useActionState(asignarStand, ESTADO_INICIAL);
 
   const yaAsignados = new Set(ocupadosPorOtros);
-  const disponibles = vendedores.filter(
+  const libres = vendedores.filter(
     (vendedor) =>
       !yaAsignados.has(vendedor.id) || vendedor.id === stand.vendedor?.id,
   );
+  // Los anotados primero, en el orden en que se anotaron, y después el resto
+  // por orden alfabético, como venían: entre casi mil fichas, los que pidieron
+  // venir tienen que estar a mano.
+  const anotadosLibres = anotados.flatMap((id) =>
+    libres.filter((vendedor) => vendedor.id === id),
+  );
+  const esAnotado = new Set(anotados);
+  const disponibles = [
+    ...anotadosLibres,
+    ...libres.filter((vendedor) => !esAnotado.has(vendedor.id)),
+  ];
 
   return (
     <div className="rounded-xl border border-municipal-200 bg-municipal-50/60 p-4">
@@ -186,7 +206,7 @@ function PanelAsignacion({
         <Campo
           htmlFor="vendedorId"
           etiqueta="Feriante"
-          ayuda="Sólo se listan feriantes aprobados sin stand en esta edición. Dejalo vacío para liberarlo."
+          ayuda="Sólo se listan feriantes aprobados sin stand en esta edición; primero, los que se anotaron. Dejalo vacío para liberarlo."
           errores={estado.errores?.vendedorId}
         >
           <Seleccion
@@ -195,7 +215,7 @@ function PanelAsignacion({
             placeholder="— Sin asignar (liberar) —"
             opciones={disponibles.map((vendedor) => ({
               valor: vendedor.id,
-              etiqueta: `${vendedor.emprendimiento} · ${RUBROS[vendedor.rubro]}`,
+              etiqueta: `${esAnotado.has(vendedor.id) ? "Anotado: " : ""}${vendedor.emprendimiento} · ${RUBROS[vendedor.rubro]}`,
             }))}
             errores={estado.errores?.vendedorId}
           />

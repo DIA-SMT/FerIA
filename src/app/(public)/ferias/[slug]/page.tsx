@@ -31,7 +31,7 @@ import {
   hoyEnZona,
   truncar,
 } from "@/lib/format";
-import { linkGoogleMaps, linkGoogleMapsPorDireccion } from "@/lib/geo";
+import { mapaDeEdicion } from "@/lib/geo";
 import { lugarDeEdicion, resumenHorario } from "@/lib/horarios";
 import { CATEGORIAS_FERIA, type TonoBadge } from "@/lib/labels";
 
@@ -169,12 +169,8 @@ export default async function PaginaFeria({
   // Si la próxima edición se hace en otro lado (`EdicionFeria.lugar`), «Dónde
   // es» dice ése: es adonde tiene que ir el vecino. Las coordenadas son del
   // lugar de siempre, así que en ese caso el mapa busca por la dirección.
-  const lugarPropio = proxima?.lugar?.trim() || null;
   const donde = proxima ? lugarDeEdicion(proxima, feria) : feria.direccion;
-  const mapa = lugarPropio
-    ? linkGoogleMapsPorDireccion(lugarPropio)
-    : (linkGoogleMaps(feria.latitud, feria.longitud) ??
-      (feria.direccion ? linkGoogleMapsPorDireccion(feria.direccion) : null));
+  const mapa = mapaDeEdicion(proxima, feria);
 
   return (
     <div>

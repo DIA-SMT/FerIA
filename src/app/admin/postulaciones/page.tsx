@@ -269,11 +269,12 @@ export default async function PaginaPostulaciones({
       </nav>
 
       <Alerta tipo="info" className="mb-6">
-        Son dos permisos y van en orden. Aprobar el <strong>alta</strong> le
-        habilita al feriante su stand virtual —vidriera y catálogo—. Recién
-        después puede pedir estar en una <strong>feria presencial</strong>, que
-        es opcional y se resuelve feria por feria. Habilitarlo en una feria
-        todavía no le reserva un puesto: el número de stand se asigna en{" "}
+        Aprobar el <strong>alta</strong> le habilita al feriante su stand
+        virtual —vidriera y catálogo—. Las <strong>ferias presenciales</strong>{" "}
+        son opcionales: el feriante se anota para cada fecha en «Mis ferias»,
+        y asignarle un stand lo habilita en esa feria. Los pedidos de feria de
+        abajo llegan con la encuesta del alta. El número de stand se asigna
+        en{" "}
         {/* A /admin/ferias y no a /admin/ediciones: esa ruta no existe —sólo
             existe /admin/ediciones/[id]— así que el enlace daba 404. Venía así
             de la bandeja vieja. */}

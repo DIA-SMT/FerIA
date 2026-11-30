@@ -320,6 +320,8 @@ model Vendedor {
   pagos                 PagoCanon[]
   pedidos               Pedido[]
   postulaciones         Postulacion[]
+  /// Las fechas de feria para las que se anotó.
+  inscripciones         Inscripcion[]
   interes               InteresStand[]
   cambios               CambioDelStand[]
   /// Sus fichas de costos: privadas, sólo las ve él.
@@ -426,9 +428,11 @@ model EdicionFeria {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  stands  Stand[]
-  pagos   PagoCanon[]
-  pedidos Pedido[]
+  stands        Stand[]
+  pagos         PagoCanon[]
+  pedidos       Pedido[]
+  /// Los feriantes que se anotaron para esta fecha.
+  inscripciones Inscripcion[]
 
   @@index([feriaId])
   @@index([estado])
@@ -691,6 +695,31 @@ model ItemPedido {
   @@index([pedidoId])
   @@index([productoId])
   @@map("items_pedido")
+}
+
+/// Un feriante que se anotó para una fecha de feria (una edición).
+///
+/// Es el «Anotarme» de «Mis ferias», desde el 30/11/2026: cualquier feriante
+/// con el alta se anota en cualquier edición publicada, sin estar habilitado
+/// antes en la feria, y la Dirección elige entre los anotados a quién le da
+/// stand. Anotarse no reserva lugar: el lugar es el `Stand`, y asignarlo lo
+/// habilita además en esa feria (`Postulacion` ACEPTADA).
+///
+/// No tiene estado: cancelar es borrar la fila, y «tiene lugar» se lee del
+/// `Stand`. Un estado acá contaría lo mismo dos veces.
+model Inscripcion {
+  id String @id @default(cuid())
+
+  vendedorId String
+  vendedor   Vendedor     @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  edicionId  String
+  edicion    EdicionFeria @relation(fields: [edicionId], references: [id], onDelete: Cascade)
+
+  creadoEn DateTime @default(now())
+
+  @@unique([vendedorId, edicionId])
+  @@index([edicionId])
+  @@map("inscripciones")
 }
 
 /// Postulación de un feriante a una feria.

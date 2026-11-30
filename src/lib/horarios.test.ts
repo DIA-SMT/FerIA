@@ -4,10 +4,14 @@ import {
   abreEnFecha,
   agendaDeLaPortada,
   diaDeFecha,
+  etiquetaDeTarjeta,
   formatearDias,
   formatearRangoHorario,
+  horarioDeTarjeta,
   horarioPosible,
   lugarDeEdicion,
+  rangoDeLaSemana,
+  tarjetasDeAgenda,
   resumenHorario,
   semanaDe,
 } from "@/lib/horarios";
@@ -235,6 +239,11 @@ describe("agendaDeLaPortada", () => {
     }),
     nombre,
   });
+  const fechas = (tarjetas: { desde: Date; hasta: Date }[]) =>
+    tarjetas.map(
+      (t) =>
+        `${t.desde.toISOString().slice(0, 10)} a ${t.hasta.toISOString().slice(0, 10)}`,
+    );
 
   it("no muestra los días de esta semana que ya pasaron", () => {
     const { deEstaSemana, tarjetas } = agendaDeLaPortada(
@@ -246,29 +255,76 @@ describe("agendaDeLaPortada", () => {
     expect(deEstaSemana).toBe(false);
   });
 
-  it("lo que queda de esta semana va primero, sin mezclar la que viene", () => {
+  it("un fin de semana largo es una sola tarjeta, con todos sus días", () => {
+    // Arranca esta semana y termina el lunes de la que viene: es un solo
+    // evento, no tres tarjetas ni una cortada en el domingo.
     const { deEstaSemana, tarjetas } = agendaDeLaPortada(
       jueves,
       [finde("este finde", "2026-11-28", "2026-11-30")],
       4,
     );
     expect(deEstaSemana).toBe(true);
-    expect(tarjetas.map((t) => t.fecha.toISOString().slice(0, 10))).toEqual([
-      "2026-11-28",
-      "2026-11-29",
-    ]);
+    expect(fechas(tarjetas)).toEqual(["2026-11-28 a 2026-11-30"]);
   });
 
-  it("si esta semana ya no queda nada, trae las próximas fechas", () => {
+  it("si esta semana ya no queda nada, trae las próximas", () => {
     const { deEstaSemana, tarjetas } = agendaDeLaPortada(
       jueves,
-      [finde("diciembre", "2026-12-05", "2026-12-07")],
+      [
+        {
+          ...edicion({
+            fechaInicio: dia("2026-12-05"),
+            fechaFin: dia("2026-12-07"),
+            diasSemana: ["SABADO", "DOMINGO"],
+          }),
+          nombre: "gourmet",
+        },
+      ],
       2,
     );
     expect(deEstaSemana).toBe(false);
-    expect(tarjetas.map((t) => t.fecha.toISOString().slice(0, 10))).toEqual([
-      "2026-12-05",
-      "2026-12-06",
+    // El lunes 7 está en el rango pero no abre: el evento termina el 6.
+    expect(fechas(tarjetas)).toEqual(["2026-12-05 a 2026-12-06"]);
+  });
+
+  it("una edición larga muestra sólo el próximo día que abre", () => {
+    // Abre todos los fines de semana hasta fin de año: un rango hasta el
+    // domingo daría a entender que ahí termina.
+    const { tarjetas } = agendaDeLaPortada(
+      jueves,
+      [
+        {
+          ...edicion({
+            fechaInicio: dia("2026-11-01"),
+            fechaFin: dia("2026-12-31"),
+            diasSemana: ["SABADO", "DOMINGO"],
+          }),
+          nombre: "todo el año",
+        },
+      ],
+      4,
+    );
+    expect(fechas(tarjetas)).toEqual(["2026-11-28 a 2026-11-28"]);
+  });
+
+  it("varias ediciones, una tarjeta cada una y por orden de fecha", () => {
+    const { tarjetas } = agendaDeLaPortada(
+      jueves,
+      [
+        finde("sábado", "2026-11-28", "2026-11-29"),
+        {
+          ...edicion({
+            fechaInicio: dia("2026-11-27"),
+            fechaFin: dia("2026-11-27"),
+          }),
+          nombre: "viernes",
+        },
+      ],
+      4,
+    );
+    expect(tarjetas.map((t) => t.edicion.nombre)).toEqual([
+      "viernes",
+      "sábado",
     ]);
   });
 
@@ -284,5 +340,123 @@ describe("agendaDeLaPortada", () => {
       4,
     );
     expect(tarjetas.map((t) => t.edicion.nombre)).toEqual(["hoy"]);
+  });
+});
+
+describe("etiquetaDeTarjeta", () => {
+  it("un día lleva el nombre; un rango, sólo los números", () => {
+    expect(etiquetaDeTarjeta(dia("2026-12-05"), dia("2026-12-05"))).toEqual({
+      dia: "SÁB",
+      numero: "5",
+      mes: "DIC",
+    });
+    expect(etiquetaDeTarjeta(dia("2026-12-05"), dia("2026-12-06"))).toEqual({
+      dia: null,
+      numero: "5–6",
+      mes: "DIC",
+    });
+    expect(etiquetaDeTarjeta(dia("2026-11-28"), dia("2026-12-01"))).toEqual({
+      dia: null,
+      numero: "28–1",
+      mes: "NOV–DIC",
+    });
+  });
+});
+
+describe("rangoDeLaSemana", () => {
+  it("de lunes a domingo, con el mes una sola vez si es el mismo", () => {
+    // Lunes 30/11/2026: la semana cruza a diciembre.
+    expect(rangoDeLaSemana(dia("2026-11-30"))).toBe(
+      "Del 30 de noviembre al 6 de diciembre",
+    );
+    // Un jueves cualquiera de diciembre, sin cruzar de mes.
+    expect(rangoDeLaSemana(dia("2026-12-10"))).toBe("Del 7 al 13 de diciembre");
+  });
+});
+
+describe("horarioDeTarjeta", () => {
+  const conHoras = { horaApertura: "18:00", horaCierre: "00:00" };
+
+  it("sin días cargados dice los de esta vez, o todos si es larga", () => {
+    const miercoles = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-12-02"),
+      fechaFin: dia("2026-12-02"),
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: miercoles,
+        desde: dia("2026-12-02"),
+        hasta: dia("2026-12-02"),
+      }),
+    ).toBe("Mié · 18:00 a 00:00");
+
+    const larga = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-11-01"),
+      fechaFin: dia("2026-12-31"),
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: larga,
+        desde: dia("2026-12-02"),
+        hasta: dia("2026-12-02"),
+      }),
+    ).toBe("Todos los días · 18:00 a 00:00");
+  });
+
+  it("con días cargados, o sin horas, es el resumen de siempre", () => {
+    const finde = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-12-05"),
+      fechaFin: dia("2026-12-07"),
+      diasSemana: ["SABADO", "DOMINGO"],
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: finde,
+        desde: dia("2026-12-05"),
+        hasta: dia("2026-12-06"),
+      }),
+    ).toBe("Sáb y Dom · 18:00 a 00:00");
+
+    const textoLibre = edicion({ horario: "De tarde, si no llueve" });
+    expect(
+      horarioDeTarjeta({
+        edicion: textoLibre,
+        desde: dia("2026-10-19"),
+        hasta: dia("2026-10-25"),
+      }),
+    ).toBe("De tarde, si no llueve");
+  });
+});
+
+describe("tarjetasDeAgenda", () => {
+  it("toma las ediciones que abren dentro del plazo, ordenadas", () => {
+    const lunes = dia("2026-11-30");
+    const lejana = {
+      ...edicion({
+        fechaInicio: dia("2027-02-27"),
+        fechaFin: dia("2027-02-28"),
+      }),
+      nombre: "carnaval",
+    };
+    const cerca = {
+      ...edicion({
+        fechaInicio: dia("2026-12-05"),
+        fechaFin: dia("2026-12-06"),
+      }),
+      nombre: "finde",
+    };
+    // A 60 días la de carnaval no entra; con un plazo más largo, sí, y va
+    // después de la del finde aunque haya venido primero.
+    expect(
+      tarjetasDeAgenda(lunes, [lejana, cerca], 60).map((t) => t.edicion.nombre),
+    ).toEqual(["finde"]);
+    expect(
+      tarjetasDeAgenda(lunes, [lejana, cerca], 120).map(
+        (t) => t.edicion.nombre,
+      ),
+    ).toEqual(["finde", "carnaval"]);
   });
 });

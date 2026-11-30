@@ -130,3 +130,29 @@ export function linkGoogleMapsPorDireccion(direccion: string): string {
   );
   return `https://www.google.com/maps/search/?api=1&query=${consulta}`;
 }
+
+/**
+ * Adónde manda «Cómo llegar» para una edición, o `null` si no hay dónde.
+ *
+ * Si la edición se hace en otro lado (`EdicionFeria.lugar`), se busca ese
+ * lugar: las coordenadas son del lugar de siempre de la feria. Si no, las
+ * coordenadas, y si tampoco hay, la dirección. Sin ninguna de las tres no hay
+ * link: buscar «Lugar a confirmar» en Google Maps manda a cualquier lado.
+ */
+export function mapaDeEdicion(
+  edicion: { lugar?: string | null } | null | undefined,
+  feria: {
+    direccion: string;
+    latitud: number | null;
+    longitud: number | null;
+  },
+): string | null {
+  const lugarPropio = edicion?.lugar?.trim();
+  if (lugarPropio) return linkGoogleMapsPorDireccion(lugarPropio);
+  return (
+    linkGoogleMaps(feria.latitud, feria.longitud) ??
+    (feria.direccion.trim()
+      ? linkGoogleMapsPorDireccion(feria.direccion)
+      : null)
+  );
+}

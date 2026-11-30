@@ -99,7 +99,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "pestania-ferias",
         titulo: "Mis ferias",
         texto:
-          "Para **pedir lugar en las ferias presenciales** y ver qué fechas te tocan. Son opcionales: tu stand online funciona igual.",
+          "Para **anotarte en las próximas ferias presenciales** y ver tu número de stand. Son opcionales: tu stand online funciona igual.",
       },
       {
         objetivo: "pestania-modo-feria",
@@ -322,26 +322,20 @@ export const RECORRIDOS: readonly Recorrido[] = [
     rol: "feriante",
     ruta: "/mi-stand/ferias",
     titulo: "Mis ferias",
-    descripcion: "Pedir lugar en una feria presencial y ver tus fechas.",
+    descripcion: "Anotarte en las próximas ferias y ver tu stand.",
     soloConAlta: true,
     pasos: [
       {
-        objetivo: "ferias-mias",
-        titulo: "Tus ferias presenciales",
-        texto:
-          "Acá ves **en qué ferias estás habilitado** y cómo van tus pedidos.",
-      },
-      {
-        objetivo: "ferias-pedir",
-        titulo: "Pedir una feria",
-        texto:
-          "Elegí la feria, contá por qué querés estar y mandá el pedido. **La Dirección lo revisa** y la respuesta te aparece acá.",
-      },
-      {
         objetivo: "ferias-proximas",
-        titulo: "Tus próximas fechas",
+        titulo: "Las próximas ferias",
         texto:
-          "Cuando te asignen un lugar en una fecha, acá vas a ver **el día, el horario y tu número de stand**.",
+          "Acá aparecen **las próximas fechas de feria**, con el día, el horario y el lugar. Podés anotarte en cualquiera.",
+      },
+      {
+        objetivo: "ferias-anotarme",
+        titulo: "Anotarte",
+        texto:
+          "Tocá **Anotarme** en la que quieras. La Dirección elige entre los anotados y, cuando te da lugar, acá ves **tu número de stand**.",
       },
     ],
   },
@@ -515,6 +509,12 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "admin-ocupacion",
         titulo: "Ocupación",
         texto: "Cuántos stands quedan libres en esta fecha.",
+      },
+      {
+        objetivo: "admin-anotados",
+        titulo: "Anotados",
+        texto:
+          "Los feriantes que **se anotaron para esta fecha** desde Mis ferias. Al tocar un stand para asignarlo, aparecen primero.",
       },
       {
         objetivo: "admin-editar-edicion",

@@ -83,6 +83,16 @@ export default async function PaginaEdicion({
             fechaPago: true,
           },
         },
+        // Los que se anotaron desde «Mis ferias», por orden de llegada.
+        inscripciones: {
+          orderBy: { creadoEn: "asc" },
+          select: {
+            creadoEn: true,
+            vendedor: {
+              select: { id: true, emprendimiento: true, rubro: true },
+            },
+          },
+        },
       },
     }),
     prisma.vendedor.findMany({
@@ -95,6 +105,9 @@ export default async function PaginaEdicion({
   if (!edicion) notFound();
 
   const ocupados = edicion.stands.filter((stand) => stand.vendedor !== null);
+  const standDe = new Map(
+    ocupados.map((stand) => [stand.vendedor?.id, stand.numero]),
+  );
   const mostrarCanon = hayCanon();
   const generaCanon = generaObligacionCanon(edicion);
 
@@ -267,6 +280,9 @@ export default async function PaginaEdicion({
                 vendedor: stand.vendedor,
               }))}
               vendedores={vendedores}
+              anotados={edicion.inscripciones.map(
+                (inscripcion) => inscripcion.vendedor.id,
+              )}
             />
           </TarjetaCuerpo>
         </Tarjeta>
@@ -281,6 +297,52 @@ export default async function PaginaEdicion({
                 etiqueta="Ocupados"
                 etiquetaResto="Libres"
               />
+            </TarjetaCuerpo>
+          </Tarjeta>
+
+          {/* Los que tocaron «Anotarme» en «Mis ferias». Al asignar un stand,
+              la grilla los ofrece primero. */}
+          <Tarjeta recorrido="admin-anotados">
+            <TarjetaEncabezado
+              titulo={`Anotados (${edicion.inscripciones.length})`}
+              descripcion="Feriantes que pidieron venir a esta fecha, por orden de llegada."
+            />
+            <TarjetaCuerpo>
+              {edicion.inscripciones.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  Todavía no se anotó nadie.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {edicion.inscripciones.map(({ vendedor, creadoEn }) => {
+                    const numero = standDe.get(vendedor.id);
+                    return (
+                      <li
+                        key={vendedor.id}
+                        className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <Link
+                            href={`/admin/feriantes/${vendedor.id}`}
+                            className="font-medium text-slate-900 hover:text-municipal-700"
+                          >
+                            {vendedor.emprendimiento}
+                          </Link>
+                          <p className="text-xs text-slate-500">
+                            {RUBROS[vendedor.rubro]} ·{" "}
+                            {formatearFecha(creadoEn)}
+                          </p>
+                        </div>
+                        {numero !== undefined ? (
+                          <Badge tono="amarillo">Stand {numero}</Badge>
+                        ) : (
+                          <Badge tono="neutro">Sin stand</Badge>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </TarjetaCuerpo>
           </Tarjeta>
 
