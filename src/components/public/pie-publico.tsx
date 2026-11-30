@@ -67,14 +67,14 @@ export function PiePublico() {
             <EnlaceAgregarAlInicio className="mt-6" />
           </div>
 
-          <div className="flex flex-col gap-10 sm:flex-row sm:flex-wrap sm:gap-x-16 lg:col-span-7 lg:justify-end lg:gap-x-12">
+          <div className="flex flex-col gap-10 sm:flex-row sm:flex-wrap sm:gap-x-16 lg:col-span-7 lg:justify-end lg:gap-x-8 xl:gap-x-12">
             {/* En el celular, las dos columnas lado a lado: una abajo de la
                 otra el pie se estiraba casi una pantalla. Ahí «Catálogo de
                 emprendedores» ocupa dos renglones, y está bien. Desde `sm`,
                 cada columna a su ancho natural, para que no se parta. */}
             <nav
               aria-label="Pie de página"
-              className="grid grid-cols-2 gap-x-6 sm:flex sm:gap-x-16 lg:gap-x-12"
+              className="grid grid-cols-2 gap-x-6 sm:flex sm:gap-x-16 lg:gap-x-8 xl:gap-x-12"
             >
               {SECCIONES.map((seccion) => (
                 <div key={seccion.titulo}>
