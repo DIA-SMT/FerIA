@@ -24,7 +24,7 @@ import { hoyEnZona } from "@/lib/format";
 import {
   agendaDeLaPortada,
   DIAS_DE_AGENDA,
-  etiquetaDeFecha,
+  etiquetaDeTarjeta,
   lugarDeEdicion,
   resumenHorario,
 } from "@/lib/horarios";
@@ -80,8 +80,8 @@ export default async function PaginaInicio() {
     ultimasPropuestas(3),
   ]);
 
-  // Una tarjeta por feria y por día, de hoy en adelante: lo que queda de esta
-  // semana o, si ya no queda nada, las próximas fechas.
+  // Una tarjeta por edición, de hoy en adelante: lo que queda de esta semana
+  // o, si ya no queda nada, las próximas. Un fin de semana es una tarjeta.
   const { deEstaSemana, tarjetas: agenda } = agendaDeLaPortada(
     hoy,
     proximas,
@@ -118,19 +118,19 @@ export default async function PaginaInicio() {
           </p>
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {agenda.map(({ fecha, edicion }) => {
-              const etiqueta = etiquetaDeFecha(fecha);
+            {agenda.map(({ desde, hasta, edicion }) => {
+              const etiqueta = etiquetaDeTarjeta(desde, hasta);
               const horario = resumenHorario(edicion);
               const IconoCategoria = ICONOS_CATEGORIA[edicion.feria.categoria];
 
               // Las dos fechas son medianoche UTC —`hoyEnZona` la construye así
               // y `semanaDe` suma días enteros—, así que comparar el instante
               // es exacto y no hace falta normalizar nada.
-              const esHoy = fecha.getTime() === hoy.getTime();
+              const esHoy = desde.getTime() === hoy.getTime();
 
               return (
                 <Link
-                  key={`${edicion.id}-${fecha.toISOString()}`}
+                  key={edicion.id}
                   href={`/ferias/${edicion.feria.slug}`}
                   // `min-w-0` es obligatorio acá, no decorativo: un ítem de
                   // grid tiene `min-width: auto`, la dirección de abajo usa
@@ -144,21 +144,30 @@ export default async function PaginaInicio() {
                     {/*
                       El taco de fecha se pinta de ámbar cuando el día es hoy.
                       Es información y no adorno: en una agenda de siete días lo
-                      primero que se busca es «cuál es hoy».
+                      primero que se busca es «cuál es hoy». Si la feria abre
+                      varios días seguidos va el rango, «5–6», y el taco crece a
+                      lo ancho sólo si no entra, como en «27–28».
                     */}
                     <span
                       className={cn(
-                        "flex size-14 shrink-0 flex-col items-center justify-center rounded-lg leading-none",
+                        "flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-lg px-1.5 leading-none",
                         esHoy
                           ? "bg-acento-100 text-acento-900"
                           : "bg-municipal-50 text-municipal-700",
                       )}
                       aria-hidden="true"
                     >
-                      <span className="text-[10px] font-semibold tracking-wide">
-                        {etiqueta.dia}
-                      </span>
-                      <span className="mt-0.5 text-xl font-bold tabular-nums">
+                      {etiqueta.dia && (
+                        <span className="mb-0.5 text-[10px] font-semibold tracking-wide">
+                          {etiqueta.dia}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "font-bold whitespace-nowrap tabular-nums",
+                          etiqueta.dia ? "text-xl" : "text-lg",
+                        )}
+                      >
                         {etiqueta.numero}
                       </span>
                       <span className="mt-0.5 text-[10px] font-medium">
