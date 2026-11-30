@@ -194,6 +194,37 @@ export function etiquetaDeFecha(fecha: Date): {
   };
 }
 
+const MESES_LARGOS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/**
+ * «Del 30 de noviembre al 6 de diciembre», o «Del 7 al 13 de diciembre»: la
+ * semana de `fecha`, de lunes a domingo, sin el año.
+ */
+export function rangoDeLaSemana(fecha: Date): string {
+  const semana = semanaDe(fecha);
+  const lunes = semana[0] as Date;
+  const domingo = semana[6] as Date;
+  const mesFin = MESES_LARGOS[domingo.getUTCMonth()];
+  if (lunes.getUTCMonth() === domingo.getUTCMonth()) {
+    return `Del ${lunes.getUTCDate()} al ${domingo.getUTCDate()} de ${mesFin}`;
+  }
+  const mesInicio = MESES_LARGOS[lunes.getUTCMonth()];
+  return `Del ${lunes.getUTCDate()} de ${mesInicio} al ${domingo.getUTCDate()} de ${mesFin}`;
+}
+
 /**
  * El taco de una tarjeta de la agenda: un día, «SÁB · 5 · DIC», o un evento de
  * varios, «5–6 · DIC» (o «30–1 · NOV–DIC»). En el de varios no van los
@@ -321,4 +352,34 @@ export function resumenHorario(edicion: EdicionConHorario): string | null {
   if (horas) return horas;
   if (dias) return dias;
   return edicion.horario;
+}
+
+/**
+ * El horario de una tarjeta de la agenda: el de `resumenHorario`, pero con
+ * los días aunque la edición no los tenga cargados.
+ *
+ * Sin días cargados la edición abre todos los del rango (ver `abreEnFecha`),
+ * así que se pueden decir: los de esta vez en un evento corto («Mié · 18 a
+ * 00»), «Todos los días» en uno largo. En la agenda hace falta, porque la
+ * tarjeta no lleva la fecha cuando la semana ya la muestra arriba. Sólo se
+ * hace si hay horas: sin horas, `resumenHorario` cae al texto libre, y unos
+ * días inventados lo taparían.
+ */
+export function horarioDeTarjeta(tarjeta: {
+  edicion: EdicionConHorario;
+  desde: Date;
+  hasta: Date;
+}): string | null {
+  const { edicion, desde, hasta } = tarjeta;
+  if (edicion.diasSemana.length > 0 || !edicion.horaApertura) {
+    return resumenHorario(edicion);
+  }
+  const larga = edicion.fechaFin.getTime() > desde.getTime() + 6 * UN_DIA;
+  const dias = larga
+    ? DIAS_EN_ORDEN
+    : Array.from(
+        { length: (hasta.getTime() - desde.getTime()) / UN_DIA + 1 },
+        (_, i) => diaDeFecha(new Date(desde.getTime() + i * UN_DIA)),
+      );
+  return resumenHorario({ ...edicion, diasSemana: dias });
 }

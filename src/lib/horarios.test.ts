@@ -7,8 +7,10 @@ import {
   etiquetaDeTarjeta,
   formatearDias,
   formatearRangoHorario,
+  horarioDeTarjeta,
   horarioPosible,
   lugarDeEdicion,
+  rangoDeLaSemana,
   resumenHorario,
   semanaDe,
 } from "@/lib/horarios";
@@ -357,5 +359,73 @@ describe("etiquetaDeTarjeta", () => {
       numero: "28–1",
       mes: "NOV–DIC",
     });
+  });
+});
+
+describe("rangoDeLaSemana", () => {
+  it("de lunes a domingo, con el mes una sola vez si es el mismo", () => {
+    // Lunes 30/11/2026: la semana cruza a diciembre.
+    expect(rangoDeLaSemana(dia("2026-11-30"))).toBe(
+      "Del 30 de noviembre al 6 de diciembre",
+    );
+    // Un jueves cualquiera de diciembre, sin cruzar de mes.
+    expect(rangoDeLaSemana(dia("2026-12-10"))).toBe("Del 7 al 13 de diciembre");
+  });
+});
+
+describe("horarioDeTarjeta", () => {
+  const conHoras = { horaApertura: "18:00", horaCierre: "00:00" };
+
+  it("sin días cargados dice los de esta vez, o todos si es larga", () => {
+    const miercoles = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-12-02"),
+      fechaFin: dia("2026-12-02"),
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: miercoles,
+        desde: dia("2026-12-02"),
+        hasta: dia("2026-12-02"),
+      }),
+    ).toBe("Mié · 18:00 a 00:00");
+
+    const larga = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-11-01"),
+      fechaFin: dia("2026-12-31"),
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: larga,
+        desde: dia("2026-12-02"),
+        hasta: dia("2026-12-02"),
+      }),
+    ).toBe("Todos los días · 18:00 a 00:00");
+  });
+
+  it("con días cargados, o sin horas, es el resumen de siempre", () => {
+    const finde = edicion({
+      ...conHoras,
+      fechaInicio: dia("2026-12-05"),
+      fechaFin: dia("2026-12-07"),
+      diasSemana: ["SABADO", "DOMINGO"],
+    });
+    expect(
+      horarioDeTarjeta({
+        edicion: finde,
+        desde: dia("2026-12-05"),
+        hasta: dia("2026-12-06"),
+      }),
+    ).toBe("Sáb y Dom · 18:00 a 00:00");
+
+    const textoLibre = edicion({ horario: "De tarde, si no llueve" });
+    expect(
+      horarioDeTarjeta({
+        edicion: textoLibre,
+        desde: dia("2026-10-19"),
+        hasta: dia("2026-10-25"),
+      }),
+    ).toBe("De tarde, si no llueve");
   });
 });
