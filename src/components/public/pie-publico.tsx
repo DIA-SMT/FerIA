@@ -104,7 +104,7 @@ export function PiePublico() {
                 son grises y sobre este azul no se leían). */}
             <div>
               <p className="text-xs font-semibold tracking-wider text-celeste-300 uppercase">
-                Creado por
+                Desarrollado por
               </p>
               <Image
                 src="/marca/direccion-ia.webp"
