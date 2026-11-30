@@ -9,6 +9,7 @@ import { EstadoDeRevision } from "@/components/vendedor/estado-de-revision";
 import { fotosIARestantes } from "@/lib/cupo-fotos-ia";
 import { prisma } from "@/lib/db";
 import { cuandoSeBorra } from "@/lib/borradores";
+import { esCarta } from "@/lib/catalogo";
 import { aNumero } from "@/lib/format";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { cambiosAbiertos, productoDelDueno } from "@/lib/revision";
@@ -71,7 +72,11 @@ export default async function PaginaEditarProducto({
     destacado: producto.destacado,
     precio: producto.precio,
     stock: producto.stock,
+    seccion: producto.seccion,
   };
+  const carta = esCarta(vendedor.rubro)
+    ? { conPrecios: vendedor.preciosEnLaCarta }
+    : undefined;
 
   // Un borrador se completa con el mismo formulario del alta: se sigue
   // guardando solo, y el botón lo manda a revisión.
@@ -102,6 +107,7 @@ export default async function PaginaEditarProducto({
           restantesIA={restantesIA}
           accion={crearProducto}
           producto={valores}
+          carta={carta}
           autoguardado
         />
       </div>
@@ -131,8 +137,9 @@ export default async function PaginaEditarProducto({
         )}
         <p className="mt-3 text-sm text-slate-600">
           Lo que cambies pasa por la revisión de la Dirección de Relaciones
-          Institucionales antes de publicarse. La cantidad y «Marcar sin stock» se
-          aplican en el momento.
+          Institucionales antes de publicarse. La cantidad, el precio
+          {carta ? ", la sección" : ""} y «Marcar sin stock» se aplican en el
+          momento.
         </p>
       </header>
 
@@ -142,6 +149,7 @@ export default async function PaginaEditarProducto({
         restantesIA={restantesIA}
         accion={actualizarProducto}
         producto={valores}
+        carta={carta}
       />
     </div>
   );

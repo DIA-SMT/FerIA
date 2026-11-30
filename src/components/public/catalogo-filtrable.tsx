@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoFiltro } from "@/components/ui/iconos";
 import {
+  agruparPorSeccion,
   gruposParaMostrar,
   pasaElFiltro,
   type GrupoDeFiltro,
@@ -18,6 +19,8 @@ export interface ItemFiltrable {
   valores: ValoresDelItem;
   /** La tarjeta, ya armada en el servidor. */
   contenido: ReactNode;
+  /** En la carta, la sección donde va (ver `agruparPorSeccion`). */
+  seccion?: string | null;
 }
 
 /**
@@ -30,16 +33,21 @@ export interface ItemFiltrable {
  * Cada botón se prende y se apaga; dentro de un grupo hay uno prendido a la
  * vez. Los grupos que no cambiarían nada no aparecen, así que un catálogo
  * chico o parejo se ve igual que antes, sin botones.
+ *
+ * En la carta (`disposicion="carta"`) las filas van agrupadas por sección, con
+ * su título, en el orden en que llegan.
  */
 export function CatalogoFiltrable({
   grupos,
   items,
   primero,
+  disposicion = "grilla",
 }: {
   grupos: readonly GrupoDeFiltro[];
   items: readonly ItemFiltrable[];
   /** Lo que va siempre primero y no se filtra, ya dentro de su `<li>`. */
   primero?: ReactNode;
+  disposicion?: "grilla" | "carta";
 }) {
   const [seleccion, setSeleccion] = useState<SeleccionDeFiltros>({});
 
@@ -132,12 +140,32 @@ export function CatalogoFiltrable({
         {filtrando ? `Se muestran ${visibles.length} de ${items.length}.` : ""}
       </p>
 
-      <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {primero}
-        {visibles.map((item) => (
-          <li key={item.id}>{item.contenido}</li>
-        ))}
-      </ul>
+      {disposicion === "carta" ? (
+        <div className="mt-4 space-y-8">
+          {primero && <ul>{primero}</ul>}
+          {agruparPorSeccion(visibles).map((grupo) => (
+            <section key={grupo.seccion ?? "carta"}>
+              {grupo.seccion && (
+                <h3 className="border-b-2 border-slate-200 pb-2 text-lg font-bold tracking-tight text-slate-900">
+                  {grupo.seccion}
+                </h3>
+              )}
+              <ul className="divide-y divide-slate-100">
+                {grupo.items.map((item) => (
+                  <li key={item.id}>{item.contenido}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {primero}
+          {visibles.map((item) => (
+            <li key={item.id}>{item.contenido}</li>
+          ))}
+        </ul>
+      )}
 
       {filtrando && visibles.length === 0 && (
         <EstadoVacio
@@ -150,7 +178,9 @@ export function CatalogoFiltrable({
               onClick={() => setSeleccion({})}
               className="text-sm font-medium text-municipal-600 hover:text-municipal-700"
             >
-              Ver todo el catálogo
+              {disposicion === "carta"
+                ? "Ver toda la carta"
+                : "Ver todo el catálogo"}
             </button>
           }
         />

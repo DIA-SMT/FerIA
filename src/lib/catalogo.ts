@@ -1,4 +1,4 @@
-import type { Prisma, TipoDeOferta } from "@prisma/client";
+import type { Prisma, Rubro, TipoDeOferta } from "@prisma/client";
 
 /*
   El catálogo de un feriante: en qué orden se ve y cómo se filtra.
@@ -13,8 +13,105 @@ import type { Prisma, TipoDeOferta } from "@prisma/client";
   página. Si cambiaran la dirección, cada toque contaría como otra vez que se
   abrió la vidriera (ver `src/lib/visitas.ts`).
 
+  Los gastronómicos no tienen catálogo sino carta (pedido del 30/11/2026): la
+  misma lista de cosas, pero en filas como un menú, agrupadas por sección
+  («Entradas», «Bebidas»…) y con precio si el emprendedor lo eligió. Las
+  secciones van en el orden de su primer plato, así que ordenar la carta
+  ordena también las secciones.
+
   Este archivo no toca la base: lo usan también los componentes del navegador.
 */
+
+/** Si el emprendimiento muestra carta en vez de catálogo. */
+export function esCarta(rubro: Rubro): boolean {
+  return rubro === "GASTRONOMIA";
+}
+
+/** Las que se ofrecen al cargar un plato. Se puede escribir otra. */
+export const SECCIONES_SUGERIDAS = [
+  "Entradas",
+  "Platos principales",
+  "Minutas",
+  "Pastas",
+  "Pizzas",
+  "Empanadas",
+  "Sándwiches",
+  "Postres",
+  "Bebidas",
+  "Promos",
+] as const;
+
+/** Donde van los platos sin sección, cuando otros sí la tienen. */
+export const SIN_SECCION = "Otros";
+
+/** Para comparar secciones: «bebidas » y «Bebidas» son la misma. */
+function claveDeSeccion(seccion: string | null | undefined): string {
+  return (
+    (seccion ?? "").trim().toLocaleLowerCase("es") || SIN_SECCION.toLowerCase()
+  );
+}
+
+/**
+ * Agrupa la carta por sección, respetando el orden en que llegan los platos:
+ * cada sección aparece donde aparece su primer plato. El nombre que se muestra
+ * es el primero que se escribió.
+ *
+ * Si ningún plato tiene sección, devuelve un solo grupo sin nombre: una carta
+ * chica no necesita un «Otros» arriba de todo.
+ */
+export function agruparPorSeccion<T extends { seccion?: string | null }>(
+  items: readonly T[],
+): Array<{ seccion: string | null; items: T[] }> {
+  if (items.every((item) => !item.seccion?.trim())) {
+    return items.length > 0 ? [{ seccion: null, items: [...items] }] : [];
+  }
+  const grupos = new Map<string, { seccion: string; items: T[] }>();
+  for (const item of items) {
+    const clave = claveDeSeccion(item.seccion);
+    const grupo = grupos.get(clave);
+    if (grupo) grupo.items.push(item);
+    else
+      grupos.set(clave, {
+        seccion: item.seccion?.trim() || SIN_SECCION,
+        items: [item],
+      });
+  }
+  return [...grupos.values()];
+}
+
+/**
+ * El orden en pantalla, a partir del que eligió el emprendedor: lo que no
+ * hay va al final. En la carta, al final de su sección, para que un plato
+ * agotado no se vaya a otra parte de la carta ni mueva las secciones.
+ */
+export function ordenarParaMostrar<T extends { seccion?: string | null }>(
+  items: readonly T[],
+  { carta, hay }: { carta: boolean; hay: (item: T) => boolean },
+): T[] {
+  const primeroLosQueHay = (lista: readonly T[]) => [
+    ...lista.filter(hay),
+    ...lista.filter((item) => !hay(item)),
+  ];
+  return carta
+    ? agruparPorSeccion(items).flatMap((grupo) => primeroLosQueHay(grupo.items))
+    : primeroLosQueHay(items);
+}
+
+/** El filtro por sección, armado con las secciones que tiene esta carta. */
+export function filtroDeSecciones(
+  items: ReadonlyArray<{ seccion?: string | null }>,
+): GrupoDeFiltro {
+  return {
+    clave: "seccion",
+    nombre: "Secciones de la carta",
+    opciones: agruparPorSeccion(items)
+      .filter((grupo) => grupo.seccion !== null)
+      .map((grupo) => ({
+        valor: claveDeSeccion(grupo.seccion),
+        etiqueta: grupo.seccion ?? SIN_SECCION,
+      })),
+  };
+}
 
 /** El orden del feriante; a igual lugar, el que se cargó primero. */
 export const ORDEN_DEL_CATALOGO = [
@@ -151,10 +248,12 @@ export const FILTRO_ESTADO: GrupoDeFiltro = {
 export function valoresPublicos(item: {
   tipo: TipoDeOferta;
   hayUnidades: boolean;
+  seccion?: string | null;
 }): ValoresDelItem {
   return {
     tipo: [item.tipo],
     disponibilidad: item.hayUnidades ? ["disponible"] : [],
+    seccion: [claveDeSeccion(item.seccion)],
   };
 }
 
@@ -165,6 +264,7 @@ export function valoresDelDueno(item: {
   publicado: boolean;
   disponible: boolean;
   revision: "PENDIENTE" | "RECHAZADO" | null;
+  seccion?: string | null;
 }): ValoresDelItem {
   const estado: string[] = [];
   if (item.borrador) {
@@ -175,5 +275,9 @@ export function valoresDelDueno(item: {
     if (item.revision === "RECHAZADO") estado.push("rechazado");
     if (!item.disponible) estado.push("sin-stock");
   }
-  return { tipo: [item.tipo], estado };
+  return {
+    tipo: [item.tipo],
+    estado,
+    seccion: [claveDeSeccion(item.seccion)],
+  };
 }

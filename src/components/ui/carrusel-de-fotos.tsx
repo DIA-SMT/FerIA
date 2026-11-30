@@ -10,9 +10,10 @@ import { PasadorDeFotos } from "@/components/ui/pasador-de-fotos";
  * subidas, ocupaban lugar en el bucket y no las miraba nadie: no había forma de
  * llegar a ellas desde ninguna pantalla.
  *
- * Con una sola foto se comporta exactamente como antes —sin controles, sin
- * puntitos— y con el mismo relleno institucional cuando no hay ninguna. Los
- * controles aparecen recién cuando hay algo adónde ir.
+ * Con una sola foto no hay flechas ni puntitos, y sin ninguna va el mismo
+ * relleno institucional de siempre. Las flechas aparecen recién cuando hay algo
+ * adónde ir. Tocar la foto la abre en grande (`VisorDeFotos`), en el stand
+ * público y en «Mi stand».
  *
  * **Por qué está partido en dos archivos.** Esto es un Server Component y la
  * parte interactiva vive en `PasadorDeFotos`, que es de cliente. La primera
@@ -34,6 +35,7 @@ export function CarruselDeFotos({
   icono,
   sizes,
   ajuste = "contain",
+  compacto = false,
   className,
 }: {
   /** Rutas en Storage, tal como están guardadas. La primera es la portada. */
@@ -44,13 +46,18 @@ export function CarruselDeFotos({
   icono?: ComponenteIcono;
   sizes?: string;
   ajuste?: "cover" | "contain";
+  /** Miniatura sin flechas, para las filas de la carta (ver `PasadorDeFotos`). */
+  compacto?: boolean;
   /** La caja, ej. `aspect-square w-full`. */
   className?: string;
 }) {
-  if (imagenes.length <= 1) {
+  // Sin fotos no hay nada que abrir en grande ni que pasar: el relleno con el
+  // ícono, del lado del servidor. Con una o más, el pasador, que además las
+  // abre a pantalla completa (ver `VisorDeFotos`).
+  if (imagenes.length === 0) {
     return (
       <ImagenPortada
-        src={imagenes[0] ?? null}
+        src={null}
         alt={alt}
         icono={icono}
         sizes={sizes}
@@ -66,6 +73,7 @@ export function CarruselDeFotos({
       alt={alt}
       sizes={sizes}
       ajuste={ajuste}
+      compacto={compacto}
       className={className}
     />
   );

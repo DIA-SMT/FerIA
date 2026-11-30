@@ -4,6 +4,7 @@ import Link from "next/link";
 import { crearProducto } from "@/actions/productos";
 import { FormularioProducto } from "@/components/vendedor/formulario-producto";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
+import { esCarta } from "@/lib/catalogo";
 import { fotosIARestantes } from "@/lib/cupo-fotos-ia";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { requerirVendedorAprobado } from "@/lib/session";
@@ -34,6 +35,9 @@ export default async function PaginaNuevoProducto() {
   const { vendedor } = await requerirVendedorAprobado();
   const conIA = hayIAConfigurada();
   const restantesIA = conIA ? await fotosIARestantes(vendedor.id) : 0;
+  const carta = esCarta(vendedor.rubro)
+    ? { conPrecios: vendedor.preciosEnLaCarta }
+    : undefined;
 
   return (
     <div className="max-w-3xl">
@@ -46,7 +50,7 @@ export default async function PaginaNuevoProducto() {
           Volver a mi stand
         </Link>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-          Agregar producto
+          {carta ? "Agregar a la carta" : "Agregar producto"}
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Mientras lo armás se guarda solo como borrador, que ves sólo vos.
@@ -68,6 +72,7 @@ export default async function PaginaNuevoProducto() {
         hayIA={conIA}
         conPrecios={hayPreciosPublicos()}
         restantesIA={restantesIA}
+        carta={carta}
         autoguardado
       />
     </div>

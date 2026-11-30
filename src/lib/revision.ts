@@ -58,7 +58,12 @@ export interface DatosProducto {
   nombre: string;
   descripcion: string | null;
   imagenes: string[];
-  precio: number | null;
+  /**
+   * Sólo en los cambios guardados antes del 30/11/2026: desde entonces el
+   * precio se aplica en el momento, como la cantidad (ver
+   * `actualizarProducto`).
+   */
+  precio?: number | null;
   stock: number | null;
   destacado: boolean;
 }
@@ -419,9 +424,10 @@ export async function aprobarCambio(
           marca,
         ]);
       } else {
-        // La cantidad no se toma de la propuesta: se aplica en el momento en
-        // que el feriante la cambia, y la de la propuesta puede estar vieja.
-        const { stock: _cantidad, ...contenido } = datos;
+        // La cantidad y el precio no se toman de la propuesta: se aplican en
+        // el momento en que el feriante los cambia, y los de la propuesta
+        // pueden estar viejos.
+        const { stock: _cantidad, precio: _precio, ...contenido } = datos;
         await prisma.$transaction([
           prisma.producto.update({
             where: { id: producto.id },

@@ -298,6 +298,11 @@ model Vendedor {
   imagenPortada String?
   logo          String?
 
+  /// Si un gastronómico muestra los precios en su carta. Lo elige cada uno
+  /// (pedido del 30/11/2026), aunque `PERMITIR_PRECIOS` esté apagado para el
+  /// resto del catálogo: una carta sin precios no le sirve a nadie.
+  preciosEnLaCarta Boolean @default(false)
+
   // Datos administrativos
   dni       String?
   direccion String?
@@ -475,6 +480,11 @@ model Producto {
   /// (0 es el primero). No pasa por la revisión: no publica nada nuevo, igual
   /// que «Marcar sin stock». Los sin stock se muestran igual al final.
   orden Int @default(0)
+
+  /// En la carta de un gastronómico, dónde va: «Entradas», «Bebidas»… Texto
+  /// libre con sugerencias (`SECCIONES_SUGERIDAS`). Como `orden`, es cómo se
+  /// acomoda la carta y no contenido nuevo: se aplica sin revisión.
+  seccion String? @db.VarChar(60)
 
   /// Precio de lista, en pesos.
   ///

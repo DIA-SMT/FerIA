@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  agruparPorSeccion,
+  esCarta,
+  filtroDeSecciones,
   FILTRO_DISPONIBLES,
   FILTRO_ESTADO,
   FILTRO_TIPO,
   gruposParaMostrar,
   mover,
+  ordenarParaMostrar,
   ordenSaneado,
   pasaElFiltro,
   valoresDelDueno,
@@ -136,5 +140,70 @@ describe("valoresDelDueno", () => {
     });
     expect(valores.estado).toEqual(["borrador"]);
     expect(gruposParaMostrar([FILTRO_ESTADO], [valores, valores])).toEqual([]);
+  });
+});
+
+describe("la carta", () => {
+  it("es de los gastronómicos", () => {
+    expect(esCarta("GASTRONOMIA")).toBe(true);
+    expect(esCarta("ARTESANIAS")).toBe(false);
+  });
+
+  it("agrupa por sección en el orden del primer plato de cada una", () => {
+    const grupos = agruparPorSeccion([
+      { id: "1", seccion: "Empanadas" },
+      { id: "2", seccion: "Bebidas" },
+      { id: "3", seccion: "empanadas " },
+      { id: "4", seccion: null },
+    ]);
+    expect(
+      grupos.map((grupo) => [grupo.seccion, grupo.items.map((i) => i.id)]),
+    ).toEqual([
+      ["Empanadas", ["1", "3"]],
+      ["Bebidas", ["2"]],
+      ["Otros", ["4"]],
+    ]);
+  });
+
+  it("sin secciones es una sola lista, sin título", () => {
+    expect(agruparPorSeccion([{ seccion: null }, { seccion: " " }])).toEqual([
+      { seccion: null, items: [{ seccion: null }, { seccion: " " }] },
+    ]);
+    expect(agruparPorSeccion([])).toEqual([]);
+  });
+
+  it("el filtro por sección usa las secciones de esta carta", () => {
+    const filtro = filtroDeSecciones([
+      { seccion: "Pizzas" },
+      { seccion: "Bebidas" },
+      { seccion: "pizzas" },
+    ]);
+    expect(filtro.opciones).toEqual([
+      { valor: "pizzas", etiqueta: "Pizzas" },
+      { valor: "bebidas", etiqueta: "Bebidas" },
+    ]);
+  });
+});
+
+describe("ordenarParaMostrar", () => {
+  const items = [
+    { id: "a", seccion: "Pizzas", hay: false },
+    { id: "b", seccion: "Bebidas", hay: true },
+    { id: "c", seccion: "Pizzas", hay: true },
+    { id: "d", seccion: "Bebidas", hay: false },
+  ];
+  const hay = (item: { hay: boolean }) => item.hay;
+
+  it("en el catálogo manda lo que no hay al final de todo", () => {
+    expect(
+      ordenarParaMostrar(items, { carta: false, hay }).map((i) => i.id),
+    ).toEqual(["b", "c", "a", "d"]);
+  });
+
+  it("en la carta, al final de su sección, sin mover las secciones", () => {
+    // «Pizzas» sigue primero aunque su primer plato esté agotado.
+    expect(
+      ordenarParaMostrar(items, { carta: true, hay }).map((i) => i.id),
+    ).toEqual(["c", "a", "b", "d"]);
   });
 });

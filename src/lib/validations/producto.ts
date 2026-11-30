@@ -32,6 +32,12 @@ export const productoSchema = z.object({
   tipo: tipoDeOferta,
   nombre: texto(2, 140, "El nombre del producto"),
   descripcion: textoOpcional(1500, "La descripción"),
+  /**
+   * La sección de la carta («Entradas», «Bebidas»…). Sólo la dibuja el
+   * formulario de un gastronómico; en los demás no llega y queda como estaba,
+   * por el mismo motivo que el precio de abajo.
+   */
+  seccion: textoOpcional(60, "La sección").optional(),
   /*
     `.optional()` no es decorativo: con `PERMITIR_PRECIOS` apagado el formulario
     ni dibuja estos dos campos, así que no llegan en el `FormData`. Sin esto el

@@ -4,7 +4,12 @@ import { BotonAgregar } from "@/components/carrito/boton-agregar";
 import { EnlaceConsulta } from "@/components/public/enlace-consulta";
 import { Badge } from "@/components/ui/badge";
 import { CarruselDeFotos } from "@/components/ui/carrusel-de-fotos";
-import { IconoEtiqueta, IconoWhatsapp } from "@/components/ui/iconos";
+import {
+  IconoCubiertos,
+  IconoEtiqueta,
+  IconoWhatsapp,
+} from "@/components/ui/iconos";
+import { cn } from "@/lib/cn";
 import { formatearMoneda } from "@/lib/format";
 import { hayUnidades, sePuedePedir } from "@/lib/pedidos";
 import { linkWhatsapp, mensajeConsultaProducto } from "@/lib/whatsapp";
@@ -19,6 +24,8 @@ export interface ProductoPublico {
   /** Ya convertido a `number`: un `Decimal` de Prisma no cruza al cliente. */
   precio: number | null;
   stock: number | null;
+  /** La sección de la carta, si es de un gastronómico. */
+  seccion?: string | null;
 }
 
 /**
@@ -47,9 +54,7 @@ export function TarjetaProducto({
   whatsapp,
   marketplace,
 }: PropsTarjetaProducto) {
-  const portada = producto.imagenes[0] ?? null;
   const quedan = hayUnidades(producto);
-  const pedible = marketplace.pedidos && sePuedePedir(producto);
   const muestraPrecio = marketplace.precios && producto.precio !== null;
   const servicio = producto.tipo === "SERVICIO";
 
@@ -112,39 +117,137 @@ export function TarjetaProducto({
         {/* `mt-auto` ancla el pie: con precios o sin ellos, es lo que mantiene
             alineadas las tarjetas de la grilla. */}
         <div className="mt-auto pt-4">
-          {pedible ? (
-            <BotonAgregar
+          <PedirOConsultar
+            producto={producto}
+            stand={stand}
+            whatsapp={whatsapp}
+            marketplace={marketplace}
+            texto={
+              servicio
+                ? "Consultar por este servicio"
+                : "Consultar por este producto"
+            }
+            className="w-full"
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Un plato de la carta de un gastronómico: en fila, como en un menú, con la
+ * foto chica a la izquierda —se abre en grande con un toque— y el precio a la
+ * derecha si el emprendedor eligió mostrarlo (`marketplace.precios` ya llega
+ * resuelto para esta carta).
+ *
+ * Es la misma información que la tarjeta y los mismos botones: cambia la
+ * forma, porque una carta se lee de arriba hacia abajo buscando qué comer y
+ * cuánto sale, y en tarjetas de a tres eso es scrollear fotos.
+ */
+export function FilaDeCarta({
+  producto,
+  stand,
+  whatsapp,
+  marketplace,
+}: PropsTarjetaProducto) {
+  const quedan = hayUnidades(producto);
+  const muestraPrecio = marketplace.precios && producto.precio !== null;
+
+  return (
+    <article className={cn("flex gap-4 py-4", !quedan && "opacity-70")}>
+      <CarruselDeFotos
+        imagenes={producto.imagenes}
+        alt={producto.nombre}
+        icono={IconoCubiertos}
+        sizes="112px"
+        ajuste="contain"
+        compacto
+        className="aspect-square w-24 shrink-0 rounded-xl ring-1 ring-slate-200 sm:w-28"
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-start justify-between gap-3">
+          <h4 className="font-semibold text-slate-900">{producto.nombre}</h4>
+          {muestraPrecio && (
+            <p className="shrink-0 font-bold text-slate-900 tabular-nums">
+              {formatearMoneda(producto.precio)}
+            </p>
+          )}
+        </div>
+
+        {producto.descripcion && (
+          <p className="lineas-3 mt-1 text-sm text-slate-600">
+            {producto.descripcion}
+          </p>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+          {quedan ? (
+            <PedirOConsultar
+              producto={producto}
               stand={stand}
-              producto={{
-                id: producto.id,
-                nombre: producto.nombre,
-                // `sePuedePedir` ya garantizó que no es null.
-                precio: producto.precio ?? 0,
-                imagen: portada,
-              }}
+              whatsapp={whatsapp}
+              marketplace={marketplace}
+              texto="Consultar"
             />
           ) : (
-            quedan && (
-              <EnlaceConsulta
-                href={linkWhatsapp(
-                  whatsapp,
-                  mensajeConsultaProducto(
-                    stand.emprendimiento,
-                    producto.nombre,
-                  ),
-                )}
-                evento={{ producto: producto.id }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
-              >
-                <IconoWhatsapp className="size-4" />
-                {servicio
-                  ? "Consultar por este servicio"
-                  : "Consultar por este producto"}
-              </EnlaceConsulta>
-            )
+            <Badge tono="neutro" tamanio="sm">
+              Agotado
+            </Badge>
+          )}
+          {quedan && producto.stock !== null && producto.stock <= 5 && (
+            <span className="text-xs font-medium text-amber-700">
+              Quedan {producto.stock}
+            </span>
           )}
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * El botón de abajo: «Agregar al pedido» si hay pedidos y se puede, si no el
+ * de consultar por WhatsApp. Con el producto agotado, ninguno.
+ */
+function PedirOConsultar({
+  producto,
+  stand,
+  whatsapp,
+  marketplace,
+  texto,
+  className,
+}: PropsTarjetaProducto & { texto: string; className?: string }) {
+  if (marketplace.pedidos && sePuedePedir(producto)) {
+    return (
+      <BotonAgregar
+        stand={stand}
+        producto={{
+          id: producto.id,
+          nombre: producto.nombre,
+          // `sePuedePedir` ya garantizó que no es null.
+          precio: producto.precio ?? 0,
+          imagen: producto.imagenes[0] ?? null,
+        }}
+      />
+    );
+  }
+  if (!hayUnidades(producto)) return null;
+  return (
+    <EnlaceConsulta
+      href={linkWhatsapp(
+        whatsapp,
+        mensajeConsultaProducto(stand.emprendimiento, producto.nombre),
+      )}
+      evento={{ producto: producto.id }}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100",
+        className,
+      )}
+    >
+      <IconoWhatsapp className="size-4" />
+      {texto}
+    </EnlaceConsulta>
   );
 }

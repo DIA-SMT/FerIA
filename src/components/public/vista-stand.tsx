@@ -113,6 +113,7 @@ export function VistaStand({
   participaciones,
   catalogo,
   resumenCatalogo,
+  tituloCatalogo = "Catálogo",
   edicion,
 }: {
   vendedor: DatosVistaStand;
@@ -120,6 +121,8 @@ export function VistaStand({
   catalogo: ReactNode;
   /** «3 disponibles · 1 sin stock», o nada si el catálogo está vacío. */
   resumenCatalogo: string | null;
+  /** «Catálogo», o «Carta» para un gastronómico (ver `esCarta`). */
+  tituloCatalogo?: string;
   edicion?: EdicionVistaStand;
 }) {
   const propio = edicion !== undefined;
@@ -246,7 +249,7 @@ export function VistaStand({
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                    Catálogo
+                    {tituloCatalogo}
                   </h2>
                   {edicion?.catalogo}
                 </div>

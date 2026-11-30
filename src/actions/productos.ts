@@ -127,6 +127,7 @@ export async function crearProducto(
 
     const campos = {
       tipo: entrada.tipo,
+      seccion: entrada.seccion,
       nombre: entrada.nombre,
       descripcion: entrada.descripcion,
       precio: entrada.precio,
@@ -238,6 +239,7 @@ export async function actualizarProducto(
         data: {
           borrador: false,
           tipo: entrada.tipo,
+          seccion: entrada.seccion,
           nombre: entrada.nombre,
           descripcion: entrada.descripcion,
           precio: entrada.precio,
@@ -258,13 +260,20 @@ export async function actualizarProducto(
       });
     } else {
       // Publicado: el vecino lo sigue viendo como está hasta que se apruebe.
-      // La disponibilidad y la cantidad se aplican ya, como el botón «Marcar
-      // sin stock»: son el día a día del puesto, no contenido nuevo, y esperar
-      // una revisión las dejaría desactualizadas. Las fotos publicadas que el
-      // feriante sacó no se borran todavía: se siguen viendo.
+      // La disponibilidad, la cantidad, el precio y la sección de la carta se
+      // aplican ya, como el botón «Marcar sin stock»: son el día a día del
+      // puesto, no contenido nuevo, y esperar una revisión los dejaría
+      // desactualizados —una carta con los precios de la semana pasada no le
+      // sirve a nadie—. Las fotos publicadas que el feriante sacó no se borran
+      // todavía: se siguen viendo.
       await prisma.producto.update({
         where: { id: productoId },
-        data: { disponible: entrada.disponible, stock: entrada.stock ?? null },
+        data: {
+          disponible: entrada.disponible,
+          stock: entrada.stock ?? null,
+          precio: entrada.precio,
+          seccion: entrada.seccion,
+        },
       });
       await proponerCambio({
         vendedorId: vendedor.id,
@@ -275,7 +284,6 @@ export async function actualizarProducto(
           nombre: entrada.nombre,
           descripcion: entrada.descripcion,
           imagenes,
-          precio: entrada.precio ?? null,
           stock: entrada.stock ?? null,
           destacado: entrada.destacado,
         },
@@ -378,4 +386,18 @@ export async function ordenarCatalogo(
       mensaje: "No se pudo guardar el orden. Probá de nuevo.",
     };
   }
+}
+
+/**
+ * Prende o apaga los precios de la carta de un gastronómico. Es su decisión
+ * (ver `Vendedor.preciosEnLaCarta`) y se aplica en el momento, sin revisión:
+ * los precios ya están cargados en cada plato, esto sólo elige si se ven.
+ */
+export async function alternarPreciosEnLaCarta(): Promise<void> {
+  const { vendedor } = await requerirVendedorAprobado();
+  await prisma.vendedor.update({
+    where: { id: vendedor.id },
+    data: { preciosEnLaCarta: !vendedor.preciosEnLaCarta },
+  });
+  revalidarCatalogo(vendedor.slug);
 }

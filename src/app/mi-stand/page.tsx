@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { alternarPreciosEnLaCarta } from "@/actions/productos";
 import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
 import {
   VistaStand,
@@ -8,6 +9,7 @@ import {
 import { TarjetaAgregarAlInicio } from "@/components/ui/agregar-al-inicio";
 import { Alerta } from "@/components/ui/alerta";
 import { AvisoDeLlegada } from "@/components/ui/aviso-flotante";
+import { BotonConfirmar } from "@/components/ui/boton-confirmar";
 import { IconoOrdenar } from "@/components/ui/iconos";
 import {
   Tarjeta,
@@ -25,19 +27,23 @@ import { EstadoDeRevision } from "@/components/vendedor/estado-de-revision";
 import { LineaDeInteres } from "@/components/vendedor/interes-en-la-vidriera";
 import { MisFerias } from "@/components/vendedor/mis-ferias";
 import {
+  FilaDeCartaPropia,
   TarjetaAgregarProducto,
   TarjetaProductoPropio,
 } from "@/components/vendedor/tarjeta-producto-propio";
 import { hayIAConfigurada } from "@/lib/ai";
 import { cuandoSeBorra } from "@/lib/borradores";
 import {
+  esCarta,
   FILTRO_ESTADO,
   FILTRO_TIPO,
+  filtroDeSecciones,
   ORDEN_DEL_CATALOGO,
+  ordenarParaMostrar,
   valoresDelDueno,
 } from "@/lib/catalogo";
 import { prisma } from "@/lib/db";
-import { formatearFechaHora } from "@/lib/format";
+import { aNumero, formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
 import { feriasDelFeriante, proximasAsignaciones } from "@/lib/mis-ferias";
@@ -238,12 +244,13 @@ export default async function PaginaMiStand({
       searchParams,
       prisma.producto.findMany({
         where: { vendedorId: vendedor.id },
-        // El orden que eligió el feriante, con lo que no tiene al final: el
-        // mismo que ve el vecino (ver `src/lib/catalogo.ts`).
-        orderBy: [{ disponible: "desc" }, ...ORDEN_DEL_CATALOGO],
+        // El orden que eligió el feriante; lo que no tiene va al final, igual
+        // que lo ve el vecino (`ordenarParaMostrar`, más abajo).
+        orderBy: ORDEN_DEL_CATALOGO,
         select: {
           id: true,
           tipo: true,
+          seccion: true,
           nombre: true,
           descripcion: true,
           imagenes: true,
@@ -264,10 +271,19 @@ export default async function PaginaMiStand({
   const { vendedor: stand, estados } = standDelDueno(vendedor, cambios);
   // Los borradores van primero en el catálogo, con su cartel: así ve cómo
   // quedan entre los demás antes de mandarlos a revisión.
+  // Un gastronómico ve su carta: filas por sección, como la ve el vecino.
+  // Sale del rubro como lo ve él, con un cambio pendiente ya aplicado.
+  const carta = esCarta(stand.rubro);
   const borradores = publicados.filter((producto) => producto.borrador);
-  const productos = publicados
-    .filter((producto) => !producto.borrador)
-    .map((producto) => productoDelDueno(producto, cambios));
+  const productos = ordenarParaMostrar(
+    publicados.filter((producto) => !producto.borrador),
+    { carta, hay: (producto) => producto.disponible },
+  ).map((producto) => productoDelDueno(producto, cambios));
+  // El precio en la fila, sólo si el vecino también lo ve.
+  const precioEnLaCarta = (precio: Parameters<typeof aNumero>[0]) =>
+    stand.preciosEnLaCarta && precio !== null && precio !== undefined
+      ? aNumero(precio)
+      : null;
 
   // Los de Modo Feria tienen su propia pestaña, con su estado en cada
   // propuesta: contarlos acá mandaría a buscar el motivo «en esa parte del
@@ -282,9 +298,15 @@ export default async function PaginaMiStand({
   const resumenCatalogo =
     productos.length === 0
       ? null
-      : `${enStock} ${enStock === 1 ? "disponible" : "disponibles"}${
-          sinStock > 0 ? ` · ${sinStock} sin stock` : ""
-        }`;
+      : carta
+        ? `${productos.length} en la carta${
+            sinStock > 0
+              ? ` · ${sinStock} ${sinStock === 1 ? "agotado" : "agotados"}`
+              : ""
+          }${stand.preciosEnLaCarta ? " · con precios" : ""}`
+        : `${enStock} ${enStock === 1 ? "disponible" : "disponibles"}${
+            sinStock > 0 ? ` · ${sinStock} sin stock` : ""
+          }`;
 
   const llegada = (
     Object.keys(AVISOS_DE_LLEGADA) as Array<keyof typeof AVISOS_DE_LLEGADA>
@@ -363,6 +385,7 @@ export default async function PaginaMiStand({
         vendedor={stand}
         participaciones={participaciones as ParticipacionVistaStand[]}
         resumenCatalogo={resumenCatalogo}
+        tituloCatalogo={carta ? "Carta" : "Catálogo"}
         edicion={{
           portada: <EditarPortada actual={stand.imagenPortada} />,
           logo: <EditarLogo actual={stand.logo} />,
@@ -393,15 +416,37 @@ export default async function PaginaMiStand({
               }}
             />
           ),
-          catalogo: productos.length >= 2 && (
-            <Link
-              href="/mi-stand/productos/ordenar"
-              data-recorrido="ordenar-catalogo"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-municipal-600 transition-colors hover:bg-municipal-50 hover:text-municipal-700"
-            >
-              <IconoOrdenar className="size-4" />
-              Ordenar catálogo
-            </Link>
+          catalogo: (
+            <>
+              {productos.length >= 2 && (
+                <Link
+                  href="/mi-stand/productos/ordenar"
+                  data-recorrido="ordenar-catalogo"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-municipal-600 transition-colors hover:bg-municipal-50 hover:text-municipal-700"
+                >
+                  <IconoOrdenar className="size-4" />
+                  {carta ? "Ordenar carta" : "Ordenar catálogo"}
+                </Link>
+              )}
+              {/* Los precios de la carta los muestra quien quiere (ver
+                  `Vendedor.preciosEnLaCarta`). Prenderlos pide confirmar:
+                  publica algo que el vecino no veía. */}
+              {carta && (
+                <BotonConfirmar
+                  accion={alternarPreciosEnLaCarta}
+                  campos={{}}
+                  variante="fantasma"
+                  className="text-municipal-600"
+                  confirmacion={
+                    stand.preciosEnLaCarta
+                      ? undefined
+                      : "¿Mostrar los precios en tu carta? Los vecinos van a ver el precio de cada plato que lo tenga cargado."
+                  }
+                >
+                  {stand.preciosEnLaCarta ? "Ocultar precios" : "Mostrar precios"}
+                </BotonConfirmar>
+              )}
+            </>
           ),
           revisiones: {
             portada: cartel("PORTADA", "Portada"),
@@ -413,17 +458,33 @@ export default async function PaginaMiStand({
         }}
         catalogo={
           <CatalogoFiltrable
-            grupos={[FILTRO_TIPO, FILTRO_ESTADO]}
+            disposicion={carta ? "carta" : "grilla"}
+            grupos={
+              carta
+                ? [
+                    filtroDeSecciones(productos.map(({ producto }) => producto)),
+                    FILTRO_ESTADO,
+                  ]
+                : [FILTRO_TIPO, FILTRO_ESTADO]
+            }
             primero={
               <li data-recorrido="agregar-producto">
-                <TarjetaAgregarProducto />
+                <TarjetaAgregarProducto carta={carta} />
               </li>
             }
             items={[
               ...borradores.map((producto) => ({
                 id: producto.id,
+                // En la carta, los borradores juntos arriba de todo.
+                seccion: carta ? "Borradores" : null,
                 valores: valoresDelDueno({ ...producto, revision: null }),
-                contenido: (
+                contenido: carta ? (
+                  <FilaDeCartaPropia
+                    producto={producto}
+                    seBorra={cuandoSeBorra(producto.actualizadoEn)}
+                    precio={precioEnLaCarta(producto.precio)}
+                  />
+                ) : (
                   <TarjetaProductoPropio
                     producto={producto}
                     seBorra={cuandoSeBorra(producto.actualizadoEn)}
@@ -432,11 +493,19 @@ export default async function PaginaMiStand({
               })),
               ...productos.map(({ producto, revision, nuevo }) => ({
                 id: producto.id,
+                seccion: producto.seccion,
                 valores: valoresDelDueno({
                   ...producto,
                   revision: revision?.estado ?? null,
                 }),
-                contenido: (
+                contenido: carta ? (
+                  <FilaDeCartaPropia
+                    producto={producto}
+                    revision={revision}
+                    nuevo={nuevo}
+                    precio={precioEnLaCarta(producto.precio)}
+                  />
+                ) : (
                   <TarjetaProductoPropio
                     producto={producto}
                     revision={revision}

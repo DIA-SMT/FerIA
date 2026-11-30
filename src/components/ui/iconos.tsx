@@ -632,3 +632,12 @@ export function IconoAyuda(props: PropsIcono) {
     </Base>
   );
 }
+
+/** Ver en grande: las cuatro esquinas que se abren. */
+export function IconoAmpliar(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </Base>
+  );
+}

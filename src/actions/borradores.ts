@@ -21,6 +21,7 @@ import { almacenamiento, validarImagen } from "@/lib/storage";
 import {
   casilla,
   enteroOpcional,
+  importeOpcional,
   textoOpcional,
 } from "@/lib/validations/comunes";
 import { tipoDeOferta } from "@/lib/validations/producto";
@@ -52,6 +53,8 @@ const textoDelBorrador = z.object({
 /** Lo demás del formulario completo, con las mismas reglas que el alta. */
 const restoDelFormulario = z.object({
   tipo: tipoDeOferta,
+  seccion: textoOpcional(60, "La sección").optional(),
+  precio: importeOpcional("El precio").optional(),
   stock: enteroOpcional(0, 1_000_000, "La cantidad").optional(),
   disponible: casilla,
   destacado: casilla,
@@ -144,6 +147,9 @@ export async function guardarBorrador(
       ...(resto?.success
         ? {
             tipo: resto.data.tipo,
+            // Ausentes (formulario sin esos campos) quedan como estaban.
+            seccion: resto.data.seccion,
+            precio: resto.data.precio,
             stock: resto.data.stock ?? null,
             disponible: resto.data.disponible,
             destacado: resto.data.destacado,

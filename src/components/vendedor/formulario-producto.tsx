@@ -22,6 +22,7 @@ import { AsistenteDeDescripcion } from "@/components/vendedor/asistente-de-descr
 import { SelectorDeFoto } from "@/components/vendedor/selector-de-foto";
 import { IconoCerrar } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo, TarjetaPie } from "@/components/ui/tarjeta";
+import { SECCIONES_SUGERIDAS } from "@/lib/catalogo";
 import { cn } from "@/lib/cn";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
 import { urlPublica } from "@/lib/media";
@@ -39,6 +40,7 @@ export interface ValoresProducto {
   /** Ya convertido a `number`: un `Decimal` de Prisma no cruza al cliente. */
   precio: number | null;
   stock: number | null;
+  seccion: string | null;
 }
 
 interface PropsFormularioProducto {
@@ -66,7 +68,24 @@ interface PropsFormularioProducto {
    * un borrador que se está completando. El botón lo manda a revisión.
    */
   autoguardado?: boolean;
+  /**
+   * Si es para la carta de un gastronómico: un plato o una bebida, con su
+   * sección y su precio, y sin la elección entre producto y servicio. Ver
+   * `esCarta` en `src/lib/catalogo.ts`.
+   */
+  carta?: {
+    /** Si ya muestra precios: cambia lo que dice la ayuda del precio. */
+    conPrecios: boolean;
+  };
 }
+
+/** Los textos del formulario cuando es para la carta. */
+const PARA_LA_CARTA = {
+  nombre: "Nombre del plato o la bebida",
+  ejemplo: "Ej. Empanadas de carne cortada a cuchillo",
+  descripcion:
+    "Ingredientes, tamaño de la porción y si es apto para celíacos o vegetariano.",
+};
 
 /**
  * Lo que cambia según sea un producto o un servicio. El servicio no lleva
@@ -116,6 +135,7 @@ export function FormularioProducto({
   conPrecios = false,
   restantesIA,
   autoguardado = false,
+  carta,
 }: PropsFormularioProducto) {
   const [estado, enviar] = useActionState(accion, ESTADO_INICIAL);
   const errores = estado.errores;
@@ -139,7 +159,8 @@ export function FormularioProducto({
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
   const [tipo, setTipo] = useState<TipoDeOferta>(producto?.tipo ?? "PRODUCTO");
-  const textos = SEGUN_TIPO[tipo];
+  const textos = carta ? PARA_LA_CARTA : SEGUN_TIPO[tipo];
+  const pidePrecio = conPrecios || carta !== undefined;
 
   const espacioLibre = MAXIMO_IMAGENES - conservadas.length - nuevas.length;
 
@@ -327,45 +348,53 @@ export function FormularioProducto({
         <TarjetaCuerpo className="space-y-7">
           <Paso numero={1} recorrido="producto-nombre">
             {/* Va primero porque cambia lo que se pide abajo. Se filtra por
-                esto en la vidriera, así que no es un detalle. */}
-            <fieldset>
-              <legend className="text-sm font-medium text-slate-700">
-                ¿Qué es?
-              </legend>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {(Object.keys(SEGUN_TIPO) as TipoDeOferta[]).map((valor) => (
-                  <label
-                    key={valor}
-                    className={cn(
-                      "flex cursor-pointer flex-col gap-0.5 rounded-lg border px-3 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-municipal-600",
-                      tipo === valor
-                        ? "border-municipal-500 bg-municipal-50 ring-1 ring-municipal-500"
-                        : "border-slate-300 bg-superficie hover:border-slate-400",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="tipo"
-                      value={valor}
-                      checked={tipo === valor}
-                      onChange={() => setTipo(valor)}
-                      className="sr-only"
-                    />
-                    <span className="text-sm font-semibold text-slate-900">
-                      {SEGUN_TIPO[valor].titulo}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {SEGUN_TIPO[valor].ayuda}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {errores?.tipo && (
-                <p className="mt-1.5 text-sm text-red-700">{errores.tipo[0]}</p>
-              )}
-            </fieldset>
+                esto en la vidriera, así que no es un detalle. En la carta no
+                se pregunta: todo es un plato o una bebida, y el tipo viaja
+                oculto para que guardar no lo cambie. */}
+            {carta ? (
+              <input type="hidden" name="tipo" value={tipo} />
+            ) : (
+              <fieldset>
+                <legend className="text-sm font-medium text-slate-700">
+                  ¿Qué es?
+                </legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {(Object.keys(SEGUN_TIPO) as TipoDeOferta[]).map((valor) => (
+                    <label
+                      key={valor}
+                      className={cn(
+                        "flex cursor-pointer flex-col gap-0.5 rounded-lg border px-3 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-municipal-600",
+                        tipo === valor
+                          ? "border-municipal-500 bg-municipal-50 ring-1 ring-municipal-500"
+                          : "border-slate-300 bg-superficie hover:border-slate-400",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="tipo"
+                        value={valor}
+                        checked={tipo === valor}
+                        onChange={() => setTipo(valor)}
+                        className="sr-only"
+                      />
+                      <span className="text-sm font-semibold text-slate-900">
+                        {SEGUN_TIPO[valor].titulo}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        {SEGUN_TIPO[valor].ayuda}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {errores?.tipo && (
+                  <p className="mt-1.5 text-sm text-red-700">
+                    {errores.tipo[0]}
+                  </p>
+                )}
+              </fieldset>
+            )}
 
-            <div className="mt-5">
+            <div className={carta ? undefined : "mt-5"}>
               <Campo
                 htmlFor="nombre"
                 etiqueta={textos.nombre}
@@ -382,6 +411,32 @@ export function FormularioProducto({
                 />
               </Campo>
             </div>
+
+            {carta && (
+              <div className="mt-5">
+                <Campo
+                  htmlFor="seccion"
+                  etiqueta="Sección de la carta"
+                  ayuda="Elegí una o escribí la tuya. La carta se arma agrupada por sección."
+                  errores={errores?.seccion}
+                >
+                  <Entrada
+                    name="seccion"
+                    list="secciones-de-la-carta"
+                    defaultValue={producto?.seccion ?? ""}
+                    placeholder="Ej. Empanadas"
+                    maxLength={60}
+                    autoComplete="off"
+                    errores={errores?.seccion}
+                  />
+                </Campo>
+                <datalist id="secciones-de-la-carta">
+                  {SECCIONES_SUGERIDAS.map((seccion) => (
+                    <option key={seccion} value={seccion} />
+                  ))}
+                </datalist>
+              </div>
+            )}
           </Paso>
 
           <Paso numero={2} recorrido="producto-fotos">
@@ -496,7 +551,7 @@ export function FormularioProducto({
             </div>
           </Paso>
 
-          {(tipo === "PRODUCTO" || conPrecios) && (
+          {(tipo === "PRODUCTO" || pidePrecio) && (
             <Paso numero={4} recorrido="producto-cantidad">
               <div className="grid gap-4 sm:grid-cols-2">
                 {tipo === "PRODUCTO" && (
@@ -519,14 +574,21 @@ export function FormularioProducto({
                   </Campo>
                 )}
 
-                {/* El precio sólo existe con el marketplace habilitado: con el
-                  flag apagado la vidriera sigue siendo una vidriera y el valor
-                  se acuerda por WhatsApp. */}
-                {conPrecios && (
+                {/* El precio existe con el marketplace habilitado o en la carta
+                  de un gastronómico, que elige si lo muestra. Fuera de eso la
+                  vidriera sigue siendo una vidriera y el valor se acuerda por
+                  WhatsApp. */}
+                {pidePrecio && (
                   <Campo
                     htmlFor="precio"
                     etiqueta="Precio (opcional)"
-                    ayuda="Dejalo vacío si preferís acordarlo por WhatsApp."
+                    ayuda={
+                      carta
+                        ? carta.conPrecios
+                          ? "Se muestra en tu carta. Si lo cambiás, se ve enseguida."
+                          : "Se guarda, pero no se muestra hasta que actives «Mostrar precios» en tu carta."
+                        : "Dejalo vacío si preferís acordarlo por WhatsApp."
+                    }
                     errores={errores?.precio}
                   >
                     <Entrada
@@ -549,7 +611,7 @@ export function FormularioProducto({
             <Casilla
               name="destacado"
               etiqueta="Destacado"
-              ayuda="Lleva la etiqueta «Destacado» en tu stand y Migue lo tiene en cuenta para tus publicaciones. El lugar en el catálogo lo elegís con «Ordenar catálogo»."
+              ayuda={`Lleva la etiqueta «Destacado» en tu stand y Migue lo tiene en cuenta para tus publicaciones. El lugar lo elegís con «Ordenar ${carta ? "carta" : "catálogo"}».`}
               defaultChecked={producto?.destacado ?? false}
             />
           </div>

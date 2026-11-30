@@ -4,14 +4,20 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 
 import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
-import { TarjetaProducto } from "@/components/public/tarjeta-producto";
+import {
+  FilaDeCarta,
+  TarjetaProducto,
+} from "@/components/public/tarjeta-producto";
 import { VistaStand } from "@/components/public/vista-stand";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
-import { IconoEtiqueta } from "@/components/ui/iconos";
+import { IconoCubiertos, IconoEtiqueta } from "@/components/ui/iconos";
 import {
+  esCarta,
   FILTRO_DISPONIBLES,
   FILTRO_TIPO,
+  filtroDeSecciones,
   ORDEN_DEL_CATALOGO,
+  ordenarParaMostrar,
   valoresPublicos,
 } from "@/lib/catalogo";
 import { EDICIONES_PUBLICAS } from "@/lib/consultas";
@@ -142,7 +148,15 @@ export default async function PaginaStand({
   const disponibles = productos.filter(hayUnidades);
   const agotados = productos.filter((producto) => !hayUnidades(producto));
 
-  const marketplace = { precios: hayPreciosPublicos(), pedidos: hayPedidos() };
+  // Un gastronómico muestra carta: filas por sección y, si lo eligió, sus
+  // precios aunque el resto del catálogo no los publique.
+  const carta = esCarta(vendedor.rubro);
+  const enPantalla = ordenarParaMostrar(productos, { carta, hay: hayUnidades });
+
+  const marketplace = {
+    precios: hayPreciosPublicos() || (carta && vendedor.preciosEnLaCarta),
+    pedidos: hayPedidos(),
+  };
   const stand = {
     slug: vendedor.slug,
     emprendimiento: vendedor.emprendimiento,
@@ -151,33 +165,58 @@ export default async function PaginaStand({
   const resumenCatalogo =
     productos.length === 0
       ? null
-      : `${disponibles.length} ${disponibles.length === 1 ? "disponible" : "disponibles"}${
-          agotados.length > 0 ? ` · ${agotados.length} sin stock` : ""
-        }`;
+      : carta
+        ? `${productos.length} en la carta${
+            agotados.length > 0
+              ? ` · ${agotados.length} ${agotados.length === 1 ? "agotado" : "agotados"}`
+              : ""
+          }`
+        : `${disponibles.length} ${disponibles.length === 1 ? "disponible" : "disponibles"}${
+            agotados.length > 0 ? ` · ${agotados.length} sin stock` : ""
+          }`;
 
   return (
     <VistaStand
       vendedor={vendedor}
       participaciones={participaciones}
       resumenCatalogo={resumenCatalogo}
+      tituloCatalogo={carta ? "Carta" : "Catálogo"}
       catalogo={
         productos.length === 0 ? (
           <EstadoVacio
-            icono={IconoEtiqueta}
+            icono={carta ? IconoCubiertos : IconoEtiqueta}
             className="mt-4"
-            titulo="Catálogo en preparación"
-            descripcion="Este feriante todavía no cargó sus productos. Podés escribirle por WhatsApp para consultarle qué tiene disponible."
+            titulo={carta ? "Carta en preparación" : "Catálogo en preparación"}
+            descripcion={
+              carta
+                ? "Todavía no cargó su carta. Podés escribirle por WhatsApp para consultarle qué tiene hoy."
+                : "Este feriante todavía no cargó sus productos. Podés escribirle por WhatsApp para consultarle qué tiene disponible."
+            }
           />
         ) : (
           <CatalogoFiltrable
-            grupos={[FILTRO_TIPO, FILTRO_DISPONIBLES]}
-            items={[...disponibles, ...agotados].map((producto) => ({
+            disposicion={carta ? "carta" : "grilla"}
+            grupos={
+              carta
+                ? [filtroDeSecciones(productos), FILTRO_DISPONIBLES]
+                : [FILTRO_TIPO, FILTRO_DISPONIBLES]
+            }
+            items={enPantalla.map((producto) => ({
               id: producto.id,
+              seccion: producto.seccion,
               valores: valoresPublicos({
                 tipo: producto.tipo,
                 hayUnidades: hayUnidades(producto),
+                seccion: producto.seccion,
               }),
-              contenido: (
+              contenido: carta ? (
+                <FilaDeCarta
+                  producto={producto}
+                  stand={stand}
+                  whatsapp={vendedor.whatsapp}
+                  marketplace={marketplace}
+                />
+              ) : (
                 <TarjetaProducto
                   producto={producto}
                   stand={stand}

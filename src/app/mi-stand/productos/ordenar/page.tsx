@@ -7,13 +7,13 @@ import {
   OrdenarCatalogo,
   type ItemParaOrdenar,
 } from "@/components/vendedor/ordenar-catalogo";
-import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
+import { esCarta, ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { prisma } from "@/lib/db";
 import { urlPublica } from "@/lib/media";
 import { cambiosAbiertos, productoDelDueno } from "@/lib/revision";
 import { requerirVendedorAprobado } from "@/lib/session";
 
-export const metadata = { title: "Ordenar catálogo" };
+export const metadata = { title: "Ordenar" };
 
 /**
  * «Ordenar catálogo»: el feriante elige en qué orden se ve su catálogo, en
@@ -33,6 +33,7 @@ export default async function PaginaOrdenarCatalogo() {
       select: {
         id: true,
         tipo: true,
+        seccion: true,
         nombre: true,
         descripcion: true,
         imagenes: true,
@@ -62,8 +63,10 @@ export default async function PaginaOrdenarCatalogo() {
       foto: urlPublica(producto.imagenes[0]),
       tipo: producto.tipo,
       avisos,
+      seccion: producto.seccion,
     };
   });
+  const carta = esCarta(vendedor.rubro);
 
   return (
     <div className="max-w-3xl">
@@ -76,13 +79,12 @@ export default async function PaginaOrdenarCatalogo() {
           Volver a mi stand
         </Link>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-          Ordenar catálogo
+          {carta ? "Ordenar carta" : "Ordenar catálogo"}
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Así se ve tu catálogo, de arriba hacia abajo, en tu stand y en tu
-          vidriera. Movelo con las flechas: se guarda solo y se ve enseguida,
-          sin pasar por revisión. Lo que esté sin stock se muestra al final
-          hasta que vuelvas a tener.
+          {carta
+            ? "Así se ve tu carta, de arriba hacia abajo. Subí o bajá cada sección con las flechas de su título, y cada plato dentro de su sección. Se guarda solo y se ve enseguida, sin pasar por revisión. Lo agotado se muestra al final de su sección."
+            : "Así se ve tu catálogo, de arriba hacia abajo, en tu stand y en tu vidriera. Movelo con las flechas: se guarda solo y se ve enseguida, sin pasar por revisión. Lo que esté sin stock se muestra al final hasta que vuelvas a tener."}
         </p>
       </header>
 
@@ -90,7 +92,11 @@ export default async function PaginaOrdenarCatalogo() {
         <EstadoVacio
           icono={IconoOrdenar}
           titulo="Todavía no hay nada que ordenar"
-          descripcion="Cuando tengas dos o más productos o servicios en tu catálogo, los vas a poder ordenar acá."
+          descripcion={
+            carta
+              ? "Cuando tengas dos o más platos en tu carta, los vas a poder ordenar acá."
+              : "Cuando tengas dos o más productos o servicios en tu catálogo, los vas a poder ordenar acá."
+          }
           accion={
             <Link
               href="/mi-stand#catalogo"
@@ -101,7 +107,7 @@ export default async function PaginaOrdenarCatalogo() {
           }
         />
       ) : (
-        <OrdenarCatalogo items={items} />
+        <OrdenarCatalogo items={items} porSeccion={carta} />
       )}
     </div>
   );
