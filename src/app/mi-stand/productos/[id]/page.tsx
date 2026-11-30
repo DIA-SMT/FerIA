@@ -63,6 +63,7 @@ export default async function PaginaEditarProducto({
 
   const valores = {
     id: producto.id,
+    tipo: producto.tipo,
     nombre: producto.nombre,
     descripcion: producto.descripcion,
     imagenes: producto.imagenes,

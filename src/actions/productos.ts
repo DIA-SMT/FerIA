@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { fotosDelProducto, fotosQueSobran } from "@/lib/borradores";
 import { prisma } from "@/lib/db";
+import { esControlDeFlujoDeNext } from "@/lib/errores";
 import {
   ejecutarAccion,
   estadoDeError,
@@ -12,6 +14,7 @@ import {
   type EstadoFormulario,
 } from "@/lib/form";
 import { rutaEsDelVendedor } from "@/lib/fotos-producto";
+import { guardarOrden, lugarAlFinal } from "@/lib/lugar-en-el-catalogo";
 import {
   esProductoNuevo,
   imagenesDelCambio,
@@ -27,6 +30,7 @@ import { productoSchema } from "@/lib/validations/producto";
   `src/lib/revision.ts`): uno nuevo nace sin publicar, y los cambios a uno
   publicado esperan aprobación mientras el vecino ve el de antes. Marcarlo sin
   stock y eliminarlo, en cambio, son inmediatos: sólo sacan algo de la vista.
+  Ordenar el catálogo también: cambia dónde está cada cosa, no qué se publica.
 */
 
 const MAXIMO_IMAGENES = 4;
@@ -122,6 +126,7 @@ export async function crearProducto(
       : fotosElegidas(datos, vendedor.id, 0);
 
     const campos = {
+      tipo: entrada.tipo,
       nombre: entrada.nombre,
       descripcion: entrada.descripcion,
       precio: entrada.precio,
@@ -139,7 +144,12 @@ export async function crearProducto(
           select: { id: true },
         })
       : await prisma.producto.create({
-          data: { ...campos, vendedorId: vendedor.id, publicado: false },
+          data: {
+            ...campos,
+            vendedorId: vendedor.id,
+            publicado: false,
+            orden: await lugarAlFinal(vendedor.id),
+          },
           select: { id: true },
         });
     if (borrador) {
@@ -227,6 +237,7 @@ export async function actualizarProducto(
         where: { id: productoId },
         data: {
           borrador: false,
+          tipo: entrada.tipo,
           nombre: entrada.nombre,
           descripcion: entrada.descripcion,
           precio: entrada.precio,
@@ -260,6 +271,7 @@ export async function actualizarProducto(
         seccion: "PRODUCTO",
         productoId,
         datos: {
+          tipo: entrada.tipo,
           nombre: entrada.nombre,
           descripcion: entrada.descripcion,
           imagenes,
@@ -332,4 +344,38 @@ export async function alternarDisponibilidad(datos: FormData): Promise<void> {
   });
 
   revalidarCatalogo(vendedor.slug);
+}
+
+export type ResultadoDelOrden = { ok: true } | { ok: false; mensaje: string };
+
+/** Los ids en el orden elegido. El tope es holgado: nadie tiene mil. */
+const pedidoDeOrden = z.array(z.string().min(1).max(64)).max(1000);
+
+/**
+ * Guarda el orden del catálogo, desde «Ordenar catálogo». Devuelve un
+ * resultado en vez de redirigir: la pantalla guarda después de cada movida y
+ * se queda donde está.
+ */
+export async function ordenarCatalogo(
+  ids: string[],
+): Promise<ResultadoDelOrden> {
+  try {
+    const { vendedor } = await requerirVendedorAprobado();
+
+    const pedido = pedidoDeOrden.safeParse(ids);
+    if (!pedido.success) {
+      return { ok: false, mensaje: "No se pudo leer el orden." };
+    }
+
+    await guardarOrden(vendedor.id, pedido.data);
+    revalidarCatalogo(vendedor.slug);
+    return { ok: true };
+  } catch (error) {
+    if (esControlDeFlujoDeNext(error)) throw error;
+    console.error("[catalogo] no se pudo guardar el orden", error);
+    return {
+      ok: false,
+      mensaje: "No se pudo guardar el orden. Probá de nuevo.",
+    };
+  }
 }

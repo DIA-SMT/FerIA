@@ -3,10 +3,17 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 
+import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
 import { TarjetaProducto } from "@/components/public/tarjeta-producto";
 import { VistaStand } from "@/components/public/vista-stand";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoEtiqueta } from "@/components/ui/iconos";
+import {
+  FILTRO_DISPONIBLES,
+  FILTRO_TIPO,
+  ORDEN_DEL_CATALOGO,
+  valoresPublicos,
+} from "@/lib/catalogo";
 import { EDICIONES_PUBLICAS } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { aNumero, hoyEnZona, truncar } from "@/lib/format";
@@ -24,11 +31,8 @@ async function obtenerStand(slug: string) {
       // administración (ver `src/lib/revision.ts`).
       productos: {
         where: { publicado: true },
-        orderBy: [
-          { destacado: "desc" },
-          { disponible: "desc" },
-          { nombre: "asc" },
-        ],
+        // El orden que eligió el feriante (ver `src/lib/catalogo.ts`).
+        orderBy: ORDEN_DEL_CATALOGO,
       },
       stands: {
         where: { edicion: EDICIONES_PUBLICAS },
@@ -165,17 +169,24 @@ export default async function PaginaStand({
             descripcion="Este feriante todavía no cargó sus productos. Podés escribirle por WhatsApp para consultarle qué tiene disponible."
           />
         ) : (
-          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[...disponibles, ...agotados].map((producto) => (
-              <TarjetaProducto
-                key={producto.id}
-                producto={producto}
-                stand={stand}
-                whatsapp={vendedor.whatsapp}
-                marketplace={marketplace}
-              />
-            ))}
-          </div>
+          <CatalogoFiltrable
+            grupos={[FILTRO_TIPO, FILTRO_DISPONIBLES]}
+            items={[...disponibles, ...agotados].map((producto) => ({
+              id: producto.id,
+              valores: valoresPublicos({
+                tipo: producto.tipo,
+                hayUnidades: hayUnidades(producto),
+              }),
+              contenido: (
+                <TarjetaProducto
+                  producto={producto}
+                  stand={stand}
+                  whatsapp={vendedor.whatsapp}
+                  marketplace={marketplace}
+                />
+              ),
+            }))}
+          />
         )
       }
     />

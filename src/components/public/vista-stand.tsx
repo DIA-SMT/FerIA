@@ -77,6 +77,8 @@ export interface EdicionVistaStand {
    */
   descripcion: ReactNode;
   contacto: ReactNode;
+  /** Junto al título del catálogo: «Ordenar catálogo». */
+  catalogo?: ReactNode;
   /**
    * Los carteles de revisión de cada parte («En revisión», «No se aprobó»).
    * El del logo y el del nombre van juntos debajo del encabezado, así que
@@ -242,9 +244,12 @@ export function VistaStand({
             {/* ---------------------------- Catálogo -------------------------- */}
             <section id="catalogo" className="mt-10 scroll-mt-6">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                  Catálogo
-                </h2>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                    Catálogo
+                  </h2>
+                  {edicion?.catalogo}
+                </div>
                 {resumenCatalogo && (
                   <p className="text-sm text-slate-500">{resumenCatalogo}</p>
                 )}

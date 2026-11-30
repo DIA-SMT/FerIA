@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
 import { carpetaDelVendedor } from "@/lib/fotos-producto";
 import { aplicarInsigniaMunicipal, procesarFotoProducto } from "@/lib/imagenes";
+import { lugarAlFinal } from "@/lib/lugar-en-el-catalogo";
 import { podarSinFrenar } from "@/lib/poda-de-borradores";
 import { proponerCambio } from "@/lib/revision";
 import { requerirVendedorAprobado } from "@/lib/session";
@@ -22,6 +23,7 @@ import {
   enteroOpcional,
   textoOpcional,
 } from "@/lib/validations/comunes";
+import { tipoDeOferta } from "@/lib/validations/producto";
 
 /*
   Los borradores de productos (ver `src/lib/borradores.ts`). Se guardan solos
@@ -49,6 +51,7 @@ const textoDelBorrador = z.object({
 
 /** Lo demás del formulario completo, con las mismas reglas que el alta. */
 const restoDelFormulario = z.object({
+  tipo: tipoDeOferta,
   stock: enteroOpcional(0, 1_000_000, "La cantidad").optional(),
   disponible: casilla,
   destacado: casilla,
@@ -140,6 +143,7 @@ export async function guardarBorrador(
       descripcion: texto.data.descripcion,
       ...(resto?.success
         ? {
+            tipo: resto.data.tipo,
             stock: resto.data.stock ?? null,
             disponible: resto.data.disponible,
             destacado: resto.data.destacado,
@@ -161,6 +165,7 @@ export async function guardarBorrador(
             vendedorId: vendedor.id,
             publicado: false,
             borrador: true,
+            orden: await lugarAlFinal(vendedor.id),
           },
           select: { id: true },
         });
@@ -229,6 +234,7 @@ export async function crearBorradorConFoto(
         imagenes: [ruta],
         publicado: false,
         borrador: true,
+        orden: await lugarAlFinal(vendedor.id),
       },
       select: { id: true },
     });

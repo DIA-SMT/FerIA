@@ -73,6 +73,7 @@ export default async function PaginaRevisiones({
       actualizadoEn: true,
       producto: {
         select: {
+          tipo: true,
           nombre: true,
           descripcion: true,
           imagenes: true,

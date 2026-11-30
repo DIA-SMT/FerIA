@@ -1,5 +1,6 @@
 "use client";
 
+import type { TipoDeOferta } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -21,6 +22,7 @@ import { AsistenteDeDescripcion } from "@/components/vendedor/asistente-de-descr
 import { SelectorDeFoto } from "@/components/vendedor/selector-de-foto";
 import { IconoCerrar } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo, TarjetaPie } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
 import { urlPublica } from "@/lib/media";
 
@@ -28,6 +30,7 @@ const MAXIMO_IMAGENES = 4;
 
 export interface ValoresProducto {
   id: string;
+  tipo: TipoDeOferta;
   nombre: string;
   descripcion: string | null;
   imagenes: string[];
@@ -64,6 +67,39 @@ interface PropsFormularioProducto {
    */
   autoguardado?: boolean;
 }
+
+/**
+ * Lo que cambia según sea un producto o un servicio. El servicio no lleva
+ * cantidad: no se cuenta como unidades en una mesa, y «Marcar no disponible»
+ * alcanza para pausarlo.
+ */
+const SEGUN_TIPO: Record<
+  TipoDeOferta,
+  {
+    titulo: string;
+    ayuda: string;
+    nombre: string;
+    ejemplo: string;
+    descripcion: string;
+  }
+> = {
+  PRODUCTO: {
+    titulo: "Producto",
+    ayuda: "Algo que hacés y se lleva.",
+    nombre: "Nombre del producto",
+    ejemplo: "Ej. Poncho de lana de oveja",
+    descripcion:
+      "Materiales, medidas, tiempo de elaboración, variantes disponibles.",
+  },
+  SERVICIO: {
+    titulo: "Servicio",
+    ayuda: "Algo que hacés para alguien: clases, talleres, arreglos, catering.",
+    nombre: "Nombre del servicio",
+    ejemplo: "Ej. Taller de telar para principiantes",
+    descripcion:
+      "Qué incluye, cuánto dura, dónde se hace y con cuánta anticipación hay que pedirlo.",
+  },
+};
 
 /** Cuánto espera después del último cambio para guardar el borrador. */
 const ESPERA_AUTOGUARDADO_MS = 1200;
@@ -102,6 +138,8 @@ export function FormularioProducto({
   // necesita leerlos en vivo mientras el feriante los escribe.
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
+  const [tipo, setTipo] = useState<TipoDeOferta>(producto?.tipo ?? "PRODUCTO");
+  const textos = SEGUN_TIPO[tipo];
 
   const espacioLibre = MAXIMO_IMAGENES - conservadas.length - nuevas.length;
 
@@ -288,21 +326,62 @@ export function FormularioProducto({
       <Tarjeta>
         <TarjetaCuerpo className="space-y-7">
           <Paso numero={1} recorrido="producto-nombre">
-            <Campo
-              htmlFor="nombre"
-              etiqueta="Nombre del producto"
-              errores={errores?.nombre}
-              requerido
-            >
-              <Entrada
-                name="nombre"
-                value={nombre}
-                onChange={(evento) => setNombre(evento.target.value)}
-                placeholder="Ej. Poncho de lana de oveja"
+            {/* Va primero porque cambia lo que se pide abajo. Se filtra por
+                esto en la vidriera, así que no es un detalle. */}
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-700">
+                ¿Qué es?
+              </legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(Object.keys(SEGUN_TIPO) as TipoDeOferta[]).map((valor) => (
+                  <label
+                    key={valor}
+                    className={cn(
+                      "flex cursor-pointer flex-col gap-0.5 rounded-lg border px-3 py-2.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-municipal-600",
+                      tipo === valor
+                        ? "border-municipal-500 bg-municipal-50 ring-1 ring-municipal-500"
+                        : "border-slate-300 bg-superficie hover:border-slate-400",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="tipo"
+                      value={valor}
+                      checked={tipo === valor}
+                      onChange={() => setTipo(valor)}
+                      className="sr-only"
+                    />
+                    <span className="text-sm font-semibold text-slate-900">
+                      {SEGUN_TIPO[valor].titulo}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {SEGUN_TIPO[valor].ayuda}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {errores?.tipo && (
+                <p className="mt-1.5 text-sm text-red-700">{errores.tipo[0]}</p>
+              )}
+            </fieldset>
+
+            <div className="mt-5">
+              <Campo
+                htmlFor="nombre"
+                etiqueta={textos.nombre}
                 errores={errores?.nombre}
-                required
-              />
-            </Campo>
+                requerido
+              >
+                <Entrada
+                  name="nombre"
+                  value={nombre}
+                  onChange={(evento) => setNombre(evento.target.value)}
+                  placeholder={textos.ejemplo}
+                  errores={errores?.nombre}
+                  required
+                />
+              </Campo>
+            </div>
           </Paso>
 
           <Paso numero={2} recorrido="producto-fotos">
@@ -390,7 +469,7 @@ export function FormularioProducto({
               <Campo
                 htmlFor="descripcion"
                 etiqueta="Descripción"
-                ayuda="Materiales, medidas, tiempo de elaboración, variantes disponibles."
+                ayuda={textos.descripcion}
                 errores={errores?.descripcion}
               >
                 <AreaTexto
@@ -417,56 +496,60 @@ export function FormularioProducto({
             </div>
           </Paso>
 
-          <Paso numero={4} recorrido="producto-cantidad">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo
-                htmlFor="stock"
-                etiqueta="Cantidad disponible (opcional)"
-                ayuda="Dejalo vacío si es a pedido o no llevás la cuenta. Con 0 se muestra «sin stock», y con 5 o menos, cuántos quedan."
-                errores={errores?.stock}
-              >
-                <Entrada
-                  name="stock"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step="1"
-                  defaultValue={producto?.stock ?? ""}
-                  placeholder="Sin control de stock"
-                  errores={errores?.stock}
-                />
-              </Campo>
+          {(tipo === "PRODUCTO" || conPrecios) && (
+            <Paso numero={4} recorrido="producto-cantidad">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {tipo === "PRODUCTO" && (
+                  <Campo
+                    htmlFor="stock"
+                    etiqueta="Cantidad disponible (opcional)"
+                    ayuda="Dejalo vacío si es a pedido o no llevás la cuenta. Con 0 se muestra «sin stock», y con 5 o menos, cuántos quedan."
+                    errores={errores?.stock}
+                  >
+                    <Entrada
+                      name="stock"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step="1"
+                      defaultValue={producto?.stock ?? ""}
+                      placeholder="Sin control de stock"
+                      errores={errores?.stock}
+                    />
+                  </Campo>
+                )}
 
-              {/* El precio sólo existe con el marketplace habilitado: con el
+                {/* El precio sólo existe con el marketplace habilitado: con el
                   flag apagado la vidriera sigue siendo una vidriera y el valor
                   se acuerda por WhatsApp. */}
-              {conPrecios && (
-                <Campo
-                  htmlFor="precio"
-                  etiqueta="Precio (opcional)"
-                  ayuda="Dejalo vacío si preferís acordarlo por WhatsApp."
-                  errores={errores?.precio}
-                >
-                  <Entrada
-                    name="precio"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    defaultValue={producto?.precio ?? ""}
-                    placeholder="0,00"
+                {conPrecios && (
+                  <Campo
+                    htmlFor="precio"
+                    etiqueta="Precio (opcional)"
+                    ayuda="Dejalo vacío si preferís acordarlo por WhatsApp."
                     errores={errores?.precio}
-                  />
-                </Campo>
-              )}
-            </div>
-          </Paso>
+                  >
+                    <Entrada
+                      name="precio"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      defaultValue={producto?.precio ?? ""}
+                      placeholder="0,00"
+                      errores={errores?.precio}
+                    />
+                  </Campo>
+                )}
+              </div>
+            </Paso>
+          )}
 
           <div className="border-t border-slate-100 pt-5">
             <Casilla
               name="destacado"
               etiqueta="Destacado"
-              ayuda="Aparece primero en tu catálogo."
+              ayuda="Lleva la etiqueta «Destacado» en tu stand y Migue lo tiene en cuenta para tus publicaciones. El lugar en el catálogo lo elegís con «Ordenar catálogo»."
               defaultChecked={producto?.destacado ?? false}
             />
           </div>

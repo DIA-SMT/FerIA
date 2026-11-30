@@ -1,4 +1,4 @@
-import type { Rubro, SeccionDelStand } from "@prisma/client";
+import type { Rubro, SeccionDelStand, TipoDeOferta } from "@prisma/client";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
@@ -6,7 +6,7 @@ import { AccionesRevision } from "@/components/admin/acciones-revision";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { formatearFechaHora } from "@/lib/format";
-import { RUBROS } from "@/lib/labels";
+import { RUBROS, TIPOS_DE_OFERTA } from "@/lib/labels";
 import { urlPublica } from "@/lib/media";
 import {
   esProductoNuevo,
@@ -28,6 +28,7 @@ export interface StandPublicado extends DatosContacto {
 
 /** Lo publicado del producto, para comparar. `null` si ya no existe. */
 export interface ProductoPublicado {
+  tipo: TipoDeOferta;
   nombre: string;
   descripcion: string | null;
   imagenes: string[];
@@ -249,6 +250,11 @@ function Detalle({
           <div className="space-y-3">
             <Fotos rutas={producto.imagenes} alt={producto.nombre} />
             <div>
+              {producto.tipo === "SERVICIO" && (
+                <Badge tono="celeste" tamanio="sm" className="mb-1">
+                  Servicio
+                </Badge>
+              )}
               <p className="font-semibold text-slate-900">{producto.nombre}</p>
               <Texto valor={producto.descripcion} />
             </div>
@@ -261,6 +267,11 @@ function Detalle({
         <div className="space-y-4">
           <Diferencias
             filas={[
+              {
+                etiqueta: "Qué es",
+                antes: TIPOS_DE_OFERTA[producto.tipo],
+                despues: TIPOS_DE_OFERTA[datos.tipo ?? producto.tipo],
+              },
               { etiqueta: "Nombre", antes: producto.nombre, despues: datos.nombre },
               { etiqueta: "Descripción", antes: producto.descripcion, despues: datos.descripcion },
               {

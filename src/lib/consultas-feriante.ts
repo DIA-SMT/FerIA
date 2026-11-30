@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 import { normalizar } from "@/lib/busqueda-feriantes";
+import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { EDICIONES_PUBLICAS, etapaDeEdicion } from "@/lib/consultas";
 import {
   calcularCostos,
@@ -238,9 +239,10 @@ export async function miStand(vendedorId: string) {
 export async function misProductos(vendedorId: string) {
   const productos = await prisma.producto.findMany({
     where: { vendedorId },
-    orderBy: [{ destacado: "desc" }, { nombre: "asc" }],
+    orderBy: ORDEN_DEL_CATALOGO,
     select: {
       id: true,
+      tipo: true,
       nombre: true,
       publicado: true,
       borrador: true,
@@ -256,6 +258,7 @@ export async function misProductos(vendedorId: string) {
     productos: productos.map((producto) => ({
       id: producto.id,
       nombre: producto.nombre || "(sin nombre)",
+      ...(producto.tipo === "SERVICIO" ? { esUnServicio: true } : {}),
       estado: producto.borrador
         ? "Borrador: lo ve sólo él; se completa y se manda a revisión desde /mi-stand/productos/borradores"
         : producto.publicado

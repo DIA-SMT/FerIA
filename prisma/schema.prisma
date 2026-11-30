@@ -167,6 +167,12 @@ enum ModalidadSelloPropio {
   PATIO_GASTRONOMICO
 }
 
+/// Qué es cada ítem del catálogo de un feriante.
+enum TipoDeOferta {
+  PRODUCTO
+  SERVICIO
+}
+
 // -------------------------------- Modelos ----------------------------------
 
 /// Perfil de la aplicación. Espeja `auth.users` de Supabase por `id`.
@@ -459,6 +465,17 @@ model Producto {
   /// Rutas dentro de Supabase Storage, ej. "productos/abc.webp".
   imagenes    String[] @default([])
 
+  /// Si es algo que se lleva o algo que se contrata. La tabla se sigue
+  /// llamando `productos` porque es el catálogo entero; esto es lo que el
+  /// vecino filtra en la vidriera. Cambiarlo pasa por la revisión, como el
+  /// nombre.
+  tipo TipoDeOferta @default(PRODUCTO)
+
+  /// El lugar en el catálogo, elegido por el feriante en «Ordenar catálogo»
+  /// (0 es el primero). No pasa por la revisión: no publica nada nuevo, igual
+  /// que «Marcar sin stock». Los sin stock se muestran igual al final.
+  orden Int @default(0)
+
   /// Precio de lista, en pesos.
   ///
   /// Vuelve después de que `20260814000000_quitar_precio_productos` lo sacara.
@@ -499,6 +516,7 @@ model Producto {
   fichasDeCostos FichaDeCostos[]
 
   @@index([vendedorId])
+  @@index([vendedorId, orden])
   @@index([disponible])
   @@index([publicado])
   @@index([borrador, actualizadoEn])

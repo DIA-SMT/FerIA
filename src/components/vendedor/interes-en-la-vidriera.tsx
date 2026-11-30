@@ -178,7 +178,7 @@ export function InteresEnLaVidriera({ resumen }: { resumen: ResumenDeInteres }) 
               ? "Hay 1 producto que no recibió ninguna consulta en el mes."
               : `Hay ${sinConsultas} productos que no recibieron ninguna consulta en el mes.`}{" "}
             Puede ser que no interesen, o que estén al final de la vidriera:
-            arriba van los destacados.
+            los podés subir con «Ordenar catálogo», en tu stand.
           </p>
         )}
 

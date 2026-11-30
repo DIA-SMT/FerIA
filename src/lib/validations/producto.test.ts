@@ -88,4 +88,26 @@ describe("productoSchema", () => {
       "tres.webp",
     ]);
   });
+
+  it("sin elegir, es un producto", () => {
+    // Los formularios de antes, y los borradores que se guardaron con ellos.
+    expect(productoSchema.parse(SIN_MARKETPLACE).tipo).toBe("PRODUCTO");
+  });
+
+  it("acepta un servicio y rechaza cualquier otra cosa", () => {
+    expect(
+      productoSchema.parse({ ...SIN_MARKETPLACE, tipo: "SERVICIO" }).tipo,
+    ).toBe("SERVICIO");
+
+    const resultado = productoSchema.safeParse({
+      ...SIN_MARKETPLACE,
+      tipo: "ALQUILER",
+    });
+    expect(resultado.success).toBe(false);
+    if (!resultado.success) {
+      expect(resultado.error.flatten().fieldErrors.tipo).toEqual([
+        "Elegí si es un producto o un servicio.",
+      ]);
+    }
+  });
 });

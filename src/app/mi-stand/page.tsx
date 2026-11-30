@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
 import {
   VistaStand,
   type ParticipacionVistaStand,
@@ -7,6 +8,7 @@ import {
 import { TarjetaAgregarAlInicio } from "@/components/ui/agregar-al-inicio";
 import { Alerta } from "@/components/ui/alerta";
 import { AvisoDeLlegada } from "@/components/ui/aviso-flotante";
+import { IconoOrdenar } from "@/components/ui/iconos";
 import {
   Tarjeta,
   TarjetaCuerpo,
@@ -28,6 +30,12 @@ import {
 } from "@/components/vendedor/tarjeta-producto-propio";
 import { hayIAConfigurada } from "@/lib/ai";
 import { cuandoSeBorra } from "@/lib/borradores";
+import {
+  FILTRO_ESTADO,
+  FILTRO_TIPO,
+  ORDEN_DEL_CATALOGO,
+  valoresDelDueno,
+} from "@/lib/catalogo";
 import { prisma } from "@/lib/db";
 import { formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
@@ -230,13 +238,12 @@ export default async function PaginaMiStand({
       searchParams,
       prisma.producto.findMany({
         where: { vendedorId: vendedor.id },
-        orderBy: [
-          { destacado: "desc" },
-          { disponible: "desc" },
-          { nombre: "asc" },
-        ],
+        // El orden que eligió el feriante, con lo que no tiene al final: el
+        // mismo que ve el vecino (ver `src/lib/catalogo.ts`).
+        orderBy: [{ disponible: "desc" }, ...ORDEN_DEL_CATALOGO],
         select: {
           id: true,
+          tipo: true,
           nombre: true,
           descripcion: true,
           imagenes: true,
@@ -386,6 +393,16 @@ export default async function PaginaMiStand({
               }}
             />
           ),
+          catalogo: productos.length >= 2 && (
+            <Link
+              href="/mi-stand/productos/ordenar"
+              data-recorrido="ordenar-catalogo"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-municipal-600 transition-colors hover:bg-municipal-50 hover:text-municipal-700"
+            >
+              <IconoOrdenar className="size-4" />
+              Ordenar catálogo
+            </Link>
+          ),
           revisiones: {
             portada: cartel("PORTADA", "Portada"),
             logo: cartel("LOGO", "Logo"),
@@ -395,28 +412,40 @@ export default async function PaginaMiStand({
           },
         }}
         catalogo={
-          <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <li data-recorrido="agregar-producto">
-              <TarjetaAgregarProducto />
-            </li>
-            {borradores.map((producto) => (
-              <li key={producto.id}>
-                <TarjetaProductoPropio
-                  producto={producto}
-                  seBorra={cuandoSeBorra(producto.actualizadoEn)}
-                />
+          <CatalogoFiltrable
+            grupos={[FILTRO_TIPO, FILTRO_ESTADO]}
+            primero={
+              <li data-recorrido="agregar-producto">
+                <TarjetaAgregarProducto />
               </li>
-            ))}
-            {productos.map(({ producto, revision, nuevo }) => (
-              <li key={producto.id}>
-                <TarjetaProductoPropio
-                  producto={producto}
-                  revision={revision}
-                  nuevo={nuevo}
-                />
-              </li>
-            ))}
-          </ul>
+            }
+            items={[
+              ...borradores.map((producto) => ({
+                id: producto.id,
+                valores: valoresDelDueno({ ...producto, revision: null }),
+                contenido: (
+                  <TarjetaProductoPropio
+                    producto={producto}
+                    seBorra={cuandoSeBorra(producto.actualizadoEn)}
+                  />
+                ),
+              })),
+              ...productos.map(({ producto, revision, nuevo }) => ({
+                id: producto.id,
+                valores: valoresDelDueno({
+                  ...producto,
+                  revision: revision?.estado ?? null,
+                }),
+                contenido: (
+                  <TarjetaProductoPropio
+                    producto={producto}
+                    revision={revision}
+                    nuevo={nuevo}
+                  />
+                ),
+              })),
+            ]}
+          />
         }
       />
     </>

@@ -1,3 +1,4 @@
+import type { TipoDeOferta } from "@prisma/client";
 import Link from "next/link";
 
 import { alternarDisponibilidad, eliminarProducto } from "@/actions/productos";
@@ -12,6 +13,7 @@ import type { EstadoDeRevision as Estado } from "@/lib/revision";
 /** Lo que necesita la tarjeta del dueño; sale tal cual de `prisma.producto`. */
 export interface ProductoPropio {
   id: string;
+  tipo: TipoDeOferta;
   nombre: string;
   descripcion: string | null;
   imagenes: string[];
@@ -46,6 +48,8 @@ export function TarjetaProductoPropio({
   seBorra?: string | null;
 }) {
   const borrador = seBorra !== null;
+  // Un servicio no se agota: se pausa. Mismo interruptor, otras palabras.
+  const servicio = producto.tipo === "SERVICIO";
   return (
     <Tarjeta className="flex h-full flex-col overflow-hidden">
       <div className="relative">
@@ -63,6 +67,11 @@ export function TarjetaProductoPropio({
               Borrador
             </Badge>
           )}
+          {servicio && (
+            <Badge tono="celeste" tamanio="sm" className="bg-superficie/95">
+              Servicio
+            </Badge>
+          )}
           {producto.destacado && (
             <Badge tono="amarillo" tamanio="sm" className="bg-superficie/95">
               Destacado
@@ -70,7 +79,7 @@ export function TarjetaProductoPropio({
           )}
           {!producto.disponible && (
             <Badge tono="neutro" tamanio="sm" className="bg-superficie/95">
-              Sin stock
+              {servicio ? "No disponible" : "Sin stock"}
             </Badge>
           )}
         </div>
@@ -118,7 +127,11 @@ export function TarjetaProductoPropio({
               variante="fantasma"
               className="text-slate-600"
             >
-              {producto.disponible ? "Marcar sin stock" : "Marcar disponible"}
+              {producto.disponible
+                ? servicio
+                  ? "Marcar no disponible"
+                  : "Marcar sin stock"
+                : "Marcar disponible"}
             </BotonConfirmar>
           )}
 

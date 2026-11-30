@@ -6,6 +6,7 @@ import {
 import { PestaniasCompartir } from "@/components/vendedor/pestanias-compartir";
 import { PublicidadConIA } from "@/components/vendedor/publicidad-con-ia";
 import { hayIAConfigurada } from "@/lib/ai";
+import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { consultarCupoDePublicidad } from "@/lib/imagen-del-feriante";
 import { prisma } from "@/lib/db";
 import { urlPublica } from "@/lib/media";
@@ -25,7 +26,7 @@ export default async function PaginaCompartir() {
 
   const productos = await prisma.producto.findMany({
     where: { vendedorId: vendedor.id, publicado: true, disponible: true },
-    orderBy: [{ destacado: "desc" }, { nombre: "asc" }],
+    orderBy: ORDEN_DEL_CATALOGO,
     select: { id: true, nombre: true, imagenes: true },
   });
 

@@ -201,6 +201,32 @@ export function IconoChevronAbajo(props: PropsIcono) {
   );
 }
 
+export function IconoChevronArriba(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M5 15l7-7 7 7" />
+    </Base>
+  );
+}
+
+/** Subir de una al principio: el chevron con una raya arriba. */
+export function IconoAlPrincipio(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M5 5h14M6 17l6-6 6 6" />
+    </Base>
+  );
+}
+
+/** Ordenar: dos flechas, una que sube y otra que baja. */
+export function IconoOrdenar(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />
+    </Base>
+  );
+}
+
 export function IconoFlechaIzquierda(props: PropsIcono) {
   return (
     <Base {...props}>

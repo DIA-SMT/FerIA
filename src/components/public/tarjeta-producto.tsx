@@ -1,3 +1,5 @@
+import type { TipoDeOferta } from "@prisma/client";
+
 import { BotonAgregar } from "@/components/carrito/boton-agregar";
 import { EnlaceConsulta } from "@/components/public/enlace-consulta";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +11,7 @@ import { linkWhatsapp, mensajeConsultaProducto } from "@/lib/whatsapp";
 
 export interface ProductoPublico {
   id: string;
+  tipo: TipoDeOferta;
   nombre: string;
   descripcion: string | null;
   imagenes: string[];
@@ -48,6 +51,7 @@ export function TarjetaProducto({
   const quedan = hayUnidades(producto);
   const pedible = marketplace.pedidos && sePuedePedir(producto);
   const muestraPrecio = marketplace.precios && producto.precio !== null;
+  const servicio = producto.tipo === "SERVICIO";
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-sm transition-shadow hover:shadow-md">
@@ -65,7 +69,18 @@ export function TarjetaProducto({
             un producto agotado quedaba con cuatro fotos inalcanzables. */}
         {!quedan && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-superficie/70">
-            <Badge tono="neutro">Sin stock</Badge>
+            <Badge tono="neutro">
+              {servicio ? "No disponible" : "Sin stock"}
+            </Badge>
+          </div>
+        )}
+        {/* Sólo el servicio lleva etiqueta: en un catálogo que casi todo es
+            producto, ponerle «Producto» a cada tarjeta sería ruido. */}
+        {servicio && (
+          <div className="pointer-events-none absolute top-2 left-2">
+            <Badge tono="celeste" tamanio="sm" className="bg-superficie/95">
+              Servicio
+            </Badge>
           </div>
         )}
       </div>
@@ -122,7 +137,9 @@ export function TarjetaProducto({
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
               >
                 <IconoWhatsapp className="size-4" />
-                Consultar por este producto
+                {servicio
+                  ? "Consultar por este servicio"
+                  : "Consultar por este producto"}
               </EnlaceConsulta>
             )
           )}

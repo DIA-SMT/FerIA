@@ -10,6 +10,7 @@ import type {
   ModoEntrega,
   Rol,
   Rubro,
+  TipoDeOferta,
 } from "@prisma/client";
 
 /**
@@ -36,6 +37,12 @@ export const RUBROS: Record<Rubro, string> = {
   HUERTA_Y_VIVERO: "Huerta y vivero",
   JUGUETES: "Juguetes",
   OTROS: "Otros",
+};
+
+/** Qué es cada ítem del catálogo. */
+export const TIPOS_DE_OFERTA: Record<TipoDeOferta, string> = {
+  PRODUCTO: "Producto",
+  SERVICIO: "Servicio",
 };
 
 export const CATEGORIAS_FERIA: Record<CategoriaFeria, string> = {

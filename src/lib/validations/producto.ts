@@ -1,3 +1,4 @@
+import type { TipoDeOferta } from "@prisma/client";
 import { z } from "zod";
 
 import {
@@ -10,6 +11,16 @@ import {
 } from "@/lib/validations/comunes";
 
 /**
+ * Si es un producto o un servicio. Sin elegir es producto, que es lo que eran
+ * todos antes de que existiera la opción.
+ */
+export const tipoDeOferta = z
+  .enum(["PRODUCTO", "SERVICIO"] satisfies [TipoDeOferta, TipoDeOferta], {
+    message: "Elegí si es un producto o un servicio.",
+  })
+  .default("PRODUCTO");
+
+/**
  * Alta y edición de un producto del catálogo del feriante.
  *
  * El precio es opcional incluso con el marketplace prendido: hay productos que
@@ -18,6 +29,7 @@ import {
  * siempre; lo que no se puede es ponerlo en el carrito.
  */
 export const productoSchema = z.object({
+  tipo: tipoDeOferta,
   nombre: texto(2, 140, "El nombre del producto"),
   descripcion: textoOpcional(1500, "La descripción"),
   /*

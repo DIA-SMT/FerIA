@@ -4,6 +4,7 @@ import type {
   Prisma,
   Rubro,
   SeccionDelStand,
+  TipoDeOferta,
 } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
@@ -49,6 +50,11 @@ export interface DatosContacto {
 
 /** Lo que el feriante propone para un producto que ya está publicado. */
 export interface DatosProducto {
+  /**
+   * Opcional porque los cambios guardados antes de que existiera no lo
+   * tienen: al aprobar uno de esos, el tipo queda como estaba.
+   */
+  tipo?: TipoDeOferta;
   nombre: string;
   descripcion: string | null;
   imagenes: string[];

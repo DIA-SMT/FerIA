@@ -1,6 +1,7 @@
 import type { Prisma, Rubro } from "@prisma/client";
 
 import { normalizar, puntuar } from "@/lib/busqueda-feriantes";
+import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { deLaFeria, edicionesVigentes } from "@/lib/consultas";
 import { propuestasPublicadas } from "@/lib/consultas-sello-propio";
 import { prisma } from "@/lib/db";
@@ -244,7 +245,7 @@ export async function buscarFeriantesPublicos(criterios: {
       descripcion: true,
       productos: {
         where: { publicado: true, disponible: true },
-        orderBy: [{ destacado: "desc" }, { nombre: "asc" }],
+        orderBy: ORDEN_DEL_CATALOGO,
         take: 5,
         select: { nombre: true },
       },
@@ -311,9 +312,14 @@ export async function verFeriantePublico(slug: string) {
       descripcion: true,
       productos: {
         where: { publicado: true },
-        orderBy: [{ destacado: "desc" }, { nombre: "asc" }],
+        orderBy: ORDEN_DEL_CATALOGO,
         take: 30,
-        select: { nombre: true, descripcion: true, disponible: true },
+        select: {
+          nombre: true,
+          descripcion: true,
+          disponible: true,
+          tipo: true,
+        },
       },
       postulaciones: {
         where: { estado: "ACEPTADA", feria: { activa: true } },
@@ -361,6 +367,7 @@ export async function verFeriantePublico(slug: string) {
       vendedor.productos.length > 0
         ? vendedor.productos.map((producto) => ({
             nombre: producto.nombre,
+            ...(producto.tipo === "SERVICIO" ? { esUnServicio: true } : {}),
             descripcion: recortar(producto.descripcion, 200) || undefined,
             ...(producto.disponible ? {} : { sinStock: true }),
           }))
