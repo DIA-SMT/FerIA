@@ -332,6 +332,11 @@ model Vendedor {
   publicidadesGeneradas PublicidadGenerada[]
   /// Cuándo mejoró cada foto de producto con IA, para el tope diario.
   fotosMejoradas        FotoMejorada[]
+  /// «Mis libros»: sus ventas, sus movimientos de stock y sus proveedores.
+  /// Privados como las fichas de costos.
+  ventas                Venta[]
+  movimientosDeStock    MovimientoStock[]
+  proveedores           Proveedor[]
 
   // Idempotencia de la importación. Postgres admite varios NULL en un índice
   // único, así que las fichas propias (idExterno null) no chocan entre sí.
@@ -528,6 +533,8 @@ model Producto {
   interes        InteresProducto[]
   cambios        CambioDelStand[]
   fichasDeCostos FichaDeCostos[]
+  ventas             Venta[]
+  movimientosDeStock MovimientoStock[]
 
   @@index([vendedorId])
   @@index([vendedorId, orden])
@@ -985,4 +992,129 @@ model FotoMejorada {
 
   @@index([vendedorId, creadoEn])
   @@map("fotos_mejoradas")
+}
+
+// --------------------------------- Mis libros ---------------------------------
+// El cuaderno del emprendedor: lo que vende día a día, cuánto le queda de cada
+// producto y a quién le compra. Es privado, como las fichas de costos: la
+// Dirección no lo ve y no se publica nada. Hay una sola consecuencia pública, y
+// es buscada: una venta descuenta `Producto.stock`, y con 0 la vidriera muestra
+// «Sin stock». Las cuentas están en `src/lib/libros.ts`.
+
+/// Qué movió el stock de un producto. El signo va en `cantidad`, no acá.
+enum TipoMovimientoStock {
+  /// Prendió el control de stock con lo que tenía.
+  INICIO
+  /// Hizo más.
+  PRODUCCION
+  /// Compró para revender.
+  COMPRA
+  /// Contó y corrigió el número.
+  AJUSTE
+  /// Lo descontó una venta.
+  VENTA
+  /// Volvió al borrar la venta que lo había descontado.
+  VENTA_BORRADA
+}
+
+/// Una venta registrada en «Mis libros». Una línea: un producto (o lo que
+/// escribió) por una cantidad. Como en `ItemPedido`, el total no se guarda: se
+/// calcula en `src/lib/libros.ts` sumando en centavos.
+model Venta {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  /// El día de la venta en Tucumán (`hoyEnZona`). `DATE` y no un instante:
+  /// la puede cargar a la noche o al otro día, y lo que cuenta es el día.
+  fecha DateTime @db.Date
+
+  /// El producto del catálogo, si fue uno. Si después lo borra, la venta se
+  /// queda con su descripción: lo que se vendió no cambia.
+  productoId  String?
+  producto    Producto? @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  /// Qué se vendió: el nombre del producto al momento de vender, o lo que
+  /// escribió si no era uno del catálogo.
+  descripcion String    @db.VarChar(140)
+
+  cantidad       Int
+  precioUnitario Decimal   @db.Decimal(12, 2)
+  medioPago      MedioPago
+  nota           String?   @db.VarChar(500)
+
+  /// Lo que le descontó a `Producto.stock`. Puede ser menos que `cantidad`:
+  /// si vendió más de lo que figuraba, el stock queda en 0 y no más abajo. Es
+  /// exactamente lo que se devuelve al borrar la venta.
+  stockDescontado Int @default(0)
+
+  creadoEn DateTime @default(now())
+
+  movimientos MovimientoStock[]
+
+  @@index([vendedorId, fecha])
+  @@index([productoId])
+  @@map("ventas")
+}
+
+/// Un cambio en el stock de un producto: el historial de «Stock».
+model MovimientoStock {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  /// Si se borra el producto se va su historial: sin producto no queda stock
+  /// del que hablar. Las ventas, en cambio, se quedan (ver `Venta.productoId`).
+  productoId String
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  tipo            TipoMovimientoStock
+  /// Unidades que entraron (positivo) o salieron (negativo).
+  cantidad        Int
+  /// El stock que quedó. Se guarda y no se recalcula sumando: el stock también
+  /// se cambia desde la ficha del producto, que no deja movimiento, así que la
+  /// suma del historial no siempre daría el número real.
+  stockResultante Int
+
+  proveedorId String?
+  proveedor   Proveedor? @relation(fields: [proveedorId], references: [id], onDelete: SetNull)
+  /// Lo que pagó por toda la entrada, si lo cargó.
+  costo       Decimal?   @db.Decimal(12, 2)
+  nota        String?    @db.VarChar(300)
+
+  /// La venta que lo descontó. Queda en null al borrarla: el movimiento sigue
+  /// contando lo que pasó, y al lado queda el de la devolución.
+  ventaId String?
+  venta   Venta?  @relation(fields: [ventaId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  @@index([productoId, creadoEn])
+  @@index([vendedorId])
+  @@index([proveedorId])
+  @@index([ventaId])
+  @@map("movimientos_stock")
+}
+
+/// La agenda de proveedores del emprendedor.
+model Proveedor {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  nombre   String  @db.VarChar(120)
+  /// Qué le provee: «harina y levadura», «cuero curtido».
+  provee   String? @db.VarChar(200)
+  /// Normalizado al formato de `wa.me` (`549…`) cuando es un celular
+  /// argentino, y entonces se ofrece WhatsApp; si no, tal cual lo escribió.
+  telefono String? @db.VarChar(40)
+  email    String? @db.VarChar(160)
+  notas    String? @db.VarChar(1000)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  movimientos MovimientoStock[]
+
+  @@index([vendedorId])
+  @@map("proveedores")
 }

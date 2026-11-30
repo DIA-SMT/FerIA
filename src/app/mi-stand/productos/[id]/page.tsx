@@ -70,8 +70,10 @@ export default async function PaginaEditarProducto({
     imagenes: producto.imagenes,
     disponible: producto.disponible,
     destacado: producto.destacado,
-    precio: producto.precio,
-    stock: producto.stock,
+    // La cantidad y el precio, los de la fila y no los de un cambio en
+    // revisión: se aplican en el momento y el cambio puede tenerlos viejos.
+    precio: publicado.precio === null ? null : aNumero(publicado.precio),
+    stock: publicado.stock,
     seccion: producto.seccion,
   };
   const carta = esCarta(vendedor.rubro)

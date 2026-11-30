@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,7 +24,7 @@ import {
 } from "@/lib/revision";
 import { requerirVendedorAprobado } from "@/lib/session";
 import { almacenamiento } from "@/lib/storage";
-import { productoSchema } from "@/lib/validations/producto";
+import { productoSchema, type DatosProducto } from "@/lib/validations/producto";
 
 /*
   Los productos pasan por la revisión de la administración (ver
@@ -86,6 +87,75 @@ async function descartarVariantes(
   );
 
   await Promise.all(rutas.map((ruta) => almacenamiento.eliminar(ruta)));
+}
+
+/** Lo que hay que hacer con `Producto.stock` al guardar la ficha. */
+type CantidadDeLaFicha =
+  { tocar: false } | { tocar: true; stock: number | null };
+
+/**
+ * La cantidad que dejó el formulario, sin pisar lo que pasó mientras estaba
+ * abierto.
+ *
+ * Desde «Mis libros» una venta descuenta el stock en el momento. Si la ficha
+ * del producto estaba abierta con «10» y en el medio se vendieron 2, guardarla
+ * escribía 10 otra vez y la venta desaparecía del stock. Por eso el formulario
+ * manda también cuánto había al abrirlo (`stockAlAbrir`): si no lo cambió, la
+ * cantidad no se toca. Un servicio no lleva stock.
+ */
+function cantidadDeLaFicha(
+  datos: FormData,
+  entrada: DatosProducto,
+): CantidadDeLaFicha {
+  if (entrada.tipo === "SERVICIO") return { tocar: true, stock: null };
+  if (entrada.stock === undefined) return { tocar: false };
+  const alAbrir = datos.get("stockAlAbrir");
+  if (alAbrir !== null) {
+    const antes = String(alAbrir).trim() === "" ? null : Number(alAbrir);
+    if ((entrada.stock ?? null) === antes) return { tocar: false };
+  }
+  return { tocar: true, stock: entrada.stock ?? null };
+}
+
+/**
+ * Guarda la fila del producto y, si cambió la cantidad, la deja en el
+ * historial de «Mis libros» como un ajuste (o el inicio del control). Con el
+ * producto bloqueado, como las ventas, para que no se crucen.
+ */
+async function guardarConCantidad(
+  productoId: string,
+  vendedorId: string,
+  cantidad: CantidadDeLaFicha,
+  resto: Prisma.ProductoUpdateInput,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const [fila] = await tx.$queryRaw<Array<{ stock: number | null }>>`
+      SELECT "stock" FROM "productos"
+      WHERE "id" = ${productoId} AND "vendedorId" = ${vendedorId}
+      FOR UPDATE
+    `;
+    await tx.producto.update({
+      where: { id: productoId },
+      data: { ...resto, ...(cantidad.tocar ? { stock: cantidad.stock } : {}) },
+    });
+    if (
+      cantidad.tocar &&
+      cantidad.stock !== null &&
+      fila &&
+      fila.stock !== cantidad.stock
+    ) {
+      await tx.movimientoStock.create({
+        data: {
+          vendedorId,
+          productoId,
+          tipo: fila.stock === null ? "INICIO" : "AJUSTE",
+          cantidad: cantidad.stock - (fila.stock ?? 0),
+          stockResultante: cantidad.stock,
+          nota: "Cambiado desde la ficha del producto.",
+        },
+      });
+    }
+  });
 }
 
 export async function crearProducto(
@@ -234,21 +304,22 @@ export async function actualizarProducto(
       // Todavía no lo ve nadie: se corrige en su propia fila y vuelve a
       // revisión (si lo habían rechazado, con esto queda pendiente de nuevo).
       // Si era un borrador, deja de serlo: guardar acá es mandarlo.
-      await prisma.producto.update({
-        where: { id: productoId },
-        data: {
+      await guardarConCantidad(
+        productoId,
+        vendedor.id,
+        cantidadDeLaFicha(datos, entrada),
+        {
           borrador: false,
           tipo: entrada.tipo,
           seccion: entrada.seccion,
           nombre: entrada.nombre,
           descripcion: entrada.descripcion,
           precio: entrada.precio,
-          stock: entrada.stock,
           disponible: entrada.disponible,
           destacado: entrada.destacado,
           imagenes,
         },
-      });
+      );
       for (const ruta of actual.imagenes) {
         if (!conservadas.includes(ruta)) await almacenamiento.eliminar(ruta);
       }
@@ -266,15 +337,16 @@ export async function actualizarProducto(
       // desactualizados —una carta con los precios de la semana pasada no le
       // sirve a nadie—. Las fotos publicadas que el feriante sacó no se borran
       // todavía: se siguen viendo.
-      await prisma.producto.update({
-        where: { id: productoId },
-        data: {
+      await guardarConCantidad(
+        productoId,
+        vendedor.id,
+        cantidadDeLaFicha(datos, entrada),
+        {
           disponible: entrada.disponible,
-          stock: entrada.stock ?? null,
           precio: entrada.precio,
           seccion: entrada.seccion,
         },
-      });
+      );
       await proponerCambio({
         vendedorId: vendedor.id,
         seccion: "PRODUCTO",

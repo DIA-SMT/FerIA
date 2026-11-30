@@ -69,6 +69,9 @@ export default async function LayoutMiStand({
           // Mientras el canon no se cobre, mandarlo a una pantalla que le
           // habla de plata que no debe sólo lo asusta.
           ...(hayCanon() ? [{ href: "/mi-stand/canon", texto: "Canon" }] : []),
+          // Sus ventas, su stock y sus proveedores: privado, sólo lo ve él.
+          // Al lado de «Precios y costos», que es la otra cuenta del negocio.
+          { href: "/mi-stand/libros", texto: "Mis libros" },
         ]
       : []),
     // Sin esperar la aprobación: la cuenta de cuánto cobrar sirve antes de

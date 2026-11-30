@@ -561,6 +561,15 @@ export function FormularioProducto({
                     ayuda="Dejalo vacío si es a pedido o no llevás la cuenta. Con 0 se muestra «sin stock», y con 5 o menos, cuántos quedan."
                     errores={errores?.stock}
                   >
+                    {/* Cuánto había al abrir: si no lo cambia, guardar no
+                        pisa una venta de «Mis libros» hecha en el medio. */}
+                    {producto && (
+                      <input
+                        type="hidden"
+                        name="stockAlAbrir"
+                        value={producto.stock ?? ""}
+                      />
+                    )}
                     <Entrada
                       name="stock"
                       type="number"

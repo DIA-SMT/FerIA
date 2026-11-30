@@ -641,3 +641,24 @@ export function IconoAmpliar(props: PropsIcono) {
     </Base>
   );
 }
+
+/** Una caja cerrada: el stock de «Mis libros». */
+export function IconoCaja(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+      <path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5" />
+    </Base>
+  );
+}
+
+/** Un camión de reparto: los proveedores de «Mis libros». */
+export function IconoCamion(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M2.5 6.5h11v10h-11zM13.5 10h4l3 3.5v3h-7" />
+      <circle cx="7" cy="17.5" r="1.75" />
+      <circle cx="17" cy="17.5" r="1.75" />
+    </Base>
+  );
+}
