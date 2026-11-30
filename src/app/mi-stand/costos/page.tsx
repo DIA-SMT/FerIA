@@ -8,6 +8,7 @@ import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoLapiz, IconoMas } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo } from "@/components/ui/tarjeta";
 import { CalcularConMigue } from "@/components/vendedor/calcular-con-migue";
+import { CalculadoraRapida } from "@/components/vendedor/calculadora-rapida";
 import { hayIAConfigurada } from "@/lib/ai";
 import { cn } from "@/lib/cn";
 import { calcularCostos, datosDeCostosSchema } from "@/lib/costos";
@@ -85,6 +86,10 @@ export default async function PaginaPreciosYCostos() {
           </BotonLink>
         )}
       </header>
+
+      {/* La cuenta en el momento, sin cargar nada; las fichas de abajo son
+          la cuenta completa. */}
+      <CalculadoraRapida />
 
       {conMigue && (
         <CalcularConMigue
