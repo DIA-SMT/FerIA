@@ -109,6 +109,13 @@ La cara visible para los vecinos.
   fotos (`src/lib/borradores.ts`); no hay cron: la poda corre al guardar un
   borrador o abrir «Mi stand».
 - **Sus ferias**: a qué ediciones y stands fue asignado.
+- **Mis libros** (`/mi-stand/libros`): el cuaderno privado del negocio.
+  Ventas (se registran en pocos toques, con un resumen del mes y barras por
+  día de la semana), stock con su historial (entradas, correcciones) y la
+  agenda de proveedores. Una venta descuenta `Producto.stock` en el momento,
+  sin revisión, y en 0 la vidriera muestra «Sin stock»; borrarla lo devuelve.
+  El producto se bloquea en la transacción para que dos ventas a la vez no
+  pisen la cuenta (`src/actions/libros.ts`, cuentas en `src/lib/libros.ts`).
 - **Precios y costos** (`/mi-stand/costos`): arriba, una calculadora rápida
   (costo, gastos, margen sobre el precio de venta y un descuento promocional;
   corre en el navegador y no guarda nada, `src/lib/calculadora-rapida.ts`);
@@ -664,6 +671,7 @@ auth.users  (Supabase Auth — credenciales)
 | `EdicionFeria` | Fechas concretas, estado, cantidad de stands y canon.        |
 | `Stand`        | Un lugar numerado dentro de una edición, con feriante o sin él. |
 | `Producto`     | Ítem del catálogo del feriante: producto o servicio, con su lugar en el catálogo (`orden`) y, en una carta, su sección. |
+| `Venta`, `MovimientoStock`, `Proveedor` | «Mis libros»: lo vendido, cada cambio de stock con el número que dejó, y la agenda de proveedores. Privados. |
 | `PagoCanon`    | Pago de canon de un feriante para una edición.               |
 | `PropuestaSelloPropio` | Un regalo o servicio de Modo Feria, de un feriante. El tipo (regalo o servicio) sale de la modalidad; sus cambios pendientes son `CambioDelStand` de la sección `SELLO_PROPIO`. |
 
