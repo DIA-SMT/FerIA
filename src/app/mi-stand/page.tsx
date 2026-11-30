@@ -47,6 +47,7 @@ import { aNumero, formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
 import { feriasDelFeriante, proximasAsignaciones } from "@/lib/mis-ferias";
+import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
 import { podarSinFrenar } from "@/lib/poda-de-borradores";
 import {
   cambiosAbiertos,
@@ -237,7 +238,9 @@ export default async function PaginaMiStand({
   */
   // Los borradores vencidos se borran antes de mostrar el catálogo, así no
   // aparece uno que ya no existe.
-  await podarSinFrenar();
+  // Y las propuestas de logo que nadie eligió en una semana: Mi stand es lo
+  // que más se abre, así que es donde la limpieza corre seguro.
+  await Promise.all([podarSinFrenar(), podarPropuestasSinFrenar()]);
 
   const [parametros, publicados, participaciones, interes, cambios] =
     await Promise.all([
@@ -388,7 +391,9 @@ export default async function PaginaMiStand({
         tituloCatalogo={carta ? "Carta" : "Catálogo"}
         edicion={{
           portada: <EditarPortada actual={stand.imagenPortada} />,
-          logo: <EditarLogo actual={stand.logo} />,
+          logo: (
+            <EditarLogo actual={stand.logo} conMigue={hayIAConfigurada()} />
+          ),
           identidad: (
             <EditarIdentidad
               emprendimiento={stand.emprendimiento}

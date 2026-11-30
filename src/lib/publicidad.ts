@@ -48,6 +48,71 @@ export function cupoDePublicidad(
   };
 }
 
+// ---------------------------------------------------------------------------
+// El logo del emprendedor en la imagen publicitaria
+// ---------------------------------------------------------------------------
+
+/**
+ * Dónde va el logo y qué tan grande, en cada formato.
+ *
+ * Arriba a la derecha en los dos, al costado del título, que se angosta para
+ * dejarle lugar (`apartarTitulo`). Abajo está la tarjeta con el nombre y el
+ * WhatsApp, y no se toca.
+ *
+ * En la historia baja un poco (`arriba`): en una historia de Instagram o un
+ * estado de WhatsApp, la aplicación pone arriba de todo la barra de avance, la
+ * foto y el nombre de la cuenta a la izquierda, y los tres puntos y la cruz a
+ * la derecha, que en una esquina pegada al borde caerían encima del logo.
+ * Más abajo de 140 queda libre de esa franja y todavía arriba de la escena,
+ * que en la historia empieza pasando los 340.
+ *
+ * Más grande en la historia: se mira a pantalla completa y el alto es 1920,
+ * contra 1350 de la publicación.
+ */
+const LOGO_POR_FORMATO: Record<
+  FormatoPublicidad,
+  { lado: number; margen: number; arriba: number }
+> = {
+  publicacion: { lado: 136, margen: 40, arriba: 40 },
+  historia: { lado: 168, margen: 48, arriba: 140 },
+};
+
+/** El aire entre el recuadro del logo y el título. */
+const AIRE_CON_EL_TITULO = 20;
+
+export interface LogoEnLaPublicidad {
+  /** Lado del recuadro blanco, en píxeles. */
+  lado: number;
+  /** Esquina superior izquierda del recuadro. */
+  x: number;
+  y: number;
+  /** Redondeo de las esquinas del recuadro. */
+  radio: number;
+  /** Aire blanco entre el borde del recuadro y el logo. */
+  relleno: number;
+  /**
+   * Cuánto se aparta el título de cada costado de la imagen para no pasar por
+   * debajo del logo. Va igual de los dos lados, así el título sigue centrado.
+   */
+  apartarTitulo: number;
+}
+
+/** El lugar del logo en una imagen de `ancho` píxeles (1080 en las dos). */
+export function logoEnLaPublicidad(
+  formato: FormatoPublicidad,
+  ancho: number,
+): LogoEnLaPublicidad {
+  const { lado, margen, arriba } = LOGO_POR_FORMATO[formato];
+  return {
+    lado,
+    x: ancho - margen - lado,
+    y: arriba,
+    radio: Math.round(lado * 0.22),
+    relleno: Math.round(lado * 0.09),
+    apartarTitulo: margen + lado + AIRE_CON_EL_TITULO,
+  };
+}
+
 /** «el jueves 27 de noviembre a las 14:20», en la hora de Tucumán. */
 export function cuandoPuedeOtra(fecha: Date): string {
   const partes = new Intl.DateTimeFormat("es-AR", {

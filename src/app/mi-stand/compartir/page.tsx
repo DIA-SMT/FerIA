@@ -8,6 +8,7 @@ import { PublicidadConIA } from "@/components/vendedor/publicidad-con-ia";
 import { hayIAConfigurada } from "@/lib/ai";
 import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { consultarCupoDePublicidad } from "@/lib/imagen-del-feriante";
+import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
 import { prisma } from "@/lib/db";
 import { urlPublica } from "@/lib/media";
 import { requerirVendedorAprobado } from "@/lib/session";
@@ -42,6 +43,9 @@ export default async function PaginaCompartir() {
   const enlace = `${sitio}/stands/${vendedor.slug}`;
   const conIA = hayIAConfigurada();
   const cupo = await consultarCupoDePublicidad(vendedor.id);
+  // Las propuestas de logo que nadie eligió en una semana, de todos: quien
+  // las pidió y abandonó la página puede no volver a «Crear mi logo».
+  await podarPropuestasSinFrenar();
 
   return (
     <div>
@@ -77,6 +81,8 @@ export default async function PaginaCompartir() {
                 restantes: cupo.restantes,
                 proxima: cupo.proxima?.toISOString() ?? null,
               }}
+              logo={urlPublica(vendedor.logo)}
+              estiloInicial={vendedor.estiloDeImagen}
             />
           ) : null
         }

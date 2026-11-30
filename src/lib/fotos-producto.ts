@@ -63,7 +63,25 @@ export function carpetaDelVendedor(vendedorId: string): string {
   return `vendedores/${vendedorId}`;
 }
 
-/** ¿Esta ruta pertenece a la carpeta de este feriante? */
+/**
+ * ¿Esta ruta pertenece a la carpeta de este feriante?
+ *
+ * Mirar el comienzo no alcanza: el almacenamiento en disco resuelve los `..`,
+ * y `productos/vendedores/<mío>/../<otro>/foto.webp` empieza como una ruta
+ * propia pero abre —o borra— la foto de otro. Por eso, además, cada tramo
+ * después de la carpeta tiene que ser un nombre común: ni vacío, ni `.`, ni
+ * `..`, ni con barras invertidas, que en Windows también separan carpetas.
+ */
 export function rutaEsDelVendedor(ruta: string, vendedorId: string): boolean {
-  return ruta.startsWith(`productos/${carpetaDelVendedor(vendedorId)}/`);
+  const carpeta = `productos/${carpetaDelVendedor(vendedorId)}/`;
+  if (typeof ruta !== "string" || !vendedorId || !ruta.startsWith(carpeta)) {
+    return false;
+  }
+  return ruta
+    .slice(carpeta.length)
+    .split("/")
+    .every(
+      (tramo) =>
+        tramo !== "" && tramo !== "." && tramo !== ".." && !tramo.includes("\\"),
+    );
 }

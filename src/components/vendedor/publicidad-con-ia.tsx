@@ -1,16 +1,19 @@
 "use client";
 
+import type { EstiloDeImagen } from "@prisma/client";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import type { EstadoPublicidad } from "@/actions/publicidad";
 import { estilosBoton } from "@/components/ui/boton";
-import { BORDE_NORMAL, ESTILO_CONTROL } from "@/components/ui/campo";
+import { BORDE_NORMAL, Casilla, ESTILO_CONTROL } from "@/components/ui/campo";
 import { IconoImagen, IconoSubir } from "@/components/ui/iconos";
 import {
   compartirImagen,
   nombreDeArchivo,
 } from "@/components/vendedor/compartir-archivo";
 import type { ProductoParaCompartir } from "@/components/vendedor/compartir-catalogo";
+import { SelectorDeEstilo } from "@/components/vendedor/selector-de-estilo";
 import { cn } from "@/lib/cn";
 import {
   MAXIMO_PRODUCTOS_PUBLICIDAD,
@@ -37,6 +40,10 @@ const FORMATOS: Record<FormatoPublicidad, { titulo: string; detalle: string }> =
  * formato, la IA arma la escena con sus fotos y propone un título, y el texto
  * —título, nombre, WhatsApp, Instagram— lo pone el servidor encima. El título
  * se edita acá y la imagen se vuelve a armar sin llamar otra vez a la IA.
+ *
+ * El estilo de la escena se elige acá y se guarda en el momento. El logo, si
+ * tiene, también lo pone el servidor (nunca la IA, que lo deforma), y ponerlo
+ * o sacarlo tampoco le vuelve a pedir nada a la IA.
  */
 export function PublicidadConIA({
   productos,
@@ -45,6 +52,8 @@ export function PublicidadConIA({
   generar,
   rutaDeLaImagen = "/mi-stand/compartir/publicidad",
   cupoInicial,
+  logo = null,
+  estiloInicial = "CALIDO",
 }: {
   productos: ProductoParaCompartir[];
   emprendimiento: string;
@@ -53,13 +62,21 @@ export function PublicidadConIA({
   generar: (pedido: {
     productos: string[];
     anterior?: string | null;
+    estilo?: string | null;
   }) => Promise<EstadoPublicidad>;
   /** Dónde se arma la imagen. Cambia sólo para probarla con datos de ejemplo. */
   rutaDeLaImagen?: string;
   /** Cuántas le quedan al entrar y, si no le quedan, desde cuándo (ISO). */
   cupoInicial: { restantes: number; proxima: string | null };
+  /** La URL de su logo publicado, o `null` si todavía no tiene. */
+  logo?: string | null;
+  /** El estilo que tiene guardado. */
+  estiloInicial?: EstiloDeImagen;
 }) {
   const [cupo, setCupo] = useState(cupoInicial);
+  const [estilo, setEstilo] = useState<EstiloDeImagen>(estiloInicial);
+  // Tildada si tiene logo: es lo que la mayoría quiere, y se saca con un toque.
+  const [ponerLogo, setPonerLogo] = useState(Boolean(logo));
   const conFoto = productos.filter((producto) => producto.foto);
   const [elegidos, setElegidos] = useState<string[]>(() =>
     conFoto.slice(0, 1).map((producto) => producto.id),
@@ -88,6 +105,7 @@ export function PublicidadConIA({
       const estado = await generar({
         productos: elegidos,
         anterior: fondo,
+        estilo,
       });
       if (estado.restantes !== undefined) {
         setCupo({
@@ -106,9 +124,14 @@ export function PublicidadConIA({
 
   const url = useMemo(() => {
     if (!fondo) return null;
-    const parametros = new URLSearchParams({ fondo, titular, formato });
+    const parametros = new URLSearchParams({
+      fondo,
+      titular,
+      formato,
+      logo: ponerLogo && logo ? "1" : "0",
+    });
     return `${rutaDeLaImagen}?${parametros.toString()}`;
-  }, [fondo, titular, formato, rutaDeLaImagen]);
+  }, [fondo, titular, formato, ponerLogo, logo, rutaDeLaImagen]);
 
   // Como en el catálogo: la vista previa espera a que se deje de escribir.
   const [vista, setVista] = useState(url);
@@ -190,6 +213,18 @@ export function PublicidadConIA({
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
+          <h2 className="font-semibold text-slate-900">
+            Estilo de tus imágenes
+          </h2>
+          <p className="mt-1 mb-3 text-sm text-slate-600">
+            Le da tu impronta a lo que arma la IA. También se usa, más suave,
+            cuando mejorás la foto de un producto con IA. Cambiarlo no gasta
+            imágenes.
+          </p>
+          <SelectorDeEstilo valor={estilo} onCambiar={setEstilo} />
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
           <h2 className="font-semibold text-slate-900">Formato</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {(Object.keys(FORMATOS) as FormatoPublicidad[]).map((opcion) => (
@@ -213,6 +248,47 @@ export function PublicidadConIA({
                 </span>
               </button>
             ))}
+          </div>
+
+          <div className="mt-4 flex items-start gap-3 border-t border-slate-100 pt-4">
+            {logo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logo}
+                alt=""
+                className="size-10 shrink-0 rounded-lg bg-white object-contain ring-1 ring-slate-200"
+              />
+            )}
+            <Casilla
+              name="ponerLogo"
+              etiqueta="Poner mi logo"
+              checked={ponerLogo && Boolean(logo)}
+              disabled={!logo}
+              onChange={(evento) => setPonerLogo(evento.target.checked)}
+              ayuda={
+                logo ? (
+                  "Va arriba a la derecha, sobre un recuadro blanco. Ponerlo o sacarlo no gasta otra imagen."
+                ) : (
+                  <>
+                    Todavía no tenés un logo publicado.{" "}
+                    <Link
+                      href="/mi-stand"
+                      className="font-medium text-municipal-700 underline underline-offset-2"
+                    >
+                      Cargalo en Mi stand
+                    </Link>{" "}
+                    o{" "}
+                    <Link
+                      href="/mi-stand/logo"
+                      className="font-medium text-municipal-700 underline underline-offset-2"
+                    >
+                      crealo con Migue
+                    </Link>
+                    .
+                  </>
+                )
+              }
+            />
           </div>
 
           <button

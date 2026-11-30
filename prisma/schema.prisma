@@ -173,6 +173,18 @@ enum TipoDeOferta {
   SERVICIO
 }
 
+/// El estilo de las imágenes que arma la IA para un emprendimiento: la
+/// publicidad de «Compartir» y, más suave, «Mejorar imagen con IA». Es un
+/// matiz sobre el prompt de siempre, no otro prompt (`src/lib/estilos-de-imagen.ts`).
+/// `CALIDO` es el que había antes de que se pudiera elegir.
+enum EstiloDeImagen {
+  CALIDO
+  MINIMALISTA
+  FESTIVO
+  RUSTICO
+  ELEGANTE
+}
+
 // -------------------------------- Modelos ----------------------------------
 
 /// Perfil de la aplicación. Espeja `auth.users` de Supabase por `id`.
@@ -303,6 +315,10 @@ model Vendedor {
   /// resto del catálogo: una carta sin precios no le sirve a nadie.
   preciosEnLaCarta Boolean @default(false)
 
+  /// Cómo quiere que se vean sus imágenes con IA. Es una preferencia y no
+  /// publica nada, así que se aplica sin pasar por la revisión.
+  estiloDeImagen EstiloDeImagen @default(CALIDO)
+
   // Datos administrativos
   dni       String?
   direccion String?
@@ -332,6 +348,8 @@ model Vendedor {
   publicidadesGeneradas PublicidadGenerada[]
   /// Cuándo mejoró cada foto de producto con IA, para el tope diario.
   fotosMejoradas        FotoMejorada[]
+  /// Cada tanda de propuestas de «Crear mi logo con Migue», para el tope.
+  tandasDeLogos         TandaDeLogos[]
   /// «Mis libros»: sus ventas, sus movimientos de stock y sus proveedores.
   /// Privados como las fichas de costos.
   ventas                Venta[]
@@ -992,6 +1010,28 @@ model FotoMejorada {
 
   @@index([vendedorId, creadoEn])
   @@map("fotos_mejoradas")
+}
+
+// ------------------------- Logos creados con Migue ---------------------------
+// «Crear mi logo con Migue» genera tres propuestas por tanda, y cada una es una
+// llamada paga al modelo de imagen. Cada fila es una tanda: se anota antes de
+// llamar al modelo, con candado, y se borra si fallan las tres, así que quedan
+// las que salieron bien y son la cuenta del tope (`src/lib/logos-del-emprendedor.ts`
+// y `src/lib/logo-con-migue.ts`). Las propuestas guardadas van
+// acá porque el almacenamiento no sabe listar una carpeta: así se pueden borrar
+// las que no eligió aunque haya cerrado la página.
+
+model TandaDeLogos {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  /// Las rutas de las propuestas que siguen guardadas. Se vacía cuando elige
+  /// una o cuando se podan: la fila queda para el tope.
+  propuestas String[] @default([])
+  creadoEn   DateTime @default(now())
+
+  @@index([vendedorId, creadoEn])
+  @@map("tandas_de_logos")
 }
 
 // --------------------------------- Mis libros ---------------------------------

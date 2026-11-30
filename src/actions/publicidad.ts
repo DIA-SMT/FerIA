@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 import { prisma } from "@/lib/db";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
+import { esEstiloDeImagen } from "@/lib/estilos-de-imagen";
 import { proximasFechasComerciales } from "@/lib/fechas-comerciales";
 import { hoyEnZona } from "@/lib/format";
 import { carpetaDelVendedor, rutaEsDelVendedor } from "@/lib/fotos-producto";
@@ -14,9 +15,12 @@ import { RUBROS } from "@/lib/labels";
 import { consultarCupoDePublicidad } from "@/lib/imagen-del-feriante";
 import {
   cuandoPuedeOtra,
+  cupoDePublicidad,
   DIAS_DEL_PERIODO,
   MAXIMO_PRODUCTOS_PUBLICIDAD,
   PUBLICIDADES_POR_PERIODO,
+  UN_PERIODO_MS,
+  type CupoDePublicidad,
 } from "@/lib/publicidad";
 import { requerirVendedorAprobado } from "@/lib/session";
 import { almacenamiento } from "@/lib/storage";
@@ -43,10 +47,52 @@ export interface EstadoPublicidad {
   proxima?: string | null;
 }
 
+/**
+ * Mira el tope y, si hay lugar, anota la imagen antes de pedirla. Todo en una
+ * transacción con la fila del emprendedor bloqueada (`FOR UPDATE`): si pide
+ * dos a la vez, el segundo pedido espera a que el primero anote, lo cuenta y
+ * no pasa el tope. Sin exportar: en un archivo `"use server"` todo lo
+ * exportado pasa a ser una acción.
+ */
+async function reservarPublicidad(
+  vendedorId: string,
+  ahora = new Date(),
+): Promise<{ ok: true; id: string } | { ok: false; cupo: CupoDePublicidad }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT "id" FROM "vendedores" WHERE "id" = ${vendedorId} FOR UPDATE
+    `;
+    const generadas = await tx.publicidadGenerada.findMany({
+      where: {
+        vendedorId,
+        creadoEn: { gt: new Date(ahora.getTime() - UN_PERIODO_MS) },
+      },
+      select: { creadoEn: true },
+    });
+    const cupo = cupoDePublicidad(
+      generadas.map((fila) => fila.creadoEn),
+      ahora,
+    );
+    if (cupo.restantes === 0) return { ok: false as const, cupo };
+    // Con el mismo reloj con el que se cuenta (ver `reservarTandaDeLogos`).
+    const fila = await tx.publicidadGenerada.create({
+      data: { vendedorId, creadoEn: ahora },
+      select: { id: true },
+    });
+    return { ok: true as const, id: fila.id };
+  });
+}
+
 export async function generarPublicidad(pedido: {
   productos: string[];
   /** La escena anterior, para borrarla. */
   anterior?: string | null;
+  /**
+   * El estilo que está viendo en el selector. Viaja con el pedido porque
+   * puede haberlo tocado recién y que todavía no se haya guardado; si no es
+   * uno válido, va el que tiene guardado.
+   */
+  estilo?: string | null;
 }): Promise<EstadoPublicidad> {
   try {
     const { vendedor } = await requerirVendedorAprobado();
@@ -69,19 +115,6 @@ export async function generarPublicidad(pedido: {
       return { ok: false, mensaje: "Esos productos no tienen foto." };
     }
 
-    // El tope se cuenta en la base: la ventana es de días y el proceso se
-    // reinicia con cada despliegue. Lo que falla no cuenta: se registra recién
-    // con la imagen guardada.
-    const cupo = await consultarCupoDePublicidad(vendedor.id);
-    if (cupo.restantes === 0) {
-      return {
-        ok: false,
-        restantes: 0,
-        proxima: cupo.proxima?.toISOString() ?? null,
-        mensaje: `Ya generaste ${PUBLICIDADES_POR_PERIODO} imágenes en los últimos ${DIAS_DEL_PERIODO} días. Vas a poder generar otra ${cupo.proxima ? cuandoPuedeOtra(cupo.proxima) : "en unos días"}; mientras tanto podés cambiar el título y el formato de la última.`,
-      };
-    }
-
     const fotos = (
       await Promise.all(
         elegidos.map(
@@ -97,33 +130,62 @@ export async function generarPublicidad(pedido: {
     const ocasion =
       proximasFechasComerciales(hoyEnZona(), 21)[0]?.nombre ?? null;
     const rubro = RUBROS[vendedor.rubro];
+    const estilo = esEstiloDeImagen(pedido.estilo)
+      ? pedido.estilo
+      : vendedor.estiloDeImagen;
 
-    const [escena, titular] = await Promise.all([
-      generarEscenaPublicitaria(fotos, {
-        productos: elegidos.map((p) => p!.nombre),
-        rubro,
-        ocasion,
-      }),
-      // El título es un extra: si falla, se escribe a mano.
-      titularPublicitario({
-        emprendimiento: vendedor.emprendimiento,
-        rubro,
-        productos: elegidos.map((p) => ({
-          nombre: p!.nombre,
-          descripcion: p!.descripcion,
-        })),
-        ocasion,
-      }).catch(() => ""),
-    ]);
+    // El tope se cuenta en la base: la ventana es de días y el proceso se
+    // reinicia con cada despliegue. La imagen se anota ANTES de llamar al
+    // modelo y con candado, para que dos pedidos a la vez no pasen el tope;
+    // si algo falla, se borra: lo que falla no cuenta.
+    const reserva = await reservarPublicidad(vendedor.id);
+    if (!reserva.ok) {
+      const { cupo } = reserva;
+      return {
+        ok: false,
+        restantes: 0,
+        proxima: cupo.proxima?.toISOString() ?? null,
+        mensaje: `Ya generaste ${PUBLICIDADES_POR_PERIODO} imágenes en los últimos ${DIAS_DEL_PERIODO} días. Vas a poder generar otra ${cupo.proxima ? cuandoPuedeOtra(cupo.proxima) : "en unos días"}; mientras tanto podés cambiar el título y el formato de la última.`,
+      };
+    }
 
-    const webp = await sharp(escena)
-      .resize({ width: 1080, withoutEnlargement: false })
-      .webp({ quality: 88 })
-      .toBuffer();
-    const fondo = await almacenamiento.guardarBuffer(webp, "productos", {
-      tipoMime: "image/webp",
-      carpeta: `${carpetaDelVendedor(vendedor.id)}/publicidad`,
-    });
+    let fondo: string;
+    let titular: string;
+    try {
+      const [escena, propuesto] = await Promise.all([
+        generarEscenaPublicitaria(fotos, {
+          productos: elegidos.map((p) => p!.nombre),
+          rubro,
+          ocasion,
+          estilo,
+        }),
+        // El título es un extra: si falla, se escribe a mano.
+        titularPublicitario({
+          emprendimiento: vendedor.emprendimiento,
+          rubro,
+          productos: elegidos.map((p) => ({
+            nombre: p!.nombre,
+            descripcion: p!.descripcion,
+          })),
+          ocasion,
+        }).catch(() => ""),
+      ]);
+      titular = propuesto;
+
+      const webp = await sharp(escena)
+        .resize({ width: 1080, withoutEnlargement: false })
+        .webp({ quality: 88 })
+        .toBuffer();
+      fondo = await almacenamiento.guardarBuffer(webp, "productos", {
+        tipoMime: "image/webp",
+        carpeta: `${carpetaDelVendedor(vendedor.id)}/publicidad`,
+      });
+    } catch (error) {
+      await prisma.publicidadGenerada
+        .deleteMany({ where: { id: reserva.id } })
+        .catch(() => undefined);
+      throw error;
+    }
 
     const anterior = pedido.anterior ?? "";
     if (
@@ -133,9 +195,6 @@ export async function generarPublicidad(pedido: {
       await almacenamiento.eliminar(anterior);
     }
 
-    await prisma.publicidadGenerada.create({
-      data: { vendedorId: vendedor.id },
-    });
     const despues = await consultarCupoDePublicidad(vendedor.id);
 
     return {

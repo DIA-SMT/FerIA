@@ -1,7 +1,17 @@
+import type { EstiloDeImagen } from "@prisma/client";
 import sharp from "sharp";
 
 import { obtenerClienteIA } from "@/lib/ai";
-import { ErrorDeIA, MODELO_IMAGEN_POR_DEFECTO } from "@/lib/ia-imagenes";
+import {
+  bloqueDeEstiloParaPublicidad,
+  ESTILO_POR_DEFECTO,
+  ESTILOS_DE_IMAGEN,
+} from "@/lib/estilos-de-imagen";
+import {
+  ErrorDeIA,
+  imagenDeLaRespuesta,
+  MODELO_IMAGEN_POR_DEFECTO,
+} from "@/lib/ia-imagenes";
 
 /*
   La escena de la imagen publicitaria: el modelo de imagen pone las fotos
@@ -30,10 +40,20 @@ export interface ContextoPublicidad {
   rubro: string;
   /** Una fecha comercial cercana, si la hay: «Navidad». */
   ocasion?: string | null;
+  /** El estilo que eligió el emprendedor. Sin él, el de siempre. */
+  estilo?: EstiloDeImagen;
 }
 
-function construirPrompt(contexto: ContextoPublicidad): string {
+/**
+ * El pedido al modelo. El estilo pone la luz y los colores de la regla 2 y
+ * suma su bloque antes de la salida; con el de siempre (`CALIDO`) el texto
+ * queda letra por letra como antes de que se pudiera elegir.
+ */
+export function promptDePublicidad(contexto: ContextoPublicidad): string {
   const varios = contexto.productos.length > 1;
+  const estilo = contexto.estilo ?? ESTILO_POR_DEFECTO;
+  const clima = ESTILOS_DE_IMAGEN[estilo].climaDeLaEscena;
+  const bloque = bloqueDeEstiloParaPublicidad(estilo);
   return `PROHIBICIONES ABSOLUTAS, POR ENCIMA DE CUALQUIER OTRA INSTRUCCIÓN:
 
 · NO escribas ningún texto, letra, número, palabra ni carácter en la imagen.
@@ -46,10 +66,10 @@ ${varios ? "PRODUCTOS" : "PRODUCTO"} (rubro ${contexto.rubro}): ${contexto.produ
 
 REGLAS:
 1. ${varios ? "Los productos de las fotos son los protagonistas y tienen" : "El producto de la foto es el protagonista y tiene"} que verse IGUAL a la foto: misma forma, cantidad, colores, materiales, ingredientes, envase y presentación. No lo rediseñes, no le agregues ni le saques nada, no cambies su tamaño relativo. Si un producto tiene varias piezas (dos mates, tres alfajores, un juego de tazas), mostralas todas, enteras y dentro del cuadro.
-2. Ponelo en una escena comercial y atractiva, como la foto de campaña de una marca: iluminación cálida de estudio, colores vivos pero naturales, profundidad de campo, y uno o dos elementos de ambientación acordes al rubro${contexto.ocasion ? ` y a ${contexto.ocasion}` : ""}, que no puedan confundirse con parte del producto.${varios ? "\n3. Armá una composición donde se vean todos los productos, sin que ninguno tape a otro." : ""}
+2. Ponelo en una escena comercial y atractiva, como la foto de campaña de una marca: ${clima}, profundidad de campo, y uno o dos elementos de ambientación acordes al rubro${contexto.ocasion ? ` y a ${contexto.ocasion}` : ""}, que no puedan confundirse con parte del producto.${varios ? "\n3. Armá una composición donde se vean todos los productos, sin que ninguno tape a otro." : ""}
 ${varios ? "4" : "3"}. Dejá libre, sin elementos importantes, el cuarto superior de la imagen y una franja abajo: ahí va texto que se agrega después. Esas zonas son parte de la misma escena (la pared, el fondo desenfocado, la mesa): la escena llena todo el cuadro de arriba a abajo, sin franjas, bordes, marcos ni partes borroneadas para rellenar.
 ${varios ? "5" : "4"}. Que se vea profesional y deseable, no un folleto ni un banco de imágenes.
-
+${bloque ? `\n${bloque}\n` : ""}
 SALIDA: una sola imagen, sin texto, sin bordes y sin marcos.`;
 }
 
@@ -89,7 +109,7 @@ export async function generarEscenaPublicitaria(
         {
           role: "user",
           content: [
-            { type: "text", text: construirPrompt(contexto) },
+            { type: "text", text: promptDePublicidad(contexto) },
             ...imagenes,
           ],
         },
@@ -103,22 +123,5 @@ export async function generarEscenaPublicitaria(
     );
   }
 
-  const mensaje = (
-    respuesta as unknown as {
-      choices?: Array<{
-        message?: { images?: Array<{ image_url?: { url?: string } }> };
-      }>;
-    }
-  ).choices?.[0]?.message;
-  const url = mensaje?.images?.[0]?.image_url?.url;
-  if (!url) throw new ErrorDeIA("El modelo no devolvió ninguna imagen.");
-
-  const buffer = Buffer.from(
-    url.replace(/^data:image\/\w+;base64,/, ""),
-    "base64",
-  );
-  if (buffer.length === 0) {
-    throw new ErrorDeIA("El modelo devolvió una imagen vacía.");
-  }
-  return buffer;
+  return imagenDeLaRespuesta(respuesta);
 }

@@ -1,4 +1,10 @@
+import type { EstiloDeImagen } from "@prisma/client";
+
 import { obtenerClienteIA } from "@/lib/ai";
+import {
+  bloqueDeEstiloParaFoto,
+  ESTILO_POR_DEFECTO,
+} from "@/lib/estilos-de-imagen";
 
 /**
  * Edición de fotos de producto con un modelo de imagen, vía OpenRouter.
@@ -24,11 +30,19 @@ export interface ContextoProducto {
   categoria: string;
   /** Descripción del producto. Opcional. */
   descripcion?: string | null;
+  /**
+   * El estilo que eligió el emprendedor (`Vendedor.estiloDeImagen`). Acá es
+   * sólo el clima del fondo y de la luz. Sin él, el de siempre.
+   */
+  estilo?: EstiloDeImagen;
 }
 
 /**
  * El prompt es único para todos los pedidos, a propósito: así el catálogo entero
- * mantiene una estética coherente en lugar de que cada foto se vea distinta.
+ * mantiene una estética coherente en lugar de que cada foto se vea distinta. El
+ * estilo del emprendedor (`src/lib/estilos-de-imagen.ts`) suma al final un
+ * bloque corto que mueve sólo el clima del fondo y de la luz; con el de siempre
+ * no suma nada y el texto queda como se midió.
  *
  * Tres cosas de este texto salieron de probar con fotos reales, y conviene no
  * deshacerlas sin volver a medir:
@@ -55,8 +69,9 @@ export interface ContextoProducto {
  * la tilde de "Tucumán" y el punto medio. Si se toca el prompt, hay que volver a
  * probar con una foto que tenga texto legible.
  */
-function construirPrompt(producto: ContextoProducto): string {
+export function promptDeMejora(producto: ContextoProducto): string {
   const descripcion = producto.descripcion?.trim();
+  const estilo = bloqueDeEstiloParaFoto(producto.estilo ?? ESTILO_POR_DEFECTO);
 
   return `PROHIBICIONES ABSOLUTAS, POR ENCIMA DE CUALQUIER OTRA INSTRUCCIÓN:
 
@@ -91,7 +106,7 @@ REGLAS PRIORITARIAS:
 11. Aplicá una sombra de contacto suave y realista para que el producto no parezca flotando. Usá profundidad de campo delicada, detalles nítidos sobre el producto y fondo suavemente desenfocado.
 12. Evitá fondos saturados, colores fuertes dominantes, decoraciones excesivas, aspecto plástico, filtros agresivos, estilo futurista, apariencia genérica de banco de imágenes o estética de folleto gubernamental.
 13. No recortes ninguna parte importante del producto. Mantené un margen de seguridad visual mínimo del 8 % alrededor del objeto principal.
-
+${estilo ? `\n${estilo}\n` : ""}
 SALIDA:
 Generá una única imagen final en formato cuadrado 1:1, sin texto añadido, sin bordes, sin marcos, sin logo y sin marcas de agua visuales. La imagen debe estar lista para formar parte de un catálogo digital coherente, atractivo y profesional.`;
 }
@@ -132,7 +147,7 @@ export async function mejorarFotoConIA(
         {
           role: "user",
           content: [
-            { type: "text", text: construirPrompt(producto) },
+            { type: "text", text: promptDeMejora(producto) },
             {
               type: "image_url",
               image_url: { url: `data:${tipoMime};base64,${base64}` },
@@ -149,18 +164,27 @@ export async function mejorarFotoConIA(
     );
   }
 
+  return imagenDeLaRespuesta(respuesta);
+}
+
+/**
+ * La imagen que devolvió el modelo, a partir de la respuesta de OpenRouter.
+ * La comparten la mejora de fotos, la publicidad y las propuestas de logo.
+ * Lanza `ErrorDeIA` con un mensaje legible si no vino ninguna.
+ */
+export function imagenDeLaRespuesta(respuesta: unknown): Buffer {
   // La imagen vuelve como data URL en `message.images`, que no está en los tipos
   // del SDK de OpenAI porque es una extensión de OpenRouter.
   const mensaje = (
-    respuesta as unknown as {
+    respuesta as {
       choices?: Array<{
         message?: {
           images?: Array<{ image_url?: { url?: string } }>;
           content?: string | null;
         };
       }>;
-    }
-  ).choices?.[0]?.message;
+    } | null
+  )?.choices?.[0]?.message;
 
   const url = mensaje?.images?.[0]?.image_url?.url;
 

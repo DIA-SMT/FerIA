@@ -294,6 +294,7 @@ const RUTAS_FIJAS = new Set([
   "/mi-stand/productos/borradores",
   "/mi-stand/productos/ordenar",
   "/mi-stand/libros",
+  "/mi-stand/logo",
   "/mi-stand/libros/ventas",
   "/mi-stand/libros/ventas/nueva",
   "/mi-stand/libros/stock",

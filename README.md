@@ -138,7 +138,20 @@ La cara visible para los vecinos.
   título o el formato no vuelve a llamar a la IA. Hasta 3 cada 3 días por
   feriante, contados en la tabla `publicidades_generadas` (no en memoria:
   el proceso se reinicia con cada despliegue); sólo cuentan las que salieron
-  bien.
+  bien. El lugar se reserva antes de llamar al modelo, con la fila del
+  emprendedor bloqueada, así dos pedidos a la vez no pasan el tope. «Poner mi
+  logo» compone con sharp el logo publicado, arriba a la derecha sobre un
+  recuadro blanco (`src/lib/logo-en-la-imagen.ts`): el modelo no lo dibuja.
+- **Estilos de imagen**: el emprendedor elige uno de cinco
+  (`Vendedor.estiloDeImagen`, `src/lib/estilos-de-imagen.ts`). Es un matiz
+  sobre el mismo prompt, para que cada emprendimiento tenga su impronta con la
+  misma calidad; con `CALIDO`, el de siempre, los prompts quedan iguales que
+  antes. En «Mejorar imagen con IA» sólo cambia el clima del fondo y la luz.
+- **Crear mi logo con Migue** (`/mi-stand/logo`): cinco preguntas y tres
+  propuestas del modelo de imagen por tanda (3 tandas cada 7 días, en
+  `tandas_de_logos`). La elegida entra por la revisión como un cambio de logo;
+  las otras se borran, y las que nadie elige se podan a la semana al abrir
+  Mi stand, Compartir o el propio segmento.
 - **Migue para difundir**: le arma un plan de publicaciones atado a sus
   próximas ferias, los días en que más miran su página, sus productos más
   consultados y las fechas comerciales que se vienen

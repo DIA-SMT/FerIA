@@ -115,6 +115,8 @@ export async function generarVariantesDeFoto(
         nombre: String(datos.get("nombre") ?? "").trim() || "Producto artesanal",
         categoria: RUBROS[vendedor.rubro],
         descripcion: String(datos.get("descripcion") ?? ""),
+        // Su estilo, en versión suave: sólo el clima del fondo y de la luz.
+        estilo: vendedor.estiloDeImagen,
       });
 
       const conInsigniaIA = await aplicarInsigniaMunicipal(

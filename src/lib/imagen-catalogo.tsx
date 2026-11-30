@@ -4,7 +4,8 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 
-import { palabrasDelTitular } from "@/lib/publicidad";
+import { ponerLogoEnLaImagen } from "@/lib/logo-en-la-imagen";
+import { logoEnLaPublicidad, palabrasDelTitular } from "@/lib/publicidad";
 
 /*
   La imagen del catálogo que el feriante comparte por WhatsApp o sube a
@@ -400,6 +401,10 @@ export interface DatosPublicidad {
   /** El título de arriba: corto, lo propone la IA y lo edita el feriante. */
   titular: string;
   emprendimiento: string;
+  /**
+   * El logo, si eligió ponerlo. Va arriba a la derecha y lo compone sharp
+   * sobre la imagen terminada (ver `logoEnLaPublicidad`).
+   */
   logo: Buffer | null;
   whatsapp: string;
   instagram: string | null;
@@ -432,14 +437,11 @@ function Titular({ texto }: { texto: string }) {
   );
 }
 
-/** La tarjeta blanca de abajo: quién es y cómo escribirle. */
-function TarjetaDelFeriante({
-  datos,
-  logo,
-}: {
-  datos: DatosPublicidad;
-  logo: string | null;
-}) {
+/**
+ * La tarjeta blanca de abajo: quién es y cómo escribirle. El logo ya no va
+ * acá: tiene su lugar arriba, y dos veces el mismo logo en una imagen sobra.
+ */
+function TarjetaDelFeriante({ datos }: { datos: DatosPublicidad }) {
   return (
     <div
       style={{
@@ -451,16 +453,6 @@ function TarjetaDelFeriante({
         boxShadow: "0 12px 32px rgba(8, 27, 69, 0.25)",
       }}
     >
-      {logo && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logo}
-          width={104}
-          height={104}
-          style={{ borderRadius: 52, marginRight: 24, objectFit: "cover" }}
-          alt=""
-        />
-      )}
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
         <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1.05 }}>
           {datos.emprendimiento}
@@ -511,21 +503,50 @@ const ESCENA_EN_HISTORIA = { ancho: 984, alto: 1230 };
  * marca; el título arriba y la tarjeta abajo.
  *
  * El texto lo pone el código y no la IA: así los números del WhatsApp y el @
- * del Instagram salen exactos.
+ * del Instagram salen exactos. El logo, si va, también: se compone con sharp
+ * sobre la imagen terminada, y el título se angosta para no pasar por debajo.
  */
 export async function imagenPublicitaria(
   datos: DatosPublicidad,
-): Promise<ImageResponse> {
+): Promise<Response> {
+  const respuesta = await armarPublicidad(datos);
+  if (!datos.logo) return respuesta;
+
+  const imagen = Buffer.from(await respuesta.arrayBuffer());
+  let final: Buffer = imagen;
+  try {
+    final = await ponerLogoEnLaImagen(
+      imagen,
+      datos.logo,
+      logoEnLaPublicidad(datos.formato, ANCHO),
+    );
+  } catch (error) {
+    // Un logo que sharp no puede leer no tiene por qué dejarlo sin imagen:
+    // sale sin el logo, con el título ya angostado.
+    console.error("[publicidad] no se pudo poner el logo", error);
+  }
+  return new Response(new Uint8Array(final), {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+async function armarPublicidad(datos: DatosPublicidad): Promise<ImageResponse> {
   const alto = ALTO[datos.formato];
   const historia = datos.formato === "historia";
   const titular = datos.titular.trim().slice(0, 60);
+  // Con logo, el título se aparta de los dos costados lo que ocupa el logo.
+  const apartar = datos.logo
+    ? logoEnLaPublicidad(datos.formato, ANCHO).apartarTitulo
+    : 0;
 
-  const [tipografias, fondo, logo] = await Promise.all([
+  const [tipografias, fondo] = await Promise.all([
     cargarFuentes(),
     historia
       ? aDataUrl(datos.fondo, ESCENA_EN_HISTORIA.ancho, ESCENA_EN_HISTORIA.alto)
       : aDataUrl(datos.fondo, ANCHO, alto),
-    datos.logo ? aDataUrl(datos.logo, 200, 200) : null,
   ]);
 
   const opciones = {
@@ -562,7 +583,8 @@ export async function imagenPublicitaria(
             justifyContent: "center",
             alignItems: "center",
             minHeight: 200,
-            padding: "0 16px",
+            // 48 es el margen de la historia: el resto, hasta pasar el logo.
+            padding: `0 ${Math.max(16, apartar - 48)}px`,
           }}
         >
           {titular && <Titular texto={titular} />}
@@ -578,7 +600,7 @@ export async function imagenPublicitaria(
           }}
           alt=""
         />
-        <TarjetaDelFeriante datos={datos} logo={logo} />
+        <TarjetaDelFeriante datos={datos} />
       </div>,
       opciones,
     );
@@ -620,7 +642,7 @@ export async function imagenPublicitaria(
         style={{
           display: "flex",
           justifyContent: "center",
-          padding: "72px 64px 0",
+          padding: `72px ${Math.max(64, apartar)}px 0`,
         }}
       >
         {titular && <Titular texto={titular} />}
@@ -632,7 +654,7 @@ export async function imagenPublicitaria(
           margin: "0 44px 44px",
         }}
       >
-        <TarjetaDelFeriante datos={datos} logo={logo} />
+        <TarjetaDelFeriante datos={datos} />
       </div>
     </div>,
     opciones,

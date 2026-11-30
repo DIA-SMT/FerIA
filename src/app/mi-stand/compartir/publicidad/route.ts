@@ -11,11 +11,13 @@ import {
 
 /**
  * La imagen publicitaria terminada: la escena que generó la IA (`fondo`) con
- * el título, el nombre, el WhatsApp y el Instagram puestos encima.
+ * el título, el nombre, el WhatsApp y el Instagram puestos encima, y el logo
+ * del emprendimiento si lo pidió y lo tiene publicado.
  *
  *   ?fondo=productos/vendedores/<id>/publicidad/<archivo>.webp
  *   &titular=¡Antojate de un apretado! 🥪
  *   &formato=historia  o «publicacion»
+ *   &logo=1            para ponerle el logo
  *
  * Se arma en cada pedido: cambiar el título no vuelve a llamar a la IA. El
  * fondo tiene que ser una escena del feriante de la sesión.
@@ -33,9 +35,10 @@ export async function GET(peticion: NextRequest): Promise<Response> {
     return new NextResponse(null, { status: 404 });
   }
 
+  const conLogo = parametros.get("logo") === "1";
   const [fondo, logo] = await Promise.all([
     abrirArchivo(rutaFondo),
-    abrirArchivo(vendedor.logo),
+    abrirArchivo(conLogo ? vendedor.logo : null),
   ]);
   if (!fondo) return new NextResponse(null, { status: 404 });
 
