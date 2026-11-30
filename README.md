@@ -39,7 +39,11 @@ La cara visible para los vecinos.
 - **Directorio de stands** (`/stands`): todos los feriantes aprobados, con
   búsqueda por nombre o producto y filtros por rubro y por feria.
 - **Vidriera del feriante** (`/stands/[slug]`): portada, descripción, catálogo
-  y **botón de contacto por WhatsApp** con el mensaje ya escrito.
+  y **botón de contacto por WhatsApp** con el mensaje ya escrito. El catálogo
+  va en el orden que eligió el emprendedor, con filtros arriba (productos o
+  servicios, sólo disponibles) que no recargan la página, y cada foto se abre
+  a pantalla completa. Los gastronómicos muestran **carta** en vez de
+  catálogo: filas por sección, con precio si el emprendedor lo eligió.
 - **Modo Feria** (`/modo-feria`, `/modo-feria/regalos` y `/modo-feria/servicios`): la
   convocatoria de regalos y servicios con sello propio para empresas e
   instituciones. En el menú de arriba es un desplegable con las dos páginas:
@@ -54,7 +58,9 @@ La cara visible para los vecinos.
 
 > No hay carrito ni pagos online, y **el catálogo no publica precios**: el
 > modelo es vidriera + contacto directo entre el vecino y quien produce. El
-> precio se acuerda por WhatsApp.
+> precio se acuerda por WhatsApp. La excepción, desde el 30/11/2026, es la
+> carta de un gastronómico que elige mostrar sus precios
+> (`Vendedor.preciosEnLaCarta`, «Mostrar precios» en Mi stand).
 
 ### Panel municipal — `/admin` (rol `ADMIN`)
 
@@ -86,7 +92,15 @@ La cara visible para los vecinos.
   pendiente de aprobación y el feriante ve claramente ese estado al ingresar.
 - Una vez aprobado: edición de su **vidriera** (nombre, descripción, portada,
   logo, contacto y redes) y de su **catálogo de productos** (nombre,
-  descripción, hasta 4 fotos, disponible sí/no).
+  descripción, hasta 4 fotos, disponible sí/no). Cada ítem es un producto o
+  un servicio (`Producto.tipo`). «Ordenar catálogo»
+  (`/mi-stand/productos/ordenar`) sube y baja cada uno con flechas; el orden
+  (`Producto.orden`) no pasa por revisión y es el mismo para el vecino. Arriba
+  del catálogo, filtros por tipo y por estado (`src/lib/catalogo.ts`).
+- **Carta** (rubro gastronomía, `esCarta`): los platos llevan sección
+  (`Producto.seccion`) y precio; la carta se ordena por secciones y el
+  emprendedor elige si muestra precios. El precio, la sección, la cantidad y
+  la disponibilidad se aplican sin revisión.
 - **Borradores**: mientras arma un producto se guarda solo como borrador, que
   ve sólo él y no le llega a la Dirección hasta que lo manda a revisión. En
   `/mi-stand/productos/borradores` sube varias fotos de una vez (cada una es un
@@ -95,6 +109,10 @@ La cara visible para los vecinos.
   fotos (`src/lib/borradores.ts`); no hay cron: la poda corre al guardar un
   borrador o abrir «Mi stand».
 - **Sus ferias**: a qué ediciones y stands fue asignado.
+- **Precios y costos** (`/mi-stand/costos`): arriba, una calculadora rápida
+  (costo, gastos, margen sobre el precio de venta y un descuento promocional;
+  corre en el navegador y no guarda nada, `src/lib/calculadora-rapida.ts`);
+  abajo, las fichas de costos completas, que se arman con Migue o a mano.
 - **Compartir**: arma una imagen de su catálogo (hasta seis productos con
   foto, y precios si quiere, que van sólo en la imagen y no se publican) en
   formato publicación o historia, con su WhatsApp, su Instagram y el link del
@@ -645,7 +663,7 @@ auth.users  (Supabase Auth — credenciales)
 | `Feria`        | Feria itinerante, con ubicación PostGIS.                     |
 | `EdicionFeria` | Fechas concretas, estado, cantidad de stands y canon.        |
 | `Stand`        | Un lugar numerado dentro de una edición, con feriante o sin él. |
-| `Producto`     | Ítem del catálogo del feriante.                              |
+| `Producto`     | Ítem del catálogo del feriante: producto o servicio, con su lugar en el catálogo (`orden`) y, en una carta, su sección. |
 | `PagoCanon`    | Pago de canon de un feriante para una edición.               |
 | `PropuestaSelloPropio` | Un regalo o servicio de Modo Feria, de un feriante. El tipo (regalo o servicio) sale de la modalidad; sus cambios pendientes son `CambioDelStand` de la sección `SELLO_PROPIO`. |
 
