@@ -142,7 +142,8 @@ Estar habilitado en una feria no reserva un puesto: la Dirección te asigna un n
             <FormularioPostulacion ferias={feriasDisponibles} />
           ) : (
             <p className="text-sm text-slate-500">
-              Vas a poder pedir ferias presenciales cuando te den el alta.
+              Vas a poder anotarte en las ferias presenciales cuando te den el
+              alta.
             </p>
           )}
         </div>

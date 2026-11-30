@@ -251,15 +251,16 @@ function SemanaDeFerias({ hoy, tarjetas }: { hoy: Date; tarjetas: Tarjeta[] }) {
 }
 
 /**
- * «5–6 DIC» o «SÁB 5 DIC», para las tarjetas de «Próximas ferias». En ámbar
- * si arranca hoy, como el día de hoy en la semana.
+ * «5–6 DIC» o «SÁB 5 DIC», para las tarjetas de «Próximas ferias» y las de
+ * «Mis ferias» del feriante. En ámbar si arranca hoy, como el día de hoy en
+ * la semana.
  */
-function FechaEnLinea({
+export function FechaEnLinea({
   tarjeta,
   hoy,
   className,
 }: {
-  tarjeta: Tarjeta;
+  tarjeta: { desde: Date; hasta: Date };
   hoy: Date;
   className?: string;
 }) {
@@ -281,7 +282,7 @@ function FechaEnLinea({
 }
 
 /** El círculo de color con el ícono de la categoría de la feria. */
-function CirculoDeCategoria({
+export function CirculoDeCategoria({
   categoria,
   className,
 }: {

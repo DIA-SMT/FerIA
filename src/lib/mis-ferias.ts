@@ -1,6 +1,7 @@
 import { edicionesVigentes, EDICIONES_PUBLICAS } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { formatearFecha, hoyEnZona } from "@/lib/format";
+import { tarjetasDeAgenda } from "@/lib/horarios";
 
 /**
  * Las ferias del feriante y las que le quedan por pedir.
@@ -97,4 +98,74 @@ export async function proximasAsignaciones(vendedorId: string) {
       },
     },
   });
+}
+
+/** Hasta cuántos días hacia adelante «Mis ferias» ofrece fechas para anotarse. */
+const DIAS_PARA_ANOTARSE = 120;
+
+/**
+ * Las próximas fechas de feria para «Mis ferias», cada una con lo que el
+ * feriante tiene en ella: si se anotó y qué stand le dieron.
+ *
+ * Son todas las ediciones publicadas que todavía no terminaron, de cualquier
+ * feria: desde el 30/11/2026 no hace falta estar habilitado para anotarse.
+ * También entran las más lejanas si ya está anotado o tiene stand, para que
+ * nunca desaparezca algo suyo.
+ */
+export async function fechasDeFeria(vendedorId: string) {
+  const hoy = hoyEnZona();
+  const hasta = new Date(
+    hoy.getTime() + DIAS_PARA_ANOTARSE * 24 * 60 * 60 * 1000,
+  );
+
+  const ediciones = await prisma.edicionFeria.findMany({
+    where: {
+      ...edicionesVigentes(hoy),
+      feria: { activa: true },
+      OR: [
+        { fechaInicio: { lte: hasta } },
+        { inscripciones: { some: { vendedorId } } },
+        { stands: { some: { vendedorId } } },
+      ],
+    },
+    orderBy: { fechaInicio: "asc" },
+    select: {
+      id: true,
+      fechaInicio: true,
+      fechaFin: true,
+      diasSemana: true,
+      horaApertura: true,
+      horaCierre: true,
+      horario: true,
+      lugar: true,
+      feria: {
+        select: {
+          nombre: true,
+          slug: true,
+          direccion: true,
+          categoria: true,
+          imagen: true,
+        },
+      },
+      inscripciones: { where: { vendedorId }, select: { id: true } },
+      stands: { where: { vendedorId }, select: { numero: true } },
+    },
+  });
+
+  // El plazo de búsqueda llega hasta la última fecha que haya: si quedara
+  // corto, una edición suya muy lejana desaparecería de la lista.
+  const ultima = Math.max(
+    hasta.getTime(),
+    ...ediciones.map((edicion) => edicion.fechaFin.getTime()),
+  );
+  const dias = Math.ceil((ultima - hoy.getTime()) / (24 * 60 * 60 * 1000));
+
+  return {
+    hoy,
+    tarjetas: tarjetasDeAgenda(hoy, ediciones, dias).map((tarjeta) => ({
+      ...tarjeta,
+      anotado: tarjeta.edicion.inscripciones.length > 0,
+      stand: tarjeta.edicion.stands[0]?.numero ?? null,
+    })),
+  };
 }

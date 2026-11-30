@@ -118,6 +118,31 @@ function finDelEvento(edicion: EdicionConHorario, desde: Date): Date {
 }
 
 /**
+ * Una tarjeta por edición que abre algún día entre `hoy` y `dias` días
+ * después, ordenadas por el próximo día que abren. Las ediciones que no abren
+ * en ese plazo quedan afuera.
+ *
+ * La usan la portada (`agendaDeLaPortada`) y «Mis ferias» del feriante.
+ */
+export function tarjetasDeAgenda<E extends EdicionConHorario>(
+  hoy: Date,
+  ediciones: E[],
+  dias: number,
+): TarjetaDeAgenda<E>[] {
+  return (
+    ediciones
+      .flatMap((edicion) => {
+        const desde = proximaFecha(edicion, hoy, dias);
+        return desde
+          ? [{ edicion, desde, hasta: finDelEvento(edicion, desde) }]
+          : [];
+      })
+      // `sort` es estable: el mismo día quedan en el orden en que vinieron.
+      .sort((a, b) => a.desde.getTime() - b.desde.getTime())
+  );
+}
+
+/**
  * Las tarjetas de ferias de la portada: una por edición, ordenadas por el
  * próximo día que abren.
  *
@@ -141,15 +166,7 @@ export function agendaDeLaPortada<E extends EdicionConHorario>(
   maximo: number,
 ): { deEstaSemana: boolean; tarjetas: TarjetaDeAgenda<E>[] } {
   const domingo = (semanaDe(hoy)[6] as Date).getTime();
-  const tarjetas = ediciones
-    .flatMap((edicion) => {
-      const desde = proximaFecha(edicion, hoy, DIAS_DE_AGENDA);
-      return desde
-        ? [{ edicion, desde, hasta: finDelEvento(edicion, desde) }]
-        : [];
-    })
-    // `sort` es estable: el mismo día quedan en el orden en que vinieron.
-    .sort((a, b) => a.desde.getTime() - b.desde.getTime());
+  const tarjetas = tarjetasDeAgenda(hoy, ediciones, DIAS_DE_AGENDA);
 
   const deEstaSemana = tarjetas.filter(
     (tarjeta) => tarjeta.desde.getTime() <= domingo,

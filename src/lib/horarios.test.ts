@@ -11,6 +11,7 @@ import {
   horarioPosible,
   lugarDeEdicion,
   rangoDeLaSemana,
+  tarjetasDeAgenda,
   resumenHorario,
   semanaDe,
 } from "@/lib/horarios";
@@ -427,5 +428,35 @@ describe("horarioDeTarjeta", () => {
         hasta: dia("2026-10-25"),
       }),
     ).toBe("De tarde, si no llueve");
+  });
+});
+
+describe("tarjetasDeAgenda", () => {
+  it("toma las ediciones que abren dentro del plazo, ordenadas", () => {
+    const lunes = dia("2026-11-30");
+    const lejana = {
+      ...edicion({
+        fechaInicio: dia("2027-02-27"),
+        fechaFin: dia("2027-02-28"),
+      }),
+      nombre: "carnaval",
+    };
+    const cerca = {
+      ...edicion({
+        fechaInicio: dia("2026-12-05"),
+        fechaFin: dia("2026-12-06"),
+      }),
+      nombre: "finde",
+    };
+    // A 60 días la de carnaval no entra; con un plazo más largo, sí, y va
+    // después de la del finde aunque haya venido primero.
+    expect(
+      tarjetasDeAgenda(lunes, [lejana, cerca], 60).map((t) => t.edicion.nombre),
+    ).toEqual(["finde"]);
+    expect(
+      tarjetasDeAgenda(lunes, [lejana, cerca], 120).map(
+        (t) => t.edicion.nombre,
+      ),
+    ).toEqual(["finde", "carnaval"]);
   });
 });

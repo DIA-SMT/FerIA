@@ -19,6 +19,7 @@ function revalidarStands(edicionId: string): void {
   revalidatePath("/admin");
   revalidatePath(`/admin/ediciones/${edicionId}`);
   revalidatePath("/mi-stand");
+  revalidatePath("/mi-stand/ferias");
 }
 
 /**
@@ -27,6 +28,11 @@ function revalidarStands(edicionId: string): void {
  * Reglas: sólo se asignan feriantes APROBADOS y un mismo feriante no puede
  * ocupar dos stands de la misma edición (además del índice único en la base,
  * lo validamos acá para poder devolver un mensaje claro).
+ *
+ * Asignar un stand además **habilita al feriante en esa feria** (su
+ * `Postulacion` pasa a ACEPTADA), así figura en la página pública de la feria.
+ * Desde el 30/11/2026 el feriante ya no pide la feria: se anota para una fecha
+ * y la Dirección le da lugar, y darle lugar es aceptarlo.
  */
 export async function asignarStand(
   _estado: EstadoFormulario,
@@ -45,7 +51,14 @@ export async function asignarStand(
 
     const stand = await prisma.stand.findUnique({
       where: { id: standId },
-      select: { id: true, numero: true, edicionId: true },
+      select: {
+        id: true,
+        numero: true,
+        edicionId: true,
+        edicion: {
+          select: { feriaId: true, feria: { select: { slug: true } } },
+        },
+      },
     });
     if (!stand) return estadoDeError("El stand no existe.");
 
@@ -85,12 +98,40 @@ export async function asignarStand(
       );
     }
 
-    await prisma.stand.update({
-      where: { id: standId },
-      data: { vendedorId, asignadoEn: new Date() },
+    const feriaId = stand.edicion.feriaId;
+    const habilitacion = await prisma.postulacion.findUnique({
+      where: { vendedorId_feriaId: { vendedorId, feriaId } },
+      select: { estado: true },
     });
 
+    await prisma.$transaction([
+      prisma.stand.update({
+        where: { id: standId },
+        data: { vendedorId, asignadoEn: new Date() },
+      }),
+      // Si ya estaba habilitado no se toca, para no pisar cuándo se decidió.
+      ...(habilitacion?.estado === "ACEPTADA"
+        ? []
+        : [
+            prisma.postulacion.upsert({
+              where: { vendedorId_feriaId: { vendedorId, feriaId } },
+              create: {
+                vendedorId,
+                feriaId,
+                estado: "ACEPTADA",
+                revisadoEn: new Date(),
+              },
+              update: {
+                estado: "ACEPTADA",
+                motivoRechazo: null,
+                revisadoEn: new Date(),
+              },
+            }),
+          ]),
+    ]);
+
     revalidarStands(stand.edicionId);
+    revalidatePath(`/ferias/${stand.edicion.feria.slug}`);
     return estadoDeExito(
       `Stand ${stand.numero} asignado a ${vendedor.emprendimiento}.`,
     );

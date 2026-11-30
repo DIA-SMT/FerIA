@@ -56,7 +56,7 @@ export default async function PaginaEncuesta() {
           <p className="mt-1 text-slate-600">
             Contanos de tu emprendimiento. Cuando la Dirección de Relaciones
             Institucionales te dé el alta vas a tener tu stand online, y desde
-            ahí podés pedir estar en las ferias presenciales que quieras.
+            ahí podés anotarte en las ferias presenciales que quieras.
           </p>
         </header>
 

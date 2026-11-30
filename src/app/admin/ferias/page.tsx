@@ -42,6 +42,7 @@ export default async function PaginaAdminFerias() {
           _count: {
             select: {
               stands: true,
+              inscripciones: true,
             },
           },
           stands: { where: { vendedorId: { not: null } }, select: { id: true } },
@@ -177,6 +178,15 @@ export default async function PaginaAdminFerias() {
                               ocupados={edicion.stands.length}
                               total={edicion._count.stands}
                             />
+                            {/* Los que tocaron «Anotarme» en «Mis ferias»:
+                                el detalle está en «Ver stands». */}
+                            {edicion._count.inscripciones > 0 && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                {edicion._count.inscripciones === 1
+                                  ? "1 anotado"
+                                  : `${edicion._count.inscripciones} anotados`}
+                              </p>
+                            )}
                           </Td>
                           <Td className="text-right">
                             <Link

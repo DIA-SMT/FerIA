@@ -1,36 +1,28 @@
-import Link from "next/link";
-
-import { Badge } from "@/components/ui/badge";
-import { BotonLink } from "@/components/ui/boton";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
-import { IconoCalendario, IconoUbicacion } from "@/components/ui/iconos";
-import {
-  Tarjeta,
-  TarjetaCuerpo,
-  TarjetaEncabezado,
-} from "@/components/ui/tarjeta";
-import { MisFerias } from "@/components/vendedor/mis-ferias";
-import { formatearRangoFechas } from "@/lib/format";
-import { lugarDeEdicion, resumenHorario } from "@/lib/horarios";
-import { feriasDelFeriante, proximasAsignaciones } from "@/lib/mis-ferias";
+import { IconoCalendario } from "@/components/ui/iconos";
+import { Tarjeta, TarjetaCuerpo } from "@/components/ui/tarjeta";
+import { TarjetaFechaDeFeria } from "@/components/vendedor/tarjeta-fecha-de-feria";
+import { fechasDeFeria } from "@/lib/mis-ferias";
 import { requerirVendedorAprobado } from "@/lib/session";
 
 export const metadata = { title: "Mis ferias" };
 
 /**
- * Las ferias presenciales del feriante: en cuáles está habilitado, cuáles
- * pidió, y los stands que le asignaron en las próximas ediciones.
+ * Las próximas fechas de feria, cada una con «Anotarme».
  *
- * Vivía en el resumen de «Mi stand». Desde que esa pantalla es el stand mismo,
- * esto tiene su pestaña: es otra pregunta —dónde voy a estar— y no tiene que
- * competir con la vidriera.
+ * Hasta el 30/11/2026 esta pantalla tenía dos partes que no se tocaban: «Mis
+ * ferias presenciales», donde el feriante pedía estar habilitado en una feria,
+ * y «Mis próximas ferias», con los stands que le asignaban. Una fecha nueva no
+ * aparecía en ninguna de las dos, así que nadie se enteraba de que podía ir.
+ * Lucas pidió simplificarla: ahora están las fechas, cualquier feriante con el
+ * alta se anota, y la tarjeta muestra después el stand que le dieron.
+ *
+ * La habilitación en la feria sigue existiendo, pero ya no se pide: la da la
+ * Dirección al asignar el stand (ver `asignarStand`).
  */
 export default async function PaginaMisFerias() {
   const { vendedor } = await requerirVendedorAprobado();
-  const [{ postulaciones, disponibles }, asignaciones] = await Promise.all([
-    feriasDelFeriante(vendedor.id),
-    proximasAsignaciones(vendedor.id),
-  ]);
+  const { hoy, tarjetas } = await fechasDeFeria(vendedor.id);
 
   return (
     <>
@@ -39,78 +31,34 @@ export default async function PaginaMisFerias() {
           Mis ferias
         </h1>
         <p className="mt-1 text-slate-600">
-          Las ferias presenciales son opcionales: tu stand online funciona
-          igual.
+          Anotate en las próximas ferias. Son opcionales: tu stand online
+          funciona igual.
         </p>
       </header>
 
-      <MisFerias
-        postulaciones={postulaciones}
-        feriasDisponibles={disponibles}
-        puedePedir
-      />
-
-      <Tarjeta className="mt-6" recorrido="ferias-proximas">
-        <TarjetaEncabezado
-          titulo="Mis próximas ferias"
-          descripcion="Las asignaciones las define la Dirección de Relaciones Institucionales."
-        />
-        <TarjetaCuerpo>
-          {asignaciones.length === 0 ? (
+      {tarjetas.length === 0 ? (
+        <Tarjeta>
+          <TarjetaCuerpo>
             <EstadoVacio
               icono={IconoCalendario}
-              titulo="Todavía no tenés stands asignados"
-              descripcion="Cuando te asignen un lugar en una próxima edición, lo vas a ver acá."
-              accion={
-                <BotonLink href="/ferias" variante="contorno" tamanio="sm">
-                  Ver ferias publicadas
-                </BotonLink>
-              }
+              titulo="No hay ferias programadas por ahora"
+              descripcion="Cuando la Dirección publique una fecha, la vas a ver acá para anotarte."
             />
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {asignaciones.map((stand) => {
-                const horario = resumenHorario(stand.edicion);
-
-                return (
-                  <li
-                    key={stand.id}
-                    className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <Link
-                        href={`/ferias/${stand.edicion.feria.slug}`}
-                        className="font-semibold text-slate-900 transition-colors hover:text-municipal-700"
-                      >
-                        {stand.edicion.feria.nombre}
-                      </Link>
-                      {stand.edicion.nombre && (
-                        <p className="text-sm text-municipal-600">
-                          {stand.edicion.nombre}
-                        </p>
-                      )}
-                      <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-                        <IconoCalendario className="size-4 shrink-0 text-slate-400" />
-                        {formatearRangoFechas(
-                          stand.edicion.fechaInicio,
-                          stand.edicion.fechaFin,
-                        )}
-                        {horario ? ` · ${horario}` : ""}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-600">
-                        <IconoUbicacion className="size-4 shrink-0 text-slate-400" />
-                        {lugarDeEdicion(stand.edicion, stand.edicion.feria) ||
-                          "Lugar a confirmar"}
-                      </p>
-                    </div>
-                    <Badge tono="amarillo">Stand {stand.numero}</Badge>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </TarjetaCuerpo>
-      </Tarjeta>
+          </TarjetaCuerpo>
+        </Tarjeta>
+      ) : (
+        <ul className="space-y-4" data-recorrido="ferias-proximas">
+          {tarjetas.map((tarjeta, indice) => (
+            <li key={tarjeta.edicion.id}>
+              <TarjetaFechaDeFeria
+                tarjeta={tarjeta}
+                hoy={hoy}
+                conRecorrido={indice === 0}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

@@ -85,7 +85,7 @@ export default async function PaginaMiStand({
           La Dirección de Relaciones Institucionales está revisando el alta de{" "}
           <strong>{vendedor.emprendimiento}</strong>. Cuando te den el alta vas
           a tener tu stand online —vas a poder editar tu vidriera y cargar tu
-          catálogo— y desde ahí vas a poder pedir estar en las ferias
+          catálogo— y desde ahí vas a poder anotarte en las ferias
           presenciales que quieras.
         </Alerta>
 
