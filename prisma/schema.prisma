@@ -206,6 +206,15 @@ model Usuario {
   /// un faltante: ahí nadie verificó nada contra el padrón municipal.
   documento String?
 
+  /// Los recorridos guiados que ya vio o salteó (ver `src/lib/recorridos.ts`).
+  ///
+  /// Van con la cuenta y no con el teléfono: el feriante entra desde el
+  /// celular, desde la computadora y desde la app agregada al inicio del
+  /// iPhone, que guarda todo aparte de Safari, y en cada uno le volvería a
+  /// aparecer lo que ya vio. Con `*` adentro dijo «No mostrar más»: ninguno
+  /// arranca solo, pero los puede abrir igual desde «Ayuda».
+  recorridosVistos String[] @default([])
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 

@@ -301,7 +301,7 @@ export default async function PaginaMiStand({
       )}
 
       <div className="mb-5 space-y-3">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600" data-recorrido="mi-stand-intro">
           <span className="font-medium text-slate-900">
             {pendientes > 0
               ? "Así va a quedar tu stand."
@@ -312,6 +312,7 @@ export default async function PaginaMiStand({
           <Link
             href={`/stands/${vendedor.slug}`}
             target="_blank"
+            data-recorrido="ver-mi-stand-movil"
             className="font-medium text-municipal-600 hover:text-municipal-700 sm:hidden"
           >
             Ver mi stand público
@@ -343,7 +344,9 @@ export default async function PaginaMiStand({
           </Alerta>
         )}
 
-        <LineaDeInteres resumen={interes} />
+        <div data-recorrido="interes">
+          <LineaDeInteres resumen={interes} />
+        </div>
 
         {/* Sólo en el celular, hasta que la agrega o dice «Ahora no». */}
         <TarjetaAgregarAlInicio />
@@ -393,7 +396,7 @@ export default async function PaginaMiStand({
         }}
         catalogo={
           <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <li>
+            <li data-recorrido="agregar-producto">
               <TarjetaAgregarProducto />
             </li>
             {borradores.map((producto) => (

@@ -59,20 +59,24 @@ export default async function PaginaBorradores() {
       </header>
 
       <div className="space-y-6">
-        <SubirVariasFotos
-          lugares={Math.max(0, MAXIMO_BORRADORES - borradores.length)}
-        />
-        <ListaDeBorradores
-          borradores={borradores.map((borrador) => ({
-            id: borrador.id,
-            nombre: borrador.nombre,
-            descripcion: borrador.descripcion ?? "",
-            foto: borrador.imagenes[0]
-              ? urlPublica(borrador.imagenes[0])
-              : null,
-            seBorra: cuandoSeBorra(borrador.actualizadoEn),
-          }))}
-        />
+        <div data-recorrido="borradores-subir">
+          <SubirVariasFotos
+            lugares={Math.max(0, MAXIMO_BORRADORES - borradores.length)}
+          />
+        </div>
+        <div data-recorrido="borradores-lista">
+          <ListaDeBorradores
+            borradores={borradores.map((borrador) => ({
+              id: borrador.id,
+              nombre: borrador.nombre,
+              descripcion: borrador.descripcion ?? "",
+              foto: borrador.imagenes[0]
+                ? urlPublica(borrador.imagenes[0])
+                : null,
+              seBorra: cuandoSeBorra(borrador.actualizadoEn),
+            }))}
+          />
+        </div>
       </div>
     </div>
   );

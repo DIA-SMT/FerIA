@@ -47,12 +47,15 @@ function BotonLapiz({
   onClick,
   children,
   etiqueta,
+  recorrido,
   className,
 }: {
   onClick: () => void;
   children: ReactNode;
   /** Nombre accesible, cuando el texto visible no alcanza a decir qué edita. */
   etiqueta?: string;
+  /** Lo que lo señala en el recorrido de «Mi stand». */
+  recorrido?: string;
   className?: string;
 }) {
   return (
@@ -60,6 +63,7 @@ function BotonLapiz({
       type="button"
       onClick={onClick}
       aria-label={etiqueta}
+      data-recorrido={recorrido}
       className={cn(ESTILO_LAPIZ, className)}
     >
       <IconoLapiz className="size-3.5" />
@@ -187,6 +191,7 @@ export function EditarPortada({ actual }: { actual: string | null }) {
         <button
           type="button"
           onClick={abrir}
+          data-recorrido="editar-portada"
           className="inline-flex items-center gap-2 rounded-lg bg-superficie/95 px-3 py-2 text-sm font-medium text-slate-800 shadow-md ring-1 ring-slate-900/10 backdrop-blur-sm transition-colors hover:bg-superficie"
         >
           <IconoCamara className="size-4" />
@@ -222,6 +227,7 @@ export function EditarLogo({ actual }: { actual: string | null }) {
           type="button"
           onClick={abrir}
           aria-label={actual ? "Cambiar el logo" : "Agregar un logo"}
+          data-recorrido="editar-logo"
           className="flex size-9 items-center justify-center rounded-full bg-superficie text-slate-700 shadow-md ring-1 ring-slate-900/10 transition-colors hover:bg-slate-50 hover:text-municipal-700"
         >
           <IconoCamara className="size-4" />
@@ -260,7 +266,11 @@ export function EditarIdentidad({
       seccion="identidad"
       textoGuardar="Guardar"
       disparador={(abrir) => (
-        <BotonLapiz onClick={abrir} etiqueta="Editar el nombre y el rubro">
+        <BotonLapiz
+          onClick={abrir}
+          etiqueta="Editar el nombre y el rubro"
+          recorrido="editar-identidad"
+        >
           Editar
         </BotonLapiz>
       )}
@@ -375,7 +385,11 @@ export function EditarDescripcion({
       anchoAmplio
       disparador={(abrir) =>
         descripcion ? (
-          <BotonLapiz onClick={abrir} etiqueta="Editar la descripción">
+          <BotonLapiz
+            onClick={abrir}
+            etiqueta="Editar la descripción"
+            recorrido="editar-descripcion"
+          >
             Editar descripción
           </BotonLapiz>
         ) : (
@@ -433,7 +447,11 @@ export function EditarContacto({ contacto }: { contacto: DatosDeContacto }) {
       textoGuardar="Guardar contacto"
       anchoAmplio
       disparador={(abrir) => (
-        <BotonLapiz onClick={abrir} etiqueta="Editar el contacto y las redes">
+        <BotonLapiz
+          onClick={abrir}
+          etiqueta="Editar el contacto y las redes"
+          recorrido="editar-contacto"
+        >
           Editar
         </BotonLapiz>
       )}

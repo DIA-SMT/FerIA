@@ -58,7 +58,10 @@ export default async function PaginaAdminModoFeria() {
                 <IconoEnlaceExterno className="size-4" />
               </BotonLink>
             )}
-            <BotonLink href="/admin/modo-feria/nueva">
+            <BotonLink
+              href="/admin/modo-feria/nueva"
+              data-recorrido="admin-modo-feria-nueva"
+            >
               <IconoMas className="size-4" />
               Nueva propuesta
             </BotonLink>
@@ -80,35 +83,46 @@ export default async function PaginaAdminModoFeria() {
         </p>
       )}
 
-      {propuestas.length === 0 ? (
-        <EstadoVacio
-          icono={IconoRegalo}
-          titulo="Todavía no hay propuestas"
-          descripcion="Los feriantes las cargan desde Mi stand, en «Modo Feria», y te llegan a Revisiones. También podés cargar una acá."
-          accion={
-            <BotonLink href="/admin/modo-feria/nueva">Cargar una</BotonLink>
-          }
-        />
-      ) : (
-        <GrillaPropuestas
-          editarEn="/admin/modo-feria"
-          propuestas={propuestas.map(({ vendedor, cambios, ...propuesta }) => {
-            const cambio = cambios[0];
-            return {
-              ...propuesta,
-              emprendimiento: vendedor.emprendimiento,
-              revision: cambio
-                ? {
-                    id: cambio.id,
-                    estado:
-                      cambio.estado === "RECHAZADO" ? "RECHAZADO" : "PENDIENTE",
-                    motivo: cambio.motivoRechazo,
-                  }
-                : null,
-            };
-          })}
-        />
-      )}
+      <div data-recorrido="admin-modo-feria-lista">
+        {propuestas.length === 0 ? (
+          <EstadoVacio
+            icono={IconoRegalo}
+            titulo="Todavía no hay propuestas"
+            descripcion="Los feriantes las cargan desde Mi stand, en «Modo Feria», y te llegan a Revisiones. También podés cargar una acá."
+            accion={
+              <BotonLink
+                href="/admin/modo-feria/nueva"
+                data-recorrido="admin-modo-feria-primera"
+              >
+                Cargar una
+              </BotonLink>
+            }
+          />
+        ) : (
+          <GrillaPropuestas
+            editarEn="/admin/modo-feria"
+            propuestas={propuestas.map(
+              ({ vendedor, cambios, ...propuesta }) => {
+                const cambio = cambios[0];
+                return {
+                  ...propuesta,
+                  emprendimiento: vendedor.emprendimiento,
+                  revision: cambio
+                    ? {
+                        id: cambio.id,
+                        estado:
+                          cambio.estado === "RECHAZADO"
+                            ? "RECHAZADO"
+                            : "PENDIENTE",
+                        motivo: cambio.motivoRechazo,
+                      }
+                    : null,
+                };
+              },
+            )}
+          />
+        )}
+      </div>
     </>
   );
 }

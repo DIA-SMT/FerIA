@@ -170,6 +170,7 @@ export default async function PaginaFeriantes({
       <form
         action="/admin/feriantes"
         role="search"
+        data-recorrido="admin-feriantes-buscar"
         className="mb-4 flex max-w-3xl flex-wrap items-center gap-2"
       >
         {params.estado && (
@@ -220,6 +221,7 @@ export default async function PaginaFeriantes({
 
       <nav
         aria-label="Filtrar por estado"
+        data-recorrido="admin-feriantes-filtros"
         className="mb-5 flex flex-wrap gap-2"
       >
         {FILTROS.map((filtro) => {
@@ -270,7 +272,10 @@ export default async function PaginaFeriantes({
             {busqueda && ` coinciden con «${busqueda}»`}
             {paginas > 1 && ` · página ${pagina} de ${paginas}`}
           </p>
-          <Tarjeta className="overflow-hidden">
+          <Tarjeta
+            className="overflow-hidden"
+            recorrido="admin-feriantes-tabla"
+          >
             <Tabla>
               <TablaCabecera>
                 <tr>

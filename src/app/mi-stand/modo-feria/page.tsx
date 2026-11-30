@@ -77,7 +77,10 @@ export default async function PaginaModoFeriaDelFeriante({
             </p>
           </div>
         </div>
-        <BotonLink href="/mi-stand/modo-feria/nueva">
+        <BotonLink
+          href="/mi-stand/modo-feria/nueva"
+          data-recorrido="modo-feria-nueva"
+        >
           <IconoMas className="size-4" />
           Nueva propuesta
         </BotonLink>
@@ -90,14 +93,17 @@ export default async function PaginaModoFeriaDelFeriante({
         </Alerta>
       )}
 
-      <div className="mt-8">
+      <div className="mt-8" data-recorrido="modo-feria-lista">
         {propuestas.length === 0 ? (
           <EstadoVacio
             icono={IconoRegalo}
             titulo="Todavía no sumaste ninguna propuesta"
             descripcion="Contá qué ofrecés, con una foto, un precio orientativo y para cuántos podés preparar."
             accion={
-              <BotonLink href="/mi-stand/modo-feria/nueva">
+              <BotonLink
+                href="/mi-stand/modo-feria/nueva"
+                data-recorrido="modo-feria-primera"
+              >
                 Sumar la primera
               </BotonLink>
             }

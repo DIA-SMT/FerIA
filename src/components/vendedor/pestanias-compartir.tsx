@@ -31,6 +31,7 @@ export function PestaniasCompartir({
       <div
         role="tablist"
         aria-label="Qué imagen armar"
+        data-recorrido="compartir-herramientas"
         className="mb-6 inline-flex rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200"
       >
         {pestanias.map((pestania) => (

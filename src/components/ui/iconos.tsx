@@ -596,3 +596,13 @@ export function IconoAgregarAInicio(props: PropsIcono) {
     </Base>
   );
 }
+
+/** Un signo de pregunta en un círculo: el botón «Ayuda» de los paneles. */
+export function IconoAyuda(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.4a2.5 2.5 0 0 1 4.85.85c0 1.65-2.45 2.2-2.45 3.75M12 17h.01" />
+    </Base>
+  );
+}

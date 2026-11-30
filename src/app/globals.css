@@ -343,6 +343,56 @@ body:has(dialog[open]) {
   transition: none !important;
 }
 
+/*
+  Los recorridos guiados (ver `recorrido-guiado.tsx`). El recorte deja ver lo
+  señalado y oscurece el resto con una sombra enorme. Los colores van fijos y
+  no con la paleta: de noche la paleta se da vuelta, y el velo tiene que
+  seguir oscureciendo y el borde, seguir siendo claro.
+*/
+.recorrido-recorte {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 0 0 9999px rgba(2, 6, 23, 0.6);
+  transition:
+    top 0.2s ease-out,
+    left 0.2s ease-out,
+    width 0.2s ease-out,
+    height 0.2s ease-out;
+}
+
+.recorrido-velo {
+  background: rgba(2, 6, 23, 0.6);
+}
+
+/* De noche la página ya es oscura: con el mismo velo, lo señalado casi no se
+   distingue del resto. */
+:root.dark .recorrido-recorte {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 0 0 9999px rgba(0, 0, 0, 0.72);
+}
+
+:root.dark .recorrido-velo {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.recorrido-globo {
+  transition:
+    top 0.25s ease-out,
+    left 0.25s ease-out;
+}
+
+.recorrido-aparece {
+  animation: recorrido-aparece 0.25s ease-out;
+}
+
+@keyframes recorrido-aparece {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
 /* Respeta la preferencia de movimiento reducido del sistema. */
 @media (prefers-reduced-motion: reduce) {
   *,

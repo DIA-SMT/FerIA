@@ -56,7 +56,7 @@ export default async function PaginaAdminFerias() {
         titulo="Ferias y ediciones"
         descripcion="Alta, edición y baja de las ferias municipales y sus ediciones."
         acciones={
-          <BotonLink href="/admin/ferias/nueva">
+          <BotonLink href="/admin/ferias/nueva" data-recorrido="admin-nueva-feria">
             <IconoMas className="size-4" />
             Nueva feria
           </BotonLink>
@@ -72,13 +72,20 @@ export default async function PaginaAdminFerias() {
         />
       ) : (
         <div className="space-y-4">
-          {ferias.map((feria) => {
+          {ferias.map((feria, indice) => {
+            // El recorrido señala la primera: con una alcanza para mostrar.
+            const marca = (nombre: string) =>
+              indice === 0 ? nombre : undefined;
             const vigentes = feria.ediciones.filter(
               (edicion) => edicion.fechaFin >= hoy,
             );
 
             return (
-              <Tarjeta key={feria.id} className="overflow-hidden">
+              <Tarjeta
+                key={feria.id}
+                className="overflow-hidden"
+                recorrido={marca("admin-feria")}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -107,6 +114,7 @@ export default async function PaginaAdminFerias() {
                       href={`/admin/ferias/${feria.id}/ediciones/nueva`}
                       variante="contorno"
                       tamanio="sm"
+                      data-recorrido={marca("admin-nueva-edicion")}
                     >
                       <IconoMas className="size-4" />
                       Edición
@@ -115,6 +123,7 @@ export default async function PaginaAdminFerias() {
                       href={`/admin/ferias/${feria.id}`}
                       variante="secundario"
                       tamanio="sm"
+                      data-recorrido={marca("admin-gestionar")}
                     >
                       Gestionar
                     </BotonLink>

@@ -5,11 +5,14 @@ import { cn } from "@/lib/cn";
 interface PropsTarjeta {
   className?: string;
   children: ReactNode;
+  /** Lo que la señala en un recorrido guiado (ver `src/lib/recorridos.ts`). */
+  recorrido?: string;
 }
 
-export function Tarjeta({ className, children }: PropsTarjeta) {
+export function Tarjeta({ className, children, recorrido }: PropsTarjeta) {
   return (
     <div
+      data-recorrido={recorrido}
       className={cn(
         "rounded-xl border border-slate-200 bg-superficie shadow-sm",
         className,
@@ -53,9 +56,10 @@ export function TarjetaCuerpo({ className, children }: PropsTarjeta) {
   return <div className={cn("px-4 py-4 sm:px-5", className)}>{children}</div>;
 }
 
-export function TarjetaPie({ className, children }: PropsTarjeta) {
+export function TarjetaPie({ className, children, recorrido }: PropsTarjeta) {
   return (
     <div
+      data-recorrido={recorrido}
       className={cn(
         "flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-5",
         className,

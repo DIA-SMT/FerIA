@@ -287,7 +287,7 @@ export function FormularioProducto({
 
       <Tarjeta>
         <TarjetaCuerpo className="space-y-7">
-          <Paso numero={1}>
+          <Paso numero={1} recorrido="producto-nombre">
             <Campo
               htmlFor="nombre"
               etiqueta="Nombre del producto"
@@ -305,7 +305,7 @@ export function FormularioProducto({
             </Campo>
           </Paso>
 
-          <Paso numero={2}>
+          <Paso numero={2} recorrido="producto-fotos">
             <p className="text-sm font-medium text-slate-700">Fotos</p>
             <p className="mt-0.5 text-xs text-slate-500">
               Hasta {MAXIMO_IMAGENES}. La primera es la portada.
@@ -385,7 +385,7 @@ export function FormularioProducto({
             </div>
           </Paso>
 
-          <Paso numero={3}>
+          <Paso numero={3} recorrido="producto-descripcion">
             <div className="space-y-3">
               <Campo
                 htmlFor="descripcion"
@@ -417,7 +417,7 @@ export function FormularioProducto({
             </div>
           </Paso>
 
-          <Paso numero={4}>
+          <Paso numero={4} recorrido="producto-cantidad">
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo
                 htmlFor="stock"
@@ -472,7 +472,7 @@ export function FormularioProducto({
           </div>
         </TarjetaCuerpo>
 
-        <TarjetaPie>
+        <TarjetaPie recorrido="producto-enviar">
           {autoguardado ? (
             <>
               <p
@@ -519,9 +519,18 @@ export function FormularioProducto({
 }
 
 /** Un paso del recorrido, con su número a la izquierda. */
-function Paso({ numero, children }: { numero: number; children: ReactNode }) {
+function Paso({
+  numero,
+  recorrido,
+  children,
+}: {
+  numero: number;
+  /** Lo que lo señala en el recorrido de «Cargar un producto». */
+  recorrido: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex gap-3">
+    <section className="flex gap-3" data-recorrido={recorrido}>
       <span
         className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-municipal-500 text-xs font-semibold text-white"
         aria-hidden="true"

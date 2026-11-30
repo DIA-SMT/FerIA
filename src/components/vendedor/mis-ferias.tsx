@@ -53,7 +53,7 @@ export function MisFerias({
   const otras = postulaciones.filter((p) => p.estado !== "ACEPTADA");
 
   return (
-    <Tarjeta>
+    <Tarjeta recorrido="ferias-mias">
       <TarjetaEncabezado
         titulo="Mis ferias presenciales"
         descripcion="En qué ferias estás habilitado y qué pedidos tenés en curso. Es opcional: podés tener sólo tu stand online."
@@ -133,7 +133,7 @@ Estar habilitado en una feria no reserva un puesto: la Dirección te asigna un n
           </Alerta>
         )}
 
-        <div className="border-t border-slate-100 pt-4">
+        <div className="border-t border-slate-100 pt-4" data-recorrido="ferias-pedir">
           {/* Pedir una feria es el segundo permiso y necesita el primero. Con
               el alta en revisión el formulario se oculta en vez de mostrarse y
               rebotar: la acción también lo rechaza, pero enterarse después de

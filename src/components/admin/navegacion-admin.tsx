@@ -109,7 +109,7 @@ function Enlaces({ items }: { items: ItemNavegacion[] }) {
 /** Barra lateral fija en escritorio. */
 export function BarraLateralAdmin({ entradas }: { entradas: EntradaMenu[] }) {
   return (
-    <div className="p-4">
+    <div className="p-4" data-recorrido="admin-menu">
       <Enlaces items={construirItems(entradas)} />
     </div>
   );
@@ -131,6 +131,7 @@ export function MenuAdminMovil({ entradas }: { entradas: EntradaMenu[] }) {
         onClick={() => setAbierto((valor) => !valor)}
         aria-expanded={abierto}
         aria-controls="menu-admin"
+        data-recorrido="admin-menu-movil"
         aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
         className="inline-flex size-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
       >

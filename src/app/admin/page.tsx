@@ -81,7 +81,10 @@ export default async function PaginaAdmin() {
       {/* ----------------------------- Métricas ---------------------------- */}
       {/* La grilla sigue a las tarjetas: sin canon son tres y una cuarta
           columna vacía se nota. */}
-      <section aria-label="Métricas principales">
+      <section
+        aria-label="Métricas principales"
+        data-recorrido="admin-metricas"
+      >
         <div
           className={`grid gap-4 sm:grid-cols-2 ${
             datos.canon ? "xl:grid-cols-4" : "xl:grid-cols-3"
@@ -128,7 +131,10 @@ export default async function PaginaAdmin() {
       </section>
 
       {/* ---------------------------- Ocupación ---------------------------- */}
-      <section className="mt-6 grid gap-4 lg:grid-cols-3">
+      <section
+        className="mt-6 grid gap-4 lg:grid-cols-3"
+        data-recorrido="admin-graficos"
+      >
         <Tarjeta className="lg:col-span-1">
           <TarjetaEncabezado
             titulo="Ocupación de stands"

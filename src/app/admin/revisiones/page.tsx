@@ -148,14 +148,16 @@ export default async function PaginaRevisiones({
         descripcion="Lo que los feriantes cambiaron en su stand. Nada se publica hasta que lo aprobás; si lo rechazás, el feriante ve el motivo y lo puede corregir."
       />
 
-      <FiltrosRevisiones
-        tipo={tipo}
-        feria={feria?.slug ?? (sinFeria ? SIN_FERIA : "")}
-        conteos={conteos}
-        total={pendientes.length}
-        tipos={TIPOS_DE_CAMBIO}
-        ferias={ferias.map(({ slug, nombre }) => ({ slug, nombre }))}
-      />
+      <div data-recorrido="admin-revisiones-filtros">
+        <FiltrosRevisiones
+          tipo={tipo}
+          feria={feria?.slug ?? (sinFeria ? SIN_FERIA : "")}
+          conteos={conteos}
+          total={pendientes.length}
+          tipos={TIPOS_DE_CAMBIO}
+          ferias={ferias.map(({ slug, nombre }) => ({ slug, nombre }))}
+        />
+      </div>
 
       {visibles.length === 0 ? (
         <EstadoVacio
@@ -182,7 +184,7 @@ export default async function PaginaRevisiones({
           }
         />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-8" data-recorrido="admin-revisiones-lista">
           {[...porFeriante.values()].map((lista) => {
             const stand = lista[0]!.vendedor;
             const suyas = stand.postulaciones.map((p) => p.feria.nombre);

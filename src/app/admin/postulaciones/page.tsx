@@ -233,6 +233,7 @@ export default async function PaginaPostulaciones({
           es la mitad de para qué sirve el filtro. */}
       <nav
         aria-label="Filtrar por tipo de permiso"
+        data-recorrido="admin-postulaciones-filtros"
         className="mb-5 flex flex-wrap gap-2"
       >
         {FILTROS.map((filtro) => {
@@ -284,7 +285,7 @@ export default async function PaginaPostulaciones({
 
       {/* ------------------------------ Altas ------------------------------ */}
       {verAltas && (
-        <section>
+        <section data-recorrido="admin-altas">
           <div className="mb-4 flex items-center gap-2">
             <h2 className="text-lg font-semibold text-slate-900">
               Altas esperando respuesta
@@ -333,7 +334,7 @@ export default async function PaginaPostulaciones({
 
       {/* ---------------------- Pedidos de feria --------------------------- */}
       {verFerias && (
-        <section className="mt-10">
+        <section className="mt-10" data-recorrido="admin-pedidos-feria">
           <div className="mb-4 flex items-center gap-2">
             <h2 className="text-lg font-semibold text-slate-900">
               Pedidos para estar en una feria

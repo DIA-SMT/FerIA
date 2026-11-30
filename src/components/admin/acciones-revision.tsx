@@ -76,7 +76,7 @@ export function AccionesRevision({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-recorrido="admin-revision-acciones">
       {error && <Alerta tipo="error">{error}</Alerta>}
       <div className="flex flex-wrap gap-2">
         <form action={aprobar}>

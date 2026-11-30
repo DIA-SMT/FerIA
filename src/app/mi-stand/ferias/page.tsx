@@ -50,7 +50,7 @@ export default async function PaginaMisFerias() {
         puedePedir
       />
 
-      <Tarjeta className="mt-6">
+      <Tarjeta className="mt-6" recorrido="ferias-proximas">
         <TarjetaEncabezado
           titulo="Mis próximas ferias"
           descripcion="Las asignaciones las define la Dirección de Relaciones Institucionales."

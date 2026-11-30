@@ -269,6 +269,7 @@ export function AsistenteBurbuja({
         type="button"
         onClick={() => setAbierto(!abierto)}
         aria-expanded={abierto}
+        data-recorrido="migue"
         aria-label={
           abierto ? "Cerrar a Migue" : "Abrir a Migue, el asistente de ferias"
         }

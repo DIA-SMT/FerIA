@@ -76,7 +76,10 @@ export default async function PaginaPreciosYCostos() {
           </p>
         </div>
         {!conMigue && fichas.length > 0 && (
-          <BotonLink href="/mi-stand/costos/nueva">
+          <BotonLink
+            href="/mi-stand/costos/nueva"
+            data-recorrido="costos-nueva"
+          >
             <IconoMas className="size-4" />
             Nueva ficha
           </BotonLink>
@@ -95,7 +98,10 @@ export default async function PaginaPreciosYCostos() {
             titulo="Todavía no armaste ninguna ficha"
             descripcion="Contás qué materia prima usás, cuánto tiempo te lleva y cuánto querés ganar, y te sale el precio."
             accion={
-              <BotonLink href="/mi-stand/costos/nueva">
+              <BotonLink
+                href="/mi-stand/costos/nueva"
+                data-recorrido="costos-primera"
+              >
                 <IconoMas className="size-4" />
                 Armar la primera
               </BotonLink>
@@ -103,7 +109,10 @@ export default async function PaginaPreciosYCostos() {
           />
         )
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div
+          className="grid gap-4 md:grid-cols-2"
+          data-recorrido="costos-fichas"
+        >
           {fichas.map((ficha) => {
             const datos = datosDeCostosSchema.safeParse(ficha.datos);
             const resultado = datos.success ? calcularCostos(datos.data) : null;

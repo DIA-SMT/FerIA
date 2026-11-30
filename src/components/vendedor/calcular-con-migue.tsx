@@ -40,7 +40,10 @@ export function CalcularConMigue({ productos }: { productos: string[] }) {
   if (!asistente) return null;
 
   return (
-    <section className="mb-6 flex flex-col gap-4 rounded-xl border border-municipal-100 bg-municipal-50 p-5 sm:flex-row sm:items-center">
+    <section
+      data-recorrido="costos-migue"
+      className="mb-6 flex flex-col gap-4 rounded-xl border border-municipal-100 bg-municipal-50 p-5 sm:flex-row sm:items-center"
+    >
       <span className="paleta-original size-16 shrink-0 overflow-hidden rounded-full bg-municipal-500">
         <Image
           src="/migue-cara.webp"

@@ -192,6 +192,7 @@ export default async function PaginaEdicion({
               href={`/admin/ediciones/${edicion.id}/editar`}
               variante="secundario"
               tamanio="sm"
+              data-recorrido="admin-editar-edicion"
             >
               <IconoLapiz className="size-4" />
               Editar edición
@@ -253,7 +254,7 @@ export default async function PaginaEdicion({
 
       {/* ------------------------------- Grilla ----------------------------- */}
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
-        <Tarjeta className="lg:col-span-2">
+        <Tarjeta className="lg:col-span-2" recorrido="admin-grilla-stands">
           <TarjetaEncabezado
             titulo="Grilla de stands"
             descripcion="Tocá un stand para asignarle un feriante o liberarlo."
@@ -271,7 +272,7 @@ export default async function PaginaEdicion({
         </Tarjeta>
 
         <div className="space-y-5">
-          <Tarjeta>
+          <Tarjeta recorrido="admin-ocupacion">
             <TarjetaEncabezado titulo="Ocupación" />
             <TarjetaCuerpo>
               <GraficoDona

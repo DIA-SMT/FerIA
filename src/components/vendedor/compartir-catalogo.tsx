@@ -146,7 +146,10 @@ export function CompartirCatalogo({
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="space-y-6">
         {/* 1. Qué productos. */}
-        <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
+        <section
+          data-recorrido="compartir-elegir"
+          className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5"
+        >
           <h2 className="font-semibold text-slate-900">
             Elegí qué mostrar{" "}
             <span className="font-normal text-slate-500">
@@ -240,7 +243,10 @@ export function CompartirCatalogo({
         </section>
 
         {/* 2. El formato. */}
-        <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
+        <section
+          data-recorrido="compartir-formato"
+          className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5"
+        >
           <h2 className="font-semibold text-slate-900">Formato</h2>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {(Object.keys(FORMATOS) as Formato[]).map((opcion) => (
@@ -274,7 +280,10 @@ export function CompartirCatalogo({
         </section>
 
         {/* 3. El link. */}
-        <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
+        <section
+          data-recorrido="compartir-link"
+          className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5"
+        >
           <h2 className="font-semibold text-slate-900">El link de tu stand</h2>
           <p className="mt-1 truncate text-sm text-slate-600">{enlace}</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -302,7 +311,10 @@ export function CompartirCatalogo({
 
         {/* 4. Migue. */}
         {conMigue && asistente && (
-          <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
+          <section
+            data-recorrido="compartir-migue"
+            className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5"
+          >
             <h2 className="flex items-center gap-2 font-semibold text-slate-900">
               <IconoChat className="size-5 text-municipal-600" />
               Ideas para publicar, con Migue
@@ -328,7 +340,10 @@ export function CompartirCatalogo({
       </div>
 
       {/* La imagen, como va a salir. */}
-      <div className="lg:sticky lg:top-6 lg:self-start">
+      <div
+        data-recorrido="compartir-vista"
+        className="lg:sticky lg:top-6 lg:self-start"
+      >
         <div
           className={cn(
             "relative overflow-hidden rounded-xl bg-slate-100 shadow-sm ring-1 ring-slate-200",
