@@ -116,6 +116,10 @@ La cara visible para los vecinos.
   sin revisión, y en 0 la vidriera muestra «Sin stock»; borrarla lo devuelve.
   El producto se bloquea en la transacción para que dos ventas a la vez no
   pisen la cuenta (`src/actions/libros.ts`, cuentas en `src/lib/libros.ts`).
+  «¿Cuánto ganaste?», en el Resumen, resta a lo vendido del mes el costo de
+  cada producto: el de su ficha de costos o, sin ficha, el de la última
+  entrada de mercadería con costo (`src/lib/ganancia.ts`). Es una estimación
+  con el costo de hoy; lo que no tiene costo se aparta y se avisa.
 - **Precios y costos** (`/mi-stand/costos`): arriba, una calculadora rápida
   (costo, gastos, margen sobre el precio de venta y un descuento promocional;
   corre en el navegador y no guarda nada, `src/lib/calculadora-rapida.ts`);

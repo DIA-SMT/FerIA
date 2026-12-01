@@ -11,9 +11,11 @@ import {
   TarjetaEncabezado,
 } from "@/components/ui/tarjeta";
 import { FilaDeVenta } from "@/components/vendedor/libros/fila-de-venta";
+import { GananciaDelMes } from "@/components/vendedor/libros/ganancia-del-mes";
 import { cn } from "@/lib/cn";
 import { prisma } from "@/lib/db";
 import { formatearNumero, hoyEnZona } from "@/lib/format";
+import { costosPorProducto, gananciaDeVentas } from "@/lib/ganancia";
 import {
   masVendido,
   plata,
@@ -44,7 +46,7 @@ export default async function PaginaResumenDeLibros() {
   const hoy = hoyEnZona();
   const { desde, hasta } = rangoDelPeriodo("mes", hoy);
 
-  const [delMes, ultimas] = await Promise.all([
+  const [delMes, ultimas, fichas, entradas] = await Promise.all([
     prisma.venta.findMany({
       where: { vendedorId: vendedor.id, fecha: { gte: desde, lte: hasta } },
       // De la más nueva a la más vieja: `masVendido` toma el nombre de la
@@ -71,6 +73,25 @@ export default async function PaginaResumenDeLibros() {
         medioPago: true,
       },
     }),
+    // Para «¿Cuánto ganaste?»: lo que ya sabe de lo que le cuesta cada cosa.
+    // Son las de un solo emprendimiento, pocas filas.
+    prisma.fichaDeCostos.findMany({
+      where: { vendedorId: vendedor.id, productoId: { not: null } },
+      select: { id: true, productoId: true, actualizadoEn: true, datos: true },
+    }),
+    prisma.movimientoStock.findMany({
+      where: {
+        vendedorId: vendedor.id,
+        tipo: { in: ["PRODUCCION", "COMPRA"] },
+        costo: { not: null },
+      },
+      select: {
+        productoId: true,
+        cantidad: true,
+        costo: true,
+        creadoEn: true,
+      },
+    }),
   ]);
 
   const mes = formateadorMes.format(hoy);
@@ -80,6 +101,15 @@ export default async function PaginaResumenDeLibros() {
   );
   const estrella = masVendido(delMes);
   const porDia = ventasPorDiaDeLaSemana(delMes);
+  const ganancia = gananciaDeVentas(
+    delMes,
+    costosPorProducto(fichas, entradas),
+  );
+  const fichaDe = Object.fromEntries(
+    fichas.flatMap((ficha) =>
+      ficha.productoId ? [[ficha.productoId, ficha.id]] : [],
+    ),
+  );
 
   return (
     <div className="space-y-6">
@@ -139,6 +169,10 @@ export default async function PaginaResumenDeLibros() {
           </Dato>
         </dl>
       </section>
+
+      {resumen.ventas > 0 && (
+        <GananciaDelMes ganancia={ganancia} mes={mes} fichas={fichaDe} />
+      )}
 
       <Tarjeta>
         <TarjetaEncabezado
