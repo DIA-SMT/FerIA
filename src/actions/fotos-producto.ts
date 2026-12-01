@@ -1,6 +1,6 @@
 "use server";
 
-import { fotosIARestantes, registrarFotoMejorada } from "@/lib/cupo-fotos-ia";
+import { liberarFotoMejorada, reservarFotoMejorada } from "@/lib/cupo-fotos-ia";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
 import {
   carpetaDelVendedor,
@@ -87,10 +87,11 @@ export async function generarVariantesDeFoto(
 
     if (!usarIA) return { ok: true, variantes };
 
-    // El tope se mira antes de llamar al modelo y la mejora se anota recién
-    // cuando está subida: lo que falla no cuenta.
-    const restantes = await fotosIARestantes(vendedor.id);
-    if (restantes === 0) {
+    // El tope se mira y la mejora se anota antes de llamar al modelo, con
+    // candado, para que dos pedidos a la vez no pasen el tope; si algo falla,
+    // se libera: lo que falla no cuenta.
+    const reserva = await reservarFotoMejorada(vendedor.id);
+    if (!reserva.ok) {
       return {
         ok: true,
         variantes,
@@ -123,10 +124,6 @@ export async function generarVariantesDeFoto(
         await normalizarSalidaIA(editada),
       );
       const rutaIA = await subir(conInsigniaIA.contenido);
-      // Si no se puede anotar, la foto se entrega igual: ya está pagada.
-      await registrarFotoMejorada(vendedor.id).catch((error) =>
-        console.error("[fotos] no se pudo anotar la mejora con IA", error),
-      );
 
       variantes.push({
         clave: "ia",
@@ -141,13 +138,16 @@ export async function generarVariantesDeFoto(
         url: urlDe(rutaIA),
       });
 
-      return { ok: true, variantes, restantesIA: restantes - 1 };
+      return { ok: true, variantes, restantesIA: reserva.restantes };
     } catch (error) {
+      await liberarFotoMejorada(reserva.id).catch((otro) =>
+        console.error("[fotos] no se pudo liberar la mejora con IA", otro),
+      );
       if (esControlDeFlujoDeNext(error)) throw error;
       return {
         ok: true,
         variantes,
-        restantesIA: restantes,
+        restantesIA: reserva.restantes + 1,
         errorIA:
           error instanceof ErrorDeIA
             ? error.message
