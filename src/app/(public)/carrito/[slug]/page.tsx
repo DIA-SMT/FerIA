@@ -7,7 +7,7 @@ import {
   type EdicionDeRetiro,
 } from "@/components/carrito/formulario-pedido";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
-import { EDICIONES_PUBLICAS } from "@/lib/consultas";
+import { EDICIONES_PUBLICAS, FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { formatearRangoFechas } from "@/lib/format";
 import { hayPedidos } from "@/lib/marketplace";
@@ -30,7 +30,7 @@ export default async function PaginaConfirmarPedido({
   // por eso esta ruta no puede tener un `loading.tsx` por encima. Ver el
   // comentario largo en src/components/public/esqueleto-grilla.tsx.
   const vendedor = await prisma.vendedor.findFirst({
-    where: { slug, estado: "APROBADO" },
+    where: { slug, ...FERIANTES_VISIBLES },
     select: {
       slug: true,
       emprendimiento: true,

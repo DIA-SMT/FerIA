@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import {
   ejecutarAccion,
@@ -52,7 +53,7 @@ export async function crearPedido(
     const entrada = pedidoSchema.parse(Object.fromEntries(datos));
 
     const vendedor = await prisma.vendedor.findFirst({
-      where: { slug: entrada.vendedorSlug, estado: "APROBADO" },
+      where: { slug: entrada.vendedorSlug, ...FERIANTES_VISIBLES },
       select: { id: true, emprendimiento: true },
     });
 

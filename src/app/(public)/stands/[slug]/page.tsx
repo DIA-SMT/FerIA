@@ -9,6 +9,7 @@ import {
   TarjetaProducto,
 } from "@/components/public/tarjeta-producto";
 import { VistaStand } from "@/components/public/vista-stand";
+import { Alerta } from "@/components/ui/alerta";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoCubiertos, IconoEtiqueta } from "@/components/ui/iconos";
 import {
@@ -20,14 +21,32 @@ import {
   ordenarParaMostrar,
   valoresPublicos,
 } from "@/lib/catalogo";
-import { EDICIONES_PUBLICAS } from "@/lib/consultas";
+import { EDICIONES_PUBLICAS, seVeEnElSitio } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { aNumero, hoyEnZona, truncar } from "@/lib/format";
 import { registrarApertura } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
 import { hayPedidos, hayPreciosPublicos } from "@/lib/marketplace";
 import { hayUnidades } from "@/lib/pedidos";
+import { obtenerSesion } from "@/lib/session";
 import { esVisitaDeUnaPersona } from "@/lib/visitas";
+
+/**
+ * ¿Quien mira puede abrir esta ficha?
+ *
+ * Una ficha que todavía no se ve en el sitio (`seVeEnElSitio`) da 404 al
+ * vecino, igual que una que no existe. La administración sí la abre: el panel
+ * tiene «Ver stand» en todas las fichas, y desde el 1/12/2026 la mayoría del
+ * padrón está oculta hasta que su dueño entre. Sin esto, ese botón llevaba a
+ * «no encontramos esta página».
+ */
+async function puedeVerla(vendedor: {
+  estado: string;
+  usuarioId: string | null;
+}): Promise<boolean> {
+  if (seVeEnElSitio(vendedor)) return true;
+  return (await obtenerSesion())?.rol === "ADMIN";
+}
 
 async function obtenerStand(slug: string) {
   return prisma.vendedor.findFirst({
@@ -64,6 +83,8 @@ export async function generateMetadata({
   const vendedor = await prisma.vendedor.findFirst({
     where: { slug, estado: "APROBADO" },
     select: {
+      estado: true,
+      usuarioId: true,
       emprendimiento: true,
       descripcion: true,
       rubro: true,
@@ -71,7 +92,9 @@ export async function generateMetadata({
     },
   });
 
-  if (!vendedor) return { title: "Stand no encontrado" };
+  if (!vendedor || !(await puedeVerla(vendedor))) {
+    return { title: "Stand no encontrado" };
+  }
 
   const descripcion = vendedor.descripcion
     ? truncar(vendedor.descripcion, 155)
@@ -118,7 +141,8 @@ export default async function PaginaStand({
    * a convertir el 404 en 200 sin romper nada visible, que es lo que lo hace
    * difícil de notar.
    */
-  if (!vendedor) notFound();
+  if (!vendedor || !(await puedeVerla(vendedor))) notFound();
+  const oculta = !seVeEnElSitio(vendedor);
 
   /**
    * El denominador: cuántas veces se abrió esta vidriera.
@@ -129,7 +153,8 @@ export default async function PaginaStand({
    * prefetch de Next —pasar el mouse por la lista de stands se traería veinte
    * vidrieras— y los bots. Ver docs/interes-en-la-vidriera.md.
    */
-  if (esVisitaDeUnaPersona(await headers())) {
+  // La vista previa del panel no es una visita: no se cuenta.
+  if (!oculta && esVisitaDeUnaPersona(await headers())) {
     after(() => registrarApertura(vendedor.id));
   }
 
@@ -175,7 +200,7 @@ export default async function PaginaStand({
             agotados.length > 0 ? ` · ${agotados.length} sin stock` : ""
           }`;
 
-  return (
+  const vista = (
     <VistaStand
       vendedor={vendedor}
       participaciones={participaciones}
@@ -229,5 +254,19 @@ export default async function PaginaStand({
         )
       }
     />
+  );
+
+  if (!oculta) return vista;
+
+  return (
+    <>
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        <Alerta tipo="advertencia" titulo="Esta ficha no se ve en el sitio">
+          El feriante todavía no entró. Aparece en el catálogo apenas entre por
+          primera vez; la ves porque sos de la Dirección.
+        </Alerta>
+      </div>
+      {vista}
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 
+import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import {
   MODALIDADES_POR_TIPO,
@@ -10,13 +11,13 @@ import {
 
 /**
  * Lo que se publica de Modo Feria: la propuesta tiene que estar publicada
- * y el feriante aprobado. Lo segundo es por el botón de WhatsApp: el número de
- * una ficha que no está aprobada no se muestra en ningún lado del sitio, y
- * tampoco acá.
+ * y el feriante, visible en el sitio (`FERIANTES_VISIBLES`). Lo segundo es por
+ * el botón de WhatsApp: el número de una ficha que no se ve en el resto del
+ * sitio tampoco se muestra acá.
  */
 const PUBLICAS: Prisma.PropuestaSelloPropioWhereInput = {
   publicada: true,
-  vendedor: { estado: "APROBADO" },
+  vendedor: FERIANTES_VISIBLES,
 };
 
 const SELECCION_PUBLICA = {

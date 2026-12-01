@@ -4,7 +4,7 @@ import { SeccionFeriante } from "@/components/public/seccion-feriante";
 import { SeccionRubros } from "@/components/public/seccion-rubros";
 import { SeccionSelloPropio } from "@/components/public/seccion-sello-propio";
 import { hayIAConfigurada } from "@/lib/ai";
-import { EDICIONES_PUBLICAS } from "@/lib/consultas";
+import { EDICIONES_PUBLICAS, FERIANTES_VISIBLES } from "@/lib/consultas";
 import { ultimasPropuestas } from "@/lib/consultas-sello-propio";
 import { prisma } from "@/lib/db";
 import { hoyEnZona } from "@/lib/format";
@@ -55,7 +55,7 @@ export default async function PaginaInicio() {
     }),
     prisma.vendedor.groupBy({
       by: ["rubro"],
-      where: { estado: "APROBADO" },
+      where: FERIANTES_VISIBLES,
       _count: true,
       orderBy: { _count: { rubro: "desc" } },
       take: 4,

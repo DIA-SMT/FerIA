@@ -2,7 +2,11 @@ import type { Prisma, Rubro } from "@prisma/client";
 
 import { normalizar, puntuar } from "@/lib/busqueda-feriantes";
 import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
-import { deLaFeria, edicionesVigentes } from "@/lib/consultas";
+import {
+  deLaFeria,
+  edicionesVigentes,
+  FERIANTES_VISIBLES,
+} from "@/lib/consultas";
 import { propuestasPublicadas } from "@/lib/consultas-sello-propio";
 import { prisma } from "@/lib/db";
 import { formatearRangoFechas, hoyEnZona } from "@/lib/format";
@@ -192,7 +196,7 @@ export async function buscarFeriantesPublicos(criterios: {
     };
   }
 
-  const condiciones: Prisma.VendedorWhereInput[] = [{ estado: "APROBADO" }];
+  const condiciones: Prisma.VendedorWhereInput[] = [FERIANTES_VISIBLES];
   if (criterios.rubro) condiciones.push({ rubro: criterios.rubro });
   if (criterios.feria) {
     condiciones.push(deLaFeria({ slug: criterios.feria, activa: true }));
@@ -304,7 +308,7 @@ export async function buscarFeriantesPublicos(criterios: {
 export async function verFeriantePublico(slug: string) {
   const hoy = hoyEnZona();
   const vendedor = await prisma.vendedor.findFirst({
-    where: { slug, estado: "APROBADO" },
+    where: { slug, ...FERIANTES_VISIBLES },
     select: {
       emprendimiento: true,
       slug: true,
@@ -414,7 +418,7 @@ export async function modoFeriaPublico(tipo?: TipoSelloPropio) {
 export async function feriantesPorRubro(): Promise<string> {
   const grupos = await prisma.vendedor.groupBy({
     by: ["rubro"],
-    where: { estado: "APROBADO" },
+    where: FERIANTES_VISIBLES,
     _count: true,
   });
   const total = grupos.reduce((suma, grupo) => suma + grupo._count, 0);

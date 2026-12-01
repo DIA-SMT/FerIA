@@ -22,6 +22,7 @@ import {
   deLaFeria,
   EDICIONES_PUBLICAS,
   etapaDeEdicion,
+  FERIANTES_VISIBLES,
   type EtapaEdicion,
 } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
@@ -78,10 +79,15 @@ async function obtenerFeria(slug: string) {
   });
 }
 
-/** Los feriantes de la feria: el total y la muestra que entra en la página. */
+/**
+ * Los feriantes de la feria: el total y la muestra que entra en la página.
+ *
+ * Sólo los que ya entraron al sitio (`FERIANTES_VISIBLES`), igual que el
+ * catálogo: «Ver los N en el catálogo» tiene que llevar a esos mismos N.
+ */
 async function obtenerFeriantes(slug: string) {
   const where: Prisma.VendedorWhereInput = {
-    estado: "APROBADO",
+    ...FERIANTES_VISIBLES,
     ...deLaFeria({ slug }),
   };
 
@@ -347,8 +353,8 @@ export default async function PaginaFeria({
                 <EstadoVacio
                   icono={IconoUsuarios}
                   className="mt-4"
-                  titulo="Todavía no hay feriantes asignados"
-                  descripcion="La municipalidad va a publicar acá los stands a medida que se confirmen las asignaciones."
+                  titulo="Todavía no hay feriantes en el sitio"
+                  descripcion="Los feriantes de esta feria van a aparecer acá a medida que entren al sitio."
                 />
               ) : (
                 <div className="mt-4 grid gap-5 sm:grid-cols-2">

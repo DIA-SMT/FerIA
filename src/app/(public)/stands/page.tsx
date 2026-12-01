@@ -16,7 +16,7 @@ import { leerPagina } from "@/lib/paginacion";
 export const metadata: Metadata = {
   title: "Catálogo de emprendedores",
   description:
-    "Todos los emprendedores aprobados de las ferias municipales de San Miguel de Tucumán. Buscá por emprendimiento, rubro o feria.",
+    "Los emprendedores de las ferias municipales de San Miguel de Tucumán. Buscá por emprendimiento, rubro o feria.",
 };
 
 const RUBROS_VALIDOS = new Set(Object.keys(RUBROS));
@@ -85,8 +85,8 @@ async function ContenidoStands({
           Catálogo de emprendedores
         </h1>
         <p className="mt-2 max-w-2xl text-slate-600">
-          Todos los emprendimientos habilitados para participar de las ferias
-          municipales. Entrá a cada stand para ver sus productos y escribirle
+          Los emprendimientos de las ferias municipales que ya están en el
+          sitio. Entrá a cada stand para ver sus productos y escribirle
           directamente por WhatsApp.
         </p>
       </header>
@@ -118,7 +118,7 @@ async function ContenidoStands({
           descripcion={
             hayFiltros
               ? "Probá con otra búsqueda, cambiá el rubro o quitá el filtro de feria."
-              : "Los emprendedores aprobados por la municipalidad van a aparecer en este catálogo."
+              : "Los emprendedores van a aparecer acá a medida que entren al sitio."
           }
         />
       ) : (

@@ -8,8 +8,8 @@ import { paginar } from "@/lib/paginacion";
 /**
  * Consultas compartidas entre el market público y los paneles.
  *
- * Criterio general del market: sólo se muestran feriantes APROBADOS y
- * ediciones que el municipio publicó.
+ * Criterio general del market: sólo se muestran los feriantes que ya entraron
+ * al sitio (`FERIANTES_VISIBLES`) y las ediciones que el municipio publicó.
  *
  * Sobre la edición hay DOS preguntas distintas, y antes las dos se contestaban
  * con la misma columna:
@@ -188,6 +188,36 @@ export function ordenarPorRelevancia<
 }
 
 /**
+ * Los feriantes que se ven en el sitio público: aprobados y con la ficha ya
+ * enganchada a una cuenta, o sea, que entraron al menos una vez.
+ *
+ * Hasta el 1/12/2026 alcanzaba con estar aprobado, y el catálogo mostraba las
+ * 990 fichas del padrón de Feria Digital. De ésas, sólo 11 habían entrado
+ * alguna vez: el vecino recorría páginas enteras de tarjetas sin foto que
+ * decían «Catálogo en preparación». Lucas pidió mostrar sólo a quienes
+ * entraron. La ficha aparece sola el día que su dueño entra por primera vez
+ * (ver `vincularFeriante`), sin que nadie la vuelva a aprobar.
+ *
+ * Vale para todo lo público —catálogo, página de cada feria, portada, Migue,
+ * Modo Feria y pedidos— para que todos cuenten lo mismo. El panel sigue viendo
+ * todas las fichas.
+ *
+ * Sin `OR` ni `AND` a propósito: quien lo usa los suma después sin pisarlo.
+ */
+export const FERIANTES_VISIBLES = {
+  estado: "APROBADO",
+  usuarioId: { not: null },
+} satisfies Prisma.VendedorWhereInput;
+
+/** Lo mismo que `FERIANTES_VISIBLES`, para una ficha ya leída. */
+export function seVeEnElSitio(vendedor: {
+  estado: string;
+  usuarioId: string | null;
+}): boolean {
+  return vendedor.estado === "APROBADO" && vendedor.usuarioId !== null;
+}
+
+/**
  * Feriantes que son parte de una feria.
  *
  * Por cualquiera de dos vías, que son dos cosas distintas: la **postulación
@@ -219,7 +249,7 @@ export function deLaFeria(
 export const STANDS_POR_PAGINA = 24;
 
 /**
- * Feriantes aprobados para el directorio público, de a una página.
+ * Feriantes del directorio público (`FERIANTES_VISIBLES`), de a una página.
  *
  * Pagina desde que entró el padrón de Feria Digital: con las 989 fichas en una
  * sola página, `/stands` pesaba 3,9 MB.
@@ -230,7 +260,7 @@ export async function vendedoresAprobados(filtros?: {
   feriaSlug?: string;
   pagina?: number;
 }) {
-  const where: Prisma.VendedorWhereInput = { estado: "APROBADO" };
+  const where: Prisma.VendedorWhereInput = { ...FERIANTES_VISIBLES };
 
   if (filtros?.busqueda) {
     where.OR = [
