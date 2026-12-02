@@ -239,7 +239,6 @@ export const FILTRO_ESTADO: GrupoDeFiltro = {
     { valor: "publicado", etiqueta: "Publicados" },
     { valor: "revision", etiqueta: "En revisión" },
     { valor: "rechazado", etiqueta: "No se aprobaron" },
-    { valor: "borrador", etiqueta: "Borradores" },
     { valor: "sin-stock", etiqueta: "Sin stock" },
   ],
 };
@@ -257,24 +256,22 @@ export function valoresPublicos(item: {
   };
 }
 
-/** Lo que filtra el feriante en «Mi stand». */
+/**
+ * Lo que filtra el feriante en «Mi stand». Los borradores no están en el
+ * catálogo: van juntos arriba (`BloqueDeBorradores`).
+ */
 export function valoresDelDueno(item: {
   tipo: TipoDeOferta;
-  borrador: boolean;
   publicado: boolean;
   disponible: boolean;
   revision: "PENDIENTE" | "RECHAZADO" | null;
   seccion?: string | null;
 }): ValoresDelItem {
   const estado: string[] = [];
-  if (item.borrador) {
-    estado.push("borrador");
-  } else {
-    if (item.publicado) estado.push("publicado");
-    if (item.revision === "PENDIENTE") estado.push("revision");
-    if (item.revision === "RECHAZADO") estado.push("rechazado");
-    if (!item.disponible) estado.push("sin-stock");
-  }
+  if (item.publicado) estado.push("publicado");
+  if (item.revision === "PENDIENTE") estado.push("revision");
+  if (item.revision === "RECHAZADO") estado.push("rechazado");
+  if (!item.disponible) estado.push("sin-stock");
   return {
     tipo: [item.tipo],
     estado,

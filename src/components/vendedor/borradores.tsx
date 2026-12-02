@@ -31,7 +31,48 @@ const MAXIMO_BYTES = 5 * 1024 * 1024;
 /** Cuánto espera después de lo último que se escribió para guardar. */
 const ESPERA_MS = 800;
 
-export function SubirVariasFotos({ lugares }: { lugares: number }) {
+/*
+  Migue propone el nombre de los borradores que llegaron sin uno (ver
+  `src/lib/ia-nombre-de-foto.ts`). Lo pide cada fila al aparecer, una sola
+  vez por borrador aunque la pantalla se vuelva a armar, y de a tres a la vez:
+  al volver a una lista con muchos sin nombre no se van todos juntos ni
+  frenan la subida de las fotos.
+*/
+const yaPedidos = new Set<string>();
+const MIRADAS_A_LA_VEZ = 3;
+let mirando = 0;
+const enEspera: Array<() => void> = [];
+
+async function pedirNombreAMigue(id: string): Promise<string | null> {
+  if (mirando >= MIRADAS_A_LA_VEZ) {
+    await new Promise<void>((seguir) => enEspera.push(seguir));
+  }
+  mirando += 1;
+  try {
+    const respuesta = await fetch("/mi-stand/productos/borradores/nombre", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (!respuesta.ok) return null;
+    const { nombre } = (await respuesta.json()) as { nombre?: unknown };
+    return typeof nombre === "string" && nombre ? nombre : null;
+  } catch {
+    return null;
+  } finally {
+    mirando -= 1;
+    enEspera.shift()?.();
+  }
+}
+
+export function SubirVariasFotos({
+  lugares,
+  conMigue,
+}: {
+  lugares: number;
+  /** Si Migue propone el nombre de las fotos que no lo traen. */
+  conMigue: boolean;
+}) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
   const [progreso, setProgreso] = useState<{
@@ -93,6 +134,8 @@ export function SubirVariasFotos({ lugares }: { lugares: number }) {
       <p className="mt-1 text-sm text-slate-600">
         Cada foto se vuelve un producto. Después, abajo, les ponés nombre y
         descripción.
+        {conMigue &&
+          " Si el archivo no dice qué es, Migue mira la foto y te propone un nombre."}
         {lugares > 0
           ? ` Podés subir hasta ${lugares} más.`
           : ` Ya tenés ${MAXIMO_BORRADORES} borradores: mandá a revisión o borrá alguno para subir más.`}
@@ -144,6 +187,8 @@ export interface BorradorEnLista {
   foto: string | null;
   /** «el jueves 3 de diciembre». */
   seBorra: string;
+  /** Recién subido y sin nombre: Migue mira la foto y propone uno. */
+  mirarFoto: boolean;
 }
 
 export function ListaDeBorradores({
@@ -263,6 +308,25 @@ function FilaDeBorrador({
   const [error, setError] = useState<string | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimo = useRef({ nombre, descripcion });
+  const [migueMirando, setMigueMirando] = useState(false);
+  const [propuesto, setPropuesto] = useState<string | null>(null);
+
+  // El nombre que propone Migue ya llega guardado: el servidor lo pone sólo
+  // si el borrador sigue sin nombre. Acá se muestra, salvo que el feriante
+  // haya escrito uno mientras tanto.
+  useEffect(() => {
+    if (!borrador.mirarFoto || yaPedidos.has(borrador.id)) return;
+    yaPedidos.add(borrador.id);
+    setMigueMirando(true);
+    void pedirNombreAMigue(borrador.id).then((nombreDeMigue) => {
+      setMigueMirando(false);
+      if (!nombreDeMigue || ultimo.current.nombre.trim()) return;
+      ultimo.current = { ...ultimo.current, nombre: nombreDeMigue };
+      setNombre(nombreDeMigue);
+      setPropuesto(nombreDeMigue);
+      alCambiarNombre(borrador.id, nombreDeMigue);
+    });
+  }, [borrador.id, borrador.mirarFoto, alCambiarNombre]);
 
   const guardar = useCallback(async () => {
     temporizador.current = null;
@@ -302,6 +366,7 @@ function FilaDeBorrador({
   );
 
   const sinNombre = !borradorCompleto(nombre);
+  const deMigue = propuesto !== null && nombre === propuesto;
 
   return (
     <li className="flex gap-3 rounded-xl border border-slate-200 bg-superficie p-3 sm:gap-4 sm:p-4">
@@ -326,7 +391,11 @@ function FilaDeBorrador({
         <Entrada
           name={`nombre-${borrador.id}`}
           aria-label="Nombre del producto"
-          placeholder="Nombre del producto"
+          placeholder={
+            migueMirando
+              ? "✨ Migue está mirando la foto…"
+              : "Nombre del producto"
+          }
           value={nombre}
           maxLength={140}
           onChange={(evento) => cambiar({ nombre: evento.target.value })}
@@ -341,20 +410,27 @@ function FilaDeBorrador({
           onChange={(evento) => cambiar({ descripcion: evento.target.value })}
         />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span
-            className={
-              error
-                ? "text-red-700"
-                : sinNombre
-                  ? "text-acento-900"
-                  : "text-slate-500"
-            }
-          >
-            {error ??
-              (sinNombre
-                ? "Falta el nombre."
-                : `Se borra ${borrador.seBorra} si no lo tocás.`)}
-          </span>
+          {/* Mientras Migue mira, el aviso está en el campo del nombre. */}
+          {(error || !migueMirando) && (
+            <span
+              className={
+                error
+                  ? "text-red-700"
+                  : deMigue
+                    ? "text-municipal-700"
+                    : sinNombre
+                      ? "text-acento-900"
+                      : "text-slate-500"
+              }
+            >
+              {error ??
+                (deMigue
+                  ? "✨ Lo propuso Migue mirando la foto. Revisalo."
+                  : sinNombre
+                    ? "Falta el nombre."
+                    : `Se borra ${borrador.seBorra} si no lo tocás.`)}
+            </span>
+          )}
           <Link
             href={`/mi-stand/productos/${borrador.id}`}
             className="font-medium text-municipal-600 hover:text-municipal-700"

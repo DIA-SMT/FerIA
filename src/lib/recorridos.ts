@@ -270,7 +270,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "borradores-lista",
         titulo: "Completalos",
         texto:
-          "Ponele nombre y descripción a cada uno y, cuando estén listos, **mandalos a revisión**.",
+          "El nombre sale del archivo de la foto o, si no dice qué es, lo propone Migue mirándola. Revisalo, sumale una descripción y, cuando estén listos, **mandalos a revisión**.",
       },
     ],
   },

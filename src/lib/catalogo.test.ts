@@ -5,7 +5,6 @@ import {
   esCarta,
   filtroDeSecciones,
   FILTRO_DISPONIBLES,
-  FILTRO_ESTADO,
   FILTRO_TIPO,
   gruposParaMostrar,
   mover,
@@ -110,7 +109,6 @@ describe("valoresDelDueno", () => {
   it("un publicado con un cambio en revisión está en los dos estados", () => {
     const valores = valoresDelDueno({
       tipo: "PRODUCTO",
-      borrador: false,
       publicado: true,
       disponible: false,
       revision: "PENDIENTE",
@@ -122,24 +120,11 @@ describe("valoresDelDueno", () => {
   it("uno nuevo que no se aprobó no figura como publicado", () => {
     const valores = valoresDelDueno({
       tipo: "SERVICIO",
-      borrador: false,
       publicado: false,
       disponible: true,
       revision: "RECHAZADO",
     });
     expect(valores.estado).toEqual(["rechazado"]);
-  });
-
-  it("un borrador es sólo borrador", () => {
-    const valores = valoresDelDueno({
-      tipo: "PRODUCTO",
-      borrador: true,
-      publicado: false,
-      disponible: true,
-      revision: null,
-    });
-    expect(valores.estado).toEqual(["borrador"]);
-    expect(gruposParaMostrar([FILTRO_ESTADO], [valores, valores])).toEqual([]);
   });
 });
 

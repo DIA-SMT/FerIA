@@ -5,6 +5,7 @@ import {
   SubirVariasFotos,
 } from "@/components/vendedor/borradores";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
+import { hayIAConfigurada } from "@/lib/ai";
 import { cuandoSeBorra, MAXIMO_BORRADORES } from "@/lib/borradores";
 import { prisma } from "@/lib/db";
 import { urlPublica } from "@/lib/media";
@@ -18,6 +19,9 @@ export const metadata = { title: "Borradores" };
  * el mismo arreglo, y en un celular con mala señal la subida sola tarda.
  */
 export const maxDuration = 60;
+
+/** Hasta cuánto después de subida Migue le mira la foto a un borrador sin nombre. */
+const RECIEN_SUBIDO_MS = 15 * 60 * 1000;
 
 /**
  * Los borradores del feriante: para subir varias fotos de una vez y ponerles
@@ -35,9 +39,16 @@ export default async function PaginaBorradores() {
       nombre: true,
       descripcion: true,
       imagenes: true,
+      creadoEn: true,
       actualizadoEn: true,
     },
   });
+
+  // Migue mira la foto de los recién subidos sin nombre (ver
+  // `src/lib/ia-nombre-de-foto.ts`). Sólo los recién subidos: uno al que no
+  // le supo poner nombre no se vuelve a mirar cada vez que se entra.
+  const conMigue = hayIAConfigurada();
+  const recien = Date.now() - RECIEN_SUBIDO_MS;
 
   return (
     <div className="max-w-3xl">
@@ -62,6 +73,7 @@ export default async function PaginaBorradores() {
         <div data-recorrido="borradores-subir">
           <SubirVariasFotos
             lugares={Math.max(0, MAXIMO_BORRADORES - borradores.length)}
+            conMigue={conMigue}
           />
         </div>
         <div data-recorrido="borradores-lista">
@@ -74,6 +86,11 @@ export default async function PaginaBorradores() {
                 ? urlPublica(borrador.imagenes[0])
                 : null,
               seBorra: cuandoSeBorra(borrador.actualizadoEn),
+              mirarFoto:
+                conMigue &&
+                !borrador.nombre.trim() &&
+                borrador.imagenes.length > 0 &&
+                borrador.creadoEn.getTime() > recien,
             }))}
           />
         </div>

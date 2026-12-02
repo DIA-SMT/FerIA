@@ -23,6 +23,7 @@ import {
   EditarLogo,
   EditarPortada,
 } from "@/components/vendedor/editar-stand";
+import { BloqueDeBorradores } from "@/components/vendedor/bloque-de-borradores";
 import { EstadoDeRevision } from "@/components/vendedor/estado-de-revision";
 import { LineaDeInteres } from "@/components/vendedor/interes-en-la-vidriera";
 import { MisFerias } from "@/components/vendedor/mis-ferias";
@@ -32,7 +33,6 @@ import {
   TarjetaProductoPropio,
 } from "@/components/vendedor/tarjeta-producto-propio";
 import { hayIAConfigurada } from "@/lib/ai";
-import { cuandoSeBorra } from "@/lib/borradores";
 import {
   esCarta,
   FILTRO_ESTADO,
@@ -47,6 +47,7 @@ import { prisma } from "@/lib/db";
 import { aNumero, formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
+import { urlPublica } from "@/lib/media";
 import { feriasDelFeriante, proximasAsignaciones } from "@/lib/mis-ferias";
 import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
 import { podarSinFrenar } from "@/lib/poda-de-borradores";
@@ -264,7 +265,6 @@ export default async function PaginaMiStand({
           destacado: true,
           publicado: true,
           borrador: true,
-          actualizadoEn: true,
           precio: true,
           stock: true,
         },
@@ -275,8 +275,8 @@ export default async function PaginaMiStand({
     ]);
 
   const { vendedor: stand, estados } = standDelDueno(vendedor, cambios);
-  // Los borradores van primero en el catálogo, con su cartel: así ve cómo
-  // quedan entre los demás antes de mandarlos a revisión.
+  // Los borradores no van en el catálogo: van juntos en un recuadro arriba
+  // (ver `BloqueDeBorradores`), y se completan en «Borradores».
   // Un gastronómico ve su carta: filas por sección, como la ve el vecino.
   // Sale del rubro como lo ve él, con un cambio pendiente ya aplicado.
   const carta = esCarta(stand.rubro);
@@ -360,22 +360,6 @@ export default async function PaginaMiStand({
               `${pendientes === 1 ? "Tenés 1 cambio" : `Tenés ${pendientes} cambios`} esperando la revisión de la Dirección de Relaciones Institucionales. Hasta que lo${pendientes === 1 ? "" : "s"} aprueben, los vecinos ven la versión anterior. `}
             {rechazados > 0 &&
               `${rechazados === 1 ? "1 cambio no se aprobó" : `${rechazados} cambios no se aprobaron`}: fijate el motivo en esa parte del stand, corregilo y volvé a guardar.`}
-          </Alerta>
-        )}
-
-        {borradores.length > 0 && (
-          <Alerta tipo="info">
-            {borradores.length === 1
-              ? "Tenés 1 producto en borrador"
-              : `Tenés ${borradores.length} productos en borrador`}
-            : los ves sólo vos.{" "}
-            <Link
-              href="/mi-stand/productos/borradores"
-              className="font-medium underline underline-offset-2"
-            >
-              Completalos y mandalos a revisión
-            </Link>
-            .
           </Alerta>
         )}
 
@@ -465,41 +449,32 @@ export default async function PaginaMiStand({
           },
         }}
         catalogo={
-          <CatalogoFiltrable
-            disposicion={carta ? "carta" : "grilla"}
-            grupos={
-              carta
-                ? [
-                    filtroDeSecciones(productos.map(({ producto }) => producto)),
-                    FILTRO_ESTADO,
-                  ]
-                : [FILTRO_TIPO, FILTRO_ESTADO]
-            }
-            primero={
-              <li data-recorrido="agregar-producto">
-                <TarjetaAgregarProducto carta={carta} />
-              </li>
-            }
-            items={[
-              ...borradores.map((producto) => ({
+          <>
+            <BloqueDeBorradores
+              borradores={borradores.map((producto) => ({
                 id: producto.id,
-                // En la carta, los borradores juntos arriba de todo.
-                seccion: carta ? "Borradores" : null,
-                valores: valoresDelDueno({ ...producto, revision: null }),
-                contenido: carta ? (
-                  <FilaDeCartaPropia
-                    producto={producto}
-                    seBorra={cuandoSeBorra(producto.actualizadoEn)}
-                    precio={precioEnLaCarta(producto.precio)}
-                  />
-                ) : (
-                  <TarjetaProductoPropio
-                    producto={producto}
-                    seBorra={cuandoSeBorra(producto.actualizadoEn)}
-                  />
-                ),
-              })),
-              ...productos.map(({ producto, revision, nuevo }) => ({
+                nombre: producto.nombre,
+                foto: producto.imagenes[0]
+                  ? urlPublica(producto.imagenes[0])
+                  : null,
+              }))}
+            />
+            <CatalogoFiltrable
+              disposicion={carta ? "carta" : "grilla"}
+              grupos={
+                carta
+                  ? [
+                      filtroDeSecciones(productos.map(({ producto }) => producto)),
+                      FILTRO_ESTADO,
+                    ]
+                  : [FILTRO_TIPO, FILTRO_ESTADO]
+              }
+              primero={
+                <li data-recorrido="agregar-producto">
+                  <TarjetaAgregarProducto carta={carta} />
+                </li>
+              }
+              items={productos.map(({ producto, revision, nuevo }) => ({
                 id: producto.id,
                 seccion: producto.seccion,
                 valores: valoresDelDueno({
@@ -520,9 +495,9 @@ export default async function PaginaMiStand({
                     nuevo={nuevo}
                   />
                 ),
-              })),
-            ]}
-          />
+              }))}
+            />
+          </>
         }
       />
     </>
