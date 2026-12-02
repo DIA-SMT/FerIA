@@ -8,6 +8,7 @@ import {
   fotosDelProducto,
   fotosQueSobran,
   MAXIMO_BORRADORES,
+  nombreDelArchivo,
 } from "@/lib/borradores";
 import { prisma } from "@/lib/db";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
@@ -198,7 +199,8 @@ export async function guardarBorrador(
 /**
  * Una foto, un borrador: para subir varias de una vez. La foto pasa por el
  * mismo arreglo que en el alta (cuadrada, con la luz levantada y la insignia).
- * El nombre y la descripción se ponen después.
+ * El nombre arranca con el del archivo, si dice algo (`nombreDelArchivo`), y
+ * la descripción se pone después.
  */
 export async function crearBorradorConFoto(
   datos: FormData,
@@ -236,7 +238,8 @@ export async function crearBorradorConFoto(
     const producto = await prisma.producto.create({
       data: {
         vendedorId: vendedor.id,
-        nombre: "",
+        // El del archivo, si dice algo: lo puede cambiar en la lista.
+        nombre: nombreDelArchivo(archivo.name),
         imagenes: [ruta],
         publicado: false,
         borrador: true,

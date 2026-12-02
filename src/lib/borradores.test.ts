@@ -22,6 +22,7 @@ import {
   cuandoSeBorra,
   fotosDelProducto,
   fotosQueSobran,
+  nombreDelArchivo,
   seBorraEl,
 } from "@/lib/borradores";
 import { podarBorradoresVencidos } from "@/lib/poda-de-borradores";
@@ -78,6 +79,53 @@ describe("las fotos que sobran después de guardar", () => {
         vendedorId: "v1",
       }),
     ).toEqual([mia("b"), mia("c")]);
+  });
+});
+
+describe("el nombre que sale del archivo de la foto", () => {
+  it("lo limpia: sin extensión, sin guiones y con la primera en mayúscula", () => {
+    expect(nombreDelArchivo("cafe-con-leche.jpg")).toBe("Cafe con leche");
+    expect(nombreDelArchivo("Medialunas_de_manteca.JPEG")).toBe(
+      "Medialunas de manteca",
+    );
+    expect(nombreDelArchivo("Empanadas  tucumanas (2).png")).toBe(
+      "Empanadas tucumanas",
+    );
+    expect(nombreDelArchivo("tostado jamón y queso - copia.webp")).toBe(
+      "Tostado jamón y queso",
+    );
+    expect(nombreDelArchivo("LOCRO.jpg")).toBe("Locro");
+    expect(nombreDelArchivo("Café 500 ml.jpg")).toBe("Café 500 ml");
+    // «Imagen» o «foto» con algo más pueden ser el producto.
+    expect(nombreDelArchivo("Imagen de la Virgen tallada.jpg")).toBe(
+      "Imagen de la Virgen tallada",
+    );
+    expect(nombreDelArchivo("foto-enmarcada.jpg")).toBe("Foto enmarcada");
+  });
+
+  it("los nombres que pone el teléfono o la aplicación quedan vacíos", () => {
+    for (const archivo of [
+      "IMG_20261130_102233.jpg",
+      "IMG-20261130-WA0012.jpg",
+      "WhatsApp Image 2026-11-30 at 10.22.33.jpeg",
+      "PXL_20261130_134501123.jpg",
+      "DSC0042.JPG",
+      "Captura de pantalla 2026-11-30 102233.png",
+      "Screenshot_20261130-102233.png",
+      "image (3).png",
+      "photo_2026-11-30_10-22-33.jpg",
+      "1701345678901.jpg",
+      "3f9a8c7e1b2d4c6a9e0f.jpg",
+      "a.jpg",
+      "imagen.png",
+      "Sin título.png",
+    ]) {
+      expect(nombreDelArchivo(archivo), archivo).toBe("");
+    }
+  });
+
+  it("no pasa del largo de un nombre", () => {
+    expect(nombreDelArchivo(`${"torta ".repeat(40)}.jpg`).length).toBe(140);
   });
 });
 

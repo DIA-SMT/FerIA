@@ -26,6 +26,51 @@ export const MAXIMO_FOTOS = 4;
 
 const UN_DIA = 24 * 60 * 60 * 1000;
 
+/** El largo máximo del nombre de un producto. */
+const LARGO_DEL_NOMBRE = 140;
+
+/**
+ * Los nombres que pone el teléfono, la cámara o la aplicación y no dicen qué
+ * es: «IMG 20261130 WA0012», «WhatsApp Image…», «Captura de pantalla…»,
+ * «image (3)». Se mira ya limpio, con espacios. «Foto» o «imagen» solas no
+ * dicen nada, pero «Imagen de la Virgen tallada» puede ser el producto.
+ */
+const NOMBRE_AUTOMATICO =
+  /^(?:(?:img|dsc[nf]?|dcim|pxl|mvimg|vid|wa|cam)\s?\d|(?:whatsapp|screenshot|captura de pantalla|received|signal|snapchat|picsart|untitled|sin t[ií]tulo)(?:\s|$)|(?:photo|foto|image|imagen|descarga|download)$)/i;
+
+/**
+ * El nombre del archivo de una foto, como nombre del producto para empezar
+ * (pedido del 2/12/2026): quien guardó «cafe-con-leche.jpg» no tiene que
+ * volver a escribirlo, y lo puede cambiar. Vacío si el nombre es de los que
+ * pone el teléfono o tiene más números que letras.
+ */
+export function nombreDelArchivo(archivo: string): string {
+  const limpio = archivo
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[_.+-]+/g, " ")
+    // «(1)», «copia»: las copias del mismo archivo.
+    .replace(/\s*\(\d+\)$/, "")
+    .replace(/\s+(?:copia|copy)(?:\s+\d+)?$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const letras = limpio.match(/\p{L}/gu)?.length ?? 0;
+  const numeros = limpio.match(/\d/g)?.length ?? 0;
+  if (letras < 2 || numeros > letras || NOMBRE_AUTOMATICO.test(limpio)) {
+    return "";
+  }
+  // Un identificador sin espacios («3f9a8c7e1b2d…»): tampoco dice nada.
+  if (!limpio.includes(" ") && limpio.length > 15 && numeros >= 4) return "";
+
+  // TODO EN MAYÚSCULAS pasa a «Todo en mayúsculas»; lo demás queda como lo
+  // escribió, con la primera en mayúscula.
+  const base = limpio === limpio.toUpperCase() ? limpio.toLowerCase() : limpio;
+  return (base.charAt(0).toUpperCase() + base.slice(1)).slice(
+    0,
+    LARGO_DEL_NOMBRE,
+  );
+}
+
 /** Para mandarlo a revisión le alcanza con el nombre: el resto es opcional. */
 export function borradorCompleto(nombre: string): boolean {
   return nombre.trim().length >= 2;
