@@ -47,8 +47,12 @@ const ROLES: readonly string[] = ["ADMIN", "VENDEDOR"];
  *
  * Se exige una longitud mínima porque HS256 no se queja de una clave corta:
  * firma igual, sólo que se puede romper a fuerza bruta.
+ *
+ * Lo usa también el acceso desde el botón de CiDiTuc (`cidituc-pendiente.ts`).
+ * Ese token no se confunde con uno de sesión: no trae `sub` ni `rol`, que
+ * `leerToken` exige, y lleva una audiencia propia que el de sesión no tiene.
  */
-function secreto(): Uint8Array {
+export function secreto(): Uint8Array {
   const valor = process.env.SESION_SECRETO;
 
   if (!valor || valor.length < 32) {

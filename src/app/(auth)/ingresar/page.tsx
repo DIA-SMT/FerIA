@@ -24,6 +24,8 @@ const ERRORES_CIDITUC: Record<string, string> = {
     "Volviste de CiDiTuc sin credenciales. Probá ingresar de nuevo.",
   "cidituc-estado":
     "El ingreso no se pudo verificar. Suele pasar si tardaste más de diez minutos o si quedaron dos pestañas abiertas: entrá de nuevo desde acá.",
+  "cidituc-acceso-vencido":
+    "Pasaron más de diez minutos desde que tocaste el botón de las ferias en CiDiTuc. Entrá de nuevo desde acá.",
   "cidituc-token-invalido":
     "CiDiTuc no reconoció la sesión. Probá ingresar de nuevo.",
   "cidituc-sin-perfil":
