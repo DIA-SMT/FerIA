@@ -42,6 +42,7 @@ import {
   ordenarParaMostrar,
   valoresDelDueno,
 } from "@/lib/catalogo";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { prisma } from "@/lib/db";
 import { aNumero, formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
@@ -100,8 +101,10 @@ export default async function PaginaMiStand({
           La Dirección de Relaciones Institucionales está revisando el alta de{" "}
           <strong>{vendedor.emprendimiento}</strong>. Cuando te den el alta vas
           a tener tu stand online —vas a poder editar tu vidriera y cargar tu
-          catálogo— y desde ahí vas a poder anotarte en las ferias
-          presenciales que quieras.
+          catálogo—
+          {HAY_CUPOS_PRESENCIALES
+            ? " y desde ahí vas a poder anotarte en las ferias presenciales que quieras."
+            : ". Por ahora no hay cupos en las ferias presenciales: los lugares los asigna la Dirección según los cupos."}
         </Alerta>
 
         <div className="mt-6">

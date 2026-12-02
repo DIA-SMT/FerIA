@@ -17,6 +17,7 @@ import {
   IconoUbicacion,
 } from "@/components/ui/iconos";
 import { ImagenPortada } from "@/components/ui/imagen";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { formatearFechaLarga } from "@/lib/format";
 import { horarioDeTarjeta, lugarDeEdicion } from "@/lib/horarios";
 import type { fechasDeFeria } from "@/lib/mis-ferias";
@@ -29,7 +30,9 @@ export type FechaDeFeria = Awaited<
  * Una fecha de feria: la foto, cuándo, dónde, y lo que el feriante puede
  * hacer, que depende de en qué anda con ella:
  *
- * - sin anotarse: «Anotarme»;
+ * - sin anotarse: «Anotarme», sólo si hay cupos (ver `cupos.ts`). Sin cupos
+ *   la tarjeta queda con la fecha y el lugar, y nada más: los lugares los
+ *   asigna la Dirección;
  * - anotado y sin stand: «Anotado», con la opción de cancelar;
  * - con stand: el número. Ya no se cancela desde acá (ver
  *   `cancelarInscripcion`).
@@ -100,41 +103,43 @@ export function TarjetaFechaDeFeria({
           </p>
         </div>
 
-        <div
-          className="shrink-0"
-          data-recorrido={conRecorrido ? "ferias-anotarme" : undefined}
-        >
-          {stand !== null ? (
-            <div className="flex flex-col items-start gap-1 md:items-end">
-              <Badge tono="amarillo">Stand {stand}</Badge>
-              <p className="text-xs text-slate-500">Lugar confirmado</p>
-            </div>
-          ) : anotado ? (
-            <div className="flex flex-col items-start gap-1 md:items-end">
-              <Badge tono="verde" conPunto>
-                Anotado
-              </Badge>
-              <p className="text-xs text-slate-500">
-                La Dirección te confirma el lugar.
-              </p>
-              <BotonConfirmar
-                accion={cancelarInscripcion}
-                campos={{ edicionId: edicion.id }}
-                variante="fantasma"
-                tamanio="sm"
-                className="-ml-3 text-slate-500 hover:text-red-700 md:-mr-3 md:ml-0"
-                confirmacion={`¿Cancelar tu inscripción a ${feria.nombre}?`}
-              >
-                Cancelar
-              </BotonConfirmar>
-            </div>
-          ) : (
-            <form action={anotarmeEnEdicion}>
-              <input type="hidden" name="edicionId" value={edicion.id} />
-              <BotonEnvio>Anotarme</BotonEnvio>
-            </form>
-          )}
-        </div>
+        {(stand !== null || anotado || HAY_CUPOS_PRESENCIALES) && (
+          <div
+            className="shrink-0"
+            data-recorrido={conRecorrido ? "ferias-anotarme" : undefined}
+          >
+            {stand !== null ? (
+              <div className="flex flex-col items-start gap-1 md:items-end">
+                <Badge tono="amarillo">Stand {stand}</Badge>
+                <p className="text-xs text-slate-500">Lugar confirmado</p>
+              </div>
+            ) : anotado ? (
+              <div className="flex flex-col items-start gap-1 md:items-end">
+                <Badge tono="verde" conPunto>
+                  Anotado
+                </Badge>
+                <p className="text-xs text-slate-500">
+                  La Dirección te confirma el lugar.
+                </p>
+                <BotonConfirmar
+                  accion={cancelarInscripcion}
+                  campos={{ edicionId: edicion.id }}
+                  variante="fantasma"
+                  tamanio="sm"
+                  className="-ml-3 text-slate-500 hover:text-red-700 md:-mr-3 md:ml-0"
+                  confirmacion={`¿Cancelar tu inscripción a ${feria.nombre}?`}
+                >
+                  Cancelar
+                </BotonConfirmar>
+              </div>
+            ) : (
+              <form action={anotarmeEnEdicion}>
+                <input type="hidden" name="edicionId" value={edicion.id} />
+                <BotonEnvio>Anotarme</BotonEnvio>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

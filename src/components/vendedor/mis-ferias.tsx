@@ -15,6 +15,7 @@ import {
   TarjetaCuerpo,
   TarjetaEncabezado,
 } from "@/components/ui/tarjeta";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { formatearFecha } from "@/lib/format";
 import { ESTADOS_POSTULACION, TONO_ESTADO_POSTULACION } from "@/lib/labels";
 
@@ -49,6 +50,12 @@ export function MisFerias({
   /** Si la ficha ya está aprobada: sin alta no se puede pedir una feria. */
   puedePedir: boolean;
 }) {
+  // Sin pedidos y sin poder hacer uno, la tarjeta sólo diría «todavía no
+  // pediste ninguna», y sin cupos no hay nada que pedir (ver `cupos.ts`).
+  if (postulaciones.length === 0 && !puedePedir && !HAY_CUPOS_PRESENCIALES) {
+    return null;
+  }
+
   const aceptadas = postulaciones.filter((p) => p.estado === "ACEPTADA");
   const otras = postulaciones.filter((p) => p.estado !== "ACEPTADA");
 
@@ -133,6 +140,8 @@ Estar habilitado en una feria no reserva un puesto: la Dirección te asigna un n
           </Alerta>
         )}
 
+        {/* Sin cupos no se promete anotarse después: ver `cupos.ts`. */}
+        {(puedePedir || HAY_CUPOS_PRESENCIALES) && (
         <div className="border-t border-slate-100 pt-4" data-recorrido="ferias-pedir">
           {/* Pedir una feria es el segundo permiso y necesita el primero. Con
               el alta en revisión el formulario se oculta en vez de mostrarse y
@@ -147,6 +156,7 @@ Estar habilitado en una feria no reserva un puesto: la Dirección te asigna un n
             </p>
           )}
         </div>
+        )}
       </TarjetaCuerpo>
     </Tarjeta>
   );

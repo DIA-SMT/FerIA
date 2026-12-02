@@ -17,11 +17,6 @@ import { AsistenteDeDescripcion } from "@/components/vendedor/asistente-de-descr
 import { ESTADO_INICIAL } from "@/lib/form";
 import { aOpciones, RUBROS } from "@/lib/labels";
 
-export interface FeriaParaElegir {
-  id: string;
-  nombre: string;
-}
-
 /**
  * La encuesta con la que alguien pide el alta como feriante.
  *
@@ -33,16 +28,16 @@ export interface FeriaParaElegir {
  * Por eso arriba se muestra quién está completando: es el dato que explica por
  * qué no se piden esas cosas, y evita que alguien crea que se las saltearon.
  *
- * El orden de las tarjetas es el del circuito, y cambió: primero el
- * emprendimiento —que es lo que se está dando de alta— y al final, opcional, la
- * feria presencial. Antes la feria era el primer campo y era obligatoria.
+ * La feria presencial no se elige acá. Primero fue el primer campo y
+ * obligatorio; después, opcional y al final. Desde el 2/12/2026 no está: los
+ * lugares en las ferias los asigna la Dirección según los cupos, y la persona
+ * elegía una feria que no le correspondía o que le limitaba el lugar que le
+ * podían dar. Ver `cupos.ts`.
  */
 export function FormularioEncuesta({
-  ferias,
   persona,
   hayIA,
 }: {
-  ferias: FeriaParaElegir[];
   /** Lo que ya trajo CiDiTuc. `documento` es null si entró con contraseña. */
   persona: { nombre: string; email: string; documento: string | null };
   /** Sin IA configurada no se ofrece la redacción asistida. */
@@ -207,49 +202,6 @@ export function FormularioEncuesta({
               <Entrada name="sitioWeb" errores={errores?.sitioWeb} />
             </Campo>
           </div>
-        </TarjetaCuerpo>
-      </Tarjeta>
-
-      {/* La feria va al final y es opcional. Antes era el primer campo y era
-          obligatoria: había que pedir un lugar en una plaza para poder existir
-          en la plataforma, aunque lo único que quisieras fuera tu vidriera. */}
-      <Tarjeta>
-        <TarjetaEncabezado
-          titulo="¿Querés estar en una feria presencial?"
-          descripcion="Es opcional. Podés tener tu stand online y anotarte en una feria después, o en ninguna."
-        />
-        <TarjetaCuerpo className="space-y-4">
-          <Campo htmlFor="feriaId" etiqueta="Feria" errores={errores?.feriaId}>
-            <Seleccion
-              name="feriaId"
-              errores={errores?.feriaId}
-              placeholder="Por ahora no, sólo quiero mi stand online"
-              opciones={ferias.map((feria) => ({
-                valor: feria.id,
-                etiqueta: feria.nombre,
-              }))}
-            />
-          </Campo>
-
-          <Campo
-            htmlFor="mensaje"
-            etiqueta="Por qué querés estar en esa feria"
-            ayuda="Qué llevarías, desde cuándo producís, si ya participaste de alguna. Lo lee quien decide el cupo. Dejalo vacío si no pedís ninguna."
-            errores={errores?.mensaje}
-          >
-            <AreaTexto
-              name="mensaje"
-              rows={4}
-              maxLength={1000}
-              errores={errores?.mensaje}
-            />
-          </Campo>
-
-          <Alerta tipo="info">
-            Si elegís una, el pedido queda esperando y la Dirección lo mira
-            recién cuando te dé el alta. Primero se habilita tu stand online;
-            después, la feria.
-          </Alerta>
         </TarjetaCuerpo>
       </Tarjeta>
 

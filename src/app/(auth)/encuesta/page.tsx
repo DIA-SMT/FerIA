@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { MarcoAuth } from "@/components/auth/marco-auth";
-import {
-  FormularioEncuesta,
-  type FeriaParaElegir,
-} from "@/components/vendedor/formulario-encuesta";
+import { Alerta } from "@/components/ui/alerta";
+import { FormularioEncuesta } from "@/components/vendedor/formulario-encuesta";
 import { hayIAConfigurada } from "@/lib/ai";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { prisma } from "@/lib/db";
 import { documentoVerificado, obtenerSesion } from "@/lib/session";
 
@@ -32,12 +31,6 @@ export default async function PaginaEncuesta() {
   });
   if (vendedor) redirect("/mi-stand");
 
-  const ferias = await prisma.feria.findMany({
-    where: { activa: true },
-    orderBy: { nombre: "asc" },
-    select: { id: true, nombre: true },
-  });
-
   /*
     El documento se muestra, no se pide. Se muestra porque la ley 25.326 (art.
     6) obliga a decir qué datos se guardan y para qué, y porque alguien que ve
@@ -54,23 +47,27 @@ export default async function PaginaEncuesta() {
             Pedí el alta como feriante
           </h1>
           <p className="mt-1 text-slate-600">
-            Contanos de tu emprendimiento. Cuando la Dirección de Relaciones
-            Institucionales te dé el alta vas a tener tu stand online, y desde
-            ahí podés anotarte en las ferias presenciales que quieras.
+            Contanos de tu emprendimiento. La Dirección de Relaciones
+            Institucionales revisa cada pedido y te da el alta.
           </p>
         </header>
 
-        {/*
-        El formulario se dibuja aunque no haya ninguna feria activa, y eso es un
-        arreglo. Antes esta pantalla mostraba un cartel de «todavía no hay ferias
-        abiertas» en lugar del formulario: como la feria era obligatoria, un
-        período sin ferias publicadas dejaba a cualquier emprendedor sin poder
-        darse de alta, ni siquiera para tener su vidriera. Ahora la feria es
-        opcional, así que lo único que pasa sin ferias activas es que la última
-        tarjeta no tiene nada para ofrecer.
-      */}
+        {/* Arriba de todo y en amarillo, a pedido de la Dirección: que nadie
+            pida el alta creyendo que con eso consigue un lugar en una plaza.
+            Ver `cupos.ts`. */}
+        {!HAY_CUPOS_PRESENCIALES && (
+          <Alerta
+            tipo="advertencia"
+            titulo="Por ahora no hay cupos en las ferias presenciales"
+            className="mb-6"
+          >
+            Pero con el alta tenés tu stand virtual, con tus productos a la
+            vista en el sitio. Los lugares en las ferias los asigna la Dirección
+            según los cupos.
+          </Alerta>
+        )}
+
         <FormularioEncuesta
-          ferias={ferias satisfies FeriaParaElegir[]}
           persona={{
             nombre: sesion.nombre,
             email: sesion.email,

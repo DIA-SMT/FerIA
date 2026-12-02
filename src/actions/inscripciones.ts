@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { edicionesVigentes } from "@/lib/consultas";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { prisma } from "@/lib/db";
 import { requerirVendedorAprobado } from "@/lib/session";
 
@@ -32,6 +33,10 @@ function revalidarInscripciones(): void {
  */
 export async function anotarmeEnEdicion(datos: FormData): Promise<void> {
   const { vendedor } = await requerirVendedorAprobado();
+
+  // Sin cupos el botón no se muestra (ver `cupos.ts`). Esto frena la pestaña
+  // que quedó abierta de antes.
+  if (!HAY_CUPOS_PRESENCIALES) return;
 
   const edicionId = String(datos.get("edicionId") ?? "");
   if (!edicionId) return;

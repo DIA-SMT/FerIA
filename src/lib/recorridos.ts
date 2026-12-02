@@ -15,6 +15,8 @@
   Qué vio cada cuenta se guarda en `usuarios.recorridosVistos`.
 */
 
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
+
 export type RolDeRecorrido = "feriante" | "admin";
 
 export interface PasoDeRecorrido {
@@ -98,8 +100,9 @@ export const RECORRIDOS: readonly Recorrido[] = [
       {
         objetivo: "pestania-ferias",
         titulo: "Mis ferias",
-        texto:
-          "Para **anotarte en las próximas ferias presenciales** y ver tu número de stand. Son opcionales: tu stand online funciona igual.",
+        texto: HAY_CUPOS_PRESENCIALES
+          ? "Para **anotarte en las próximas ferias presenciales** y ver tu número de stand. Son opcionales: tu stand online funciona igual."
+          : "Las **próximas fechas de feria** y, si la Dirección te asigna un lugar, tu número de stand.",
       },
       {
         objetivo: "pestania-modo-feria",
@@ -322,21 +325,30 @@ export const RECORRIDOS: readonly Recorrido[] = [
     rol: "feriante",
     ruta: "/mi-stand/ferias",
     titulo: "Mis ferias",
-    descripcion: "Anotarte en las próximas ferias y ver tu stand.",
+    descripcion: HAY_CUPOS_PRESENCIALES
+      ? "Anotarte en las próximas ferias y ver tu stand."
+      : "Las próximas ferias y tu stand.",
     soloConAlta: true,
     pasos: [
       {
         objetivo: "ferias-proximas",
         titulo: "Las próximas ferias",
-        texto:
-          "Acá aparecen **las próximas fechas de feria**, con el día, el horario y el lugar. Podés anotarte en cualquiera.",
+        texto: HAY_CUPOS_PRESENCIALES
+          ? "Acá aparecen **las próximas fechas de feria**, con el día, el horario y el lugar. Podés anotarte en cualquiera."
+          : "Acá aparecen **las próximas fechas de feria**, con el día, el horario y el lugar. Los lugares los asigna la Dirección y, cuando te da uno, acá ves **tu número de stand**.",
       },
-      {
-        objetivo: "ferias-anotarme",
-        titulo: "Anotarte",
-        texto:
-          "Tocá **Anotarme** en la que quieras. La Dirección elige entre los anotados y, cuando te da lugar, acá ves **tu número de stand**.",
-      },
+      // Sin cupos no hay «Anotarme» (ver `cupos.ts`), y el paso que lo
+      // explica se va con el botón.
+      ...(HAY_CUPOS_PRESENCIALES
+        ? [
+            {
+              objetivo: "ferias-anotarme",
+              titulo: "Anotarte",
+              texto:
+                "Tocá **Anotarme** en la que quieras. La Dirección elige entre los anotados y, cuando te da lugar, acá ves **tu número de stand**.",
+            },
+          ]
+        : []),
     ],
   },
   {

@@ -2,6 +2,7 @@ import { hayIngresoCidituc } from "@/lib/cidituc";
 import { edicionesVigentes, etapaDeEdicion } from "@/lib/consultas";
 import { feriantesPorRubro } from "@/lib/consultas-publicas";
 import { tiposConPropuestas } from "@/lib/consultas-sello-propio";
+import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { prisma } from "@/lib/db";
 import { formatearFechaLarga, formatearRangoFechas, hoyEnZona } from "@/lib/format";
 import { resumenHorario } from "@/lib/horarios";
@@ -85,7 +86,10 @@ export const AREAS_ASISTENTE: readonly AreaAsistente[] = [
 export function guiaDelArea(area: AreaAsistente): string {
   if (area === "feriante") {
     const pestanias = [
-      "«Mis ferias» (/mi-stand/ferias): las próximas fechas de feria publicadas, de cualquier feria, cada una con el botón «Anotarme». Anotarse no reserva lugar: la Dirección elige entre los anotados y, cuando le da stand, la tarjeta muestra el número. Mientras no tenga stand puede cancelar desde la misma tarjeta",
+      // Sin cupos no hay «Anotarme» (ver `cupos.ts`): Migue no lo ofrece.
+      HAY_CUPOS_PRESENCIALES
+        ? "«Mis ferias» (/mi-stand/ferias): las próximas fechas de feria publicadas, de cualquier feria, cada una con el botón «Anotarme». Anotarse no reserva lugar: la Dirección elige entre los anotados y, cuando le da stand, la tarjeta muestra el número. Mientras no tenga stand puede cancelar desde la misma tarjeta"
+        : "«Mis ferias» (/mi-stand/ferias): las próximas fechas de feria publicadas, de cualquier feria. Por ahora no hay cupos en las ferias presenciales, así que no hay forma de anotarse ni de pedir una feria: los lugares los asigna la Dirección según los cupos y, cuando le da stand, la tarjeta muestra el número",
       "«Compartir» (/mi-stand/compartir): arma una imagen de su catálogo con los productos que elija (y precios, si quiere, sólo para la imagen), para mandarla por WhatsApp o subirla a Instagram; también tiene el link de su stand para mandar por WhatsApp y atajos para pedirle a Migue ideas de qué y cuándo publicar. En la pestaña «Publicidad con IA», la IA arma una imagen publicitaria con las fotos de hasta tres productos y propone un título, que se puede cambiar; el nombre, el WhatsApp y el Instagram los pone el sitio. Puede generar hasta 3 cada 3 días; la pantalla le dice cuántas le quedan y desde cuándo puede otra. Ahí mismo elige el estilo de sus imágenes con IA entre cinco (cálido, que es el de siempre, minimalista, festivo, rústico y elegante): se guarda al instante, sin revisión, y se usa también, más suave, en «Mejorar imagen con IA» de las fotos de producto. La casilla «Poner mi logo» suma su logo publicado arriba a la derecha, sobre un recuadro blanco; ponerlo o sacarlo no gasta otra imagen",
       "«Mis libros» (/mi-stand/libros): su cuaderno privado del negocio; no lo ve nadie más, ni la Dirección. El Resumen tiene «Registrar venta» en grande con lo vendido hoy y, del mes, lo vendido en pesos, cuántas ventas y unidades, el ticket promedio, lo más vendido y barras por día de la semana. En «Ventas» (/mi-stand/libros/ventas) se ven por hoy, semana o mes y se borran con el tacho; «Registrar venta» (/mi-stand/libros/ventas/nueva) pide tocar un producto (el precio sale solo) u «Otra cosa», la cantidad con − y +, el medio de pago, la fecha y una nota. En «Stock» (/mi-stand/libros/stock) están sus productos con la cantidad; cada uno tiene «Entró mercadería» (lo hizo o lo compró, con costo y proveedor si quiere), «Corregir el número» y su historial, y los que no llevan la cuenta tienen «Controlar stock». En «Proveedores» (/mi-stand/libros/proveedores) está su agenda, con WhatsApp. Una venta de un producto con stock lo descuenta en el momento y sin revisión, y en 0 su vidriera muestra «Sin stock»; borrar la venta lo devuelve. Los servicios no llevan stock",
       "«Modo Feria» (/mi-stand/modo-feria): sus propuestas de regalos y servicios con sello propio para empresas e instituciones (un producto, una caja, un combo, un food truck o puesto, un patio gastronómico), con una foto real (sin textos ni precios encima: el precio va en su campo), precio orientativo, mínimo, capacidad y anticipación. «Nueva propuesta» (/mi-stand/modo-feria/nueva) carga una; pasa por la revisión como los productos y, aprobada, aparece en Modo Feria (/modo-feria/regalos y /modo-feria/servicios) y en la portada. Cada tarjeta muestra su estado y abre su edición, donde también se elimina",
@@ -175,14 +179,21 @@ function altaDeFeriante(): string {
     ? "su vidriera, su catálogo y su canon"
     : "su vidriera y su catálogo";
 
+  // En el alta no se elige feria: los lugares los asigna la Dirección según
+  // los cupos. Ver `cupos.ts`.
+  const cupos = HAY_CUPOS_PRESENCIALES
+    ? " Los lugares en las ferias presenciales los asigna la Dirección según los cupos."
+    : " Por ahora no hay cupos en las ferias presenciales: el alta da el stand virtual, y " +
+      "los lugares en las ferias los asigna la Dirección cuando hay cupo.";
+
   if (hayIngresoCidituc()) {
     return (
       "Quien quiera vender en las ferias entra con su Ciudadano Digital (CiDiTuc) desde " +
       "[la página de ingreso](/ingresar) y completa una encuesta con los datos de su " +
-      "emprendimiento y a qué feria quiere sumarse. No hace falta registrarse aparte ni " +
-      "crear una contraseña. La postulación queda pendiente hasta que la Dirección de " +
-      `Relaciones Institucionales la revisa; al aceptarse, la persona gestiona ${panel} ` +
-      "desde su panel."
+      "emprendimiento. No hace falta registrarse aparte ni crear una contraseña. La " +
+      "postulación queda pendiente hasta que la Dirección de Relaciones Institucionales " +
+      `la revisa; al aceptarse, la persona gestiona ${panel} desde su panel.` +
+      cupos
     );
   }
 
@@ -190,7 +201,8 @@ function altaDeFeriante(): string {
     "Quien quiera vender en las ferias se registra en [el formulario de registro](/registro). " +
     "La solicitud queda pendiente hasta que el municipio la revisa; al aprobarse, la persona " +
     `gestiona ${panel} desde su panel, entrando por ` +
-    "[la página de ingreso](/ingresar)."
+    "[la página de ingreso](/ingresar)." +
+    cupos
   );
 }
 
