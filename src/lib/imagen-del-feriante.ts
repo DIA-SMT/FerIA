@@ -30,6 +30,8 @@ export async function ferianteDeLaSesion() {
       logo: true,
       whatsapp: true,
       instagram: true,
+      preciosEnLaCarta: true,
+      estiloDeImagen: true,
       postulaciones: {
         where: { estado: "ACEPTADA", feria: { activa: true } },
         orderBy: { feria: { nombre: "asc" } },

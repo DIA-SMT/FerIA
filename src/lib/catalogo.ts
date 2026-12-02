@@ -45,7 +45,7 @@ export const SECCIONES_SUGERIDAS = [
 export const SIN_SECCION = "Otros";
 
 /** Para comparar secciones: «bebidas » y «Bebidas» son la misma. */
-function claveDeSeccion(seccion: string | null | undefined): string {
+export function claveDeSeccion(seccion: string | null | undefined): string {
   return (
     (seccion ?? "").trim().toLocaleLowerCase("es") || SIN_SECCION.toLowerCase()
   );

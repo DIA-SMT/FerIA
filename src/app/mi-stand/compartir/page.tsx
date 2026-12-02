@@ -1,4 +1,6 @@
+import { disenarCartaConIA, medirCarta } from "@/actions/carta";
 import { generarPublicidad } from "@/actions/publicidad";
+import { CartaParaImprimir } from "@/components/vendedor/carta-para-imprimir";
 import {
   CompartirCatalogo,
   type ProductoParaCompartir,
@@ -6,7 +8,8 @@ import {
 import { PestaniasCompartir } from "@/components/vendedor/pestanias-compartir";
 import { PublicidadConIA } from "@/components/vendedor/publicidad-con-ia";
 import { hayIAConfigurada } from "@/lib/ai";
-import { ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
+import { pantallaDeLaCarta } from "@/lib/carta-del-feriante";
+import { esCarta, ORDEN_DEL_CATALOGO } from "@/lib/catalogo";
 import { consultarCupoDePublicidad } from "@/lib/imagen-del-feriante";
 import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
 import { prisma } from "@/lib/db";
@@ -15,12 +18,16 @@ import { requerirVendedorAprobado } from "@/lib/session";
 
 export const metadata = { title: "Compartir mi catálogo" };
 
-/** La imagen publicitaria tarda: la escena de la IA ronda los 10 a 15 segundos. */
+/**
+ * La imagen publicitaria tarda: la escena de la IA ronda los 10 a 15 segundos.
+ * El diseño de la carta, que además mira el logo, unos 20.
+ */
 export const maxDuration = 60;
 
 /**
  * Para difundir el stand: la imagen del catálogo para WhatsApp e Instagram,
- * el link del stand y atajos para pedirle ideas a Migue.
+ * el link del stand y atajos para pedirle ideas a Migue. Los gastronómicos
+ * tienen además la carta para imprimir.
  */
 export default async function PaginaCompartir() {
   const { vendedor } = await requerirVendedorAprobado();
@@ -43,6 +50,9 @@ export default async function PaginaCompartir() {
   const enlace = `${sitio}/stands/${vendedor.slug}`;
   const conIA = hayIAConfigurada();
   const cupo = await consultarCupoDePublicidad(vendedor.id);
+  const carta = esCarta(vendedor.rubro)
+    ? await pantallaDeLaCarta(vendedor)
+    : null;
   // Las propuestas de logo que nadie eligió en una semana, de todos: quien
   // las pidió y abandonó la página puede no volver a «Crear mi logo».
   await podarPropuestasSinFrenar();
@@ -83,6 +93,17 @@ export default async function PaginaCompartir() {
               }}
               logo={urlPublica(vendedor.logo)}
               estiloInicial={vendedor.estiloDeImagen}
+            />
+          ) : null
+        }
+        carta={
+          carta ? (
+            <CartaParaImprimir
+              {...carta}
+              logo={urlPublica(vendedor.logo)}
+              conIA={conIA}
+              medir={medirCarta}
+              disenar={disenarCartaConIA}
             />
           ) : null
         }

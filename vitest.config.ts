@@ -18,9 +18,14 @@ import { defineConfig } from "vitest/config";
  * `tsconfigPaths` es lo que hace que `@/lib/...` resuelva igual que en la app:
  * sin eso habría que importar por rutas relativas sólo en las pruebas, y una
  * prueba que no importa lo mismo que la app no prueba lo mismo que la app.
+ *
+ * El JSX se compila como en la app: el PDF de la carta para imprimir
+ * (`carta-pdf.tsx`) se arma con componentes y su prueba lo arma de verdad. El
+ * `tsconfig` dice `preserve` porque ahí el que compila es Next.
  */
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "prisma/**/*.test.ts"],

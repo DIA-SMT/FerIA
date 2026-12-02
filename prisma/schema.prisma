@@ -350,6 +350,9 @@ model Vendedor {
   fotosMejoradas        FotoMejorada[]
   /// Cada tanda de propuestas de «Crear mi logo con Migue», para el tope.
   tandasDeLogos         TandaDeLogos[]
+  /// Cada diseño de su «Carta para imprimir» que armó la IA; el último es el
+  /// que se usa, y los de los últimos días son la cuenta del tope.
+  disenosDeCarta        DisenoDeCarta[]
   /// «Mis libros»: sus ventas, sus movimientos de stock y sus proveedores.
   /// Privados como las fichas de costos.
   ventas                Venta[]
@@ -1032,6 +1035,31 @@ model TandaDeLogos {
 
   @@index([vendedorId, creadoEn])
   @@map("tandas_de_logos")
+}
+
+// ------------------------- Carta para imprimir -------------------------------
+// La carta de los gastronómicos en PDF, para imprimir en A4 y doblar al medio
+// (`src/lib/carta-impresa.ts`). Los platos y los precios salen siempre de la
+// carta del momento; lo que se guarda acá es el diseño que armó la IA: el
+// estilo y los colores que sacó del logo, y la ilustración de la tapa. Cada
+// diseño es una llamada paga al modelo de imagen, así que cada fila cuenta para
+// el tope, igual que las publicidades. Se anota antes de llamar al modelo y se
+// borra si falla.
+
+model DisenoDeCarta {
+  id          String         @id @default(cuid())
+  vendedorId  String
+  vendedor    Vendedor       @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  estilo      EstiloDeImagen
+  /// `{ fondo, texto, titulos, acento }`, colores en hexadecimal.
+  paleta      Json
+  /// La ilustración de la tapa. Nula mientras se genera, y en los diseños
+  /// viejos: cuando hay uno nuevo, la del anterior se borra.
+  ilustracion String?
+  creadoEn    DateTime       @default(now())
+
+  @@index([vendedorId, creadoEn])
+  @@map("disenos_de_carta")
 }
 
 // --------------------------------- Mis libros ---------------------------------

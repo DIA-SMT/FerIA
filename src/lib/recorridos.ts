@@ -284,9 +284,9 @@ export const RECORRIDOS: readonly Recorrido[] = [
     pasos: [
       {
         objetivo: "compartir-herramientas",
-        titulo: "Dos herramientas",
+        titulo: "Las herramientas",
         texto:
-          "**Catálogo** arma una imagen con tus fotos tal cual. **Publicidad con IA** arma una imagen publicitaria a partir de tus productos.",
+          "**Catálogo** arma una imagen con tus fotos tal cual. **Publicidad con IA** arma una imagen publicitaria a partir de tus productos. Si vendés comida, **Carta para imprimir** arma tu carta en PDF para imprimirla y doblarla.",
       },
       {
         objetivo: "compartir-elegir",

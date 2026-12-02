@@ -8,6 +8,11 @@ const hostSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
   : null;
 
+const FUENTES_DE_LA_CARTA = [
+  "./src/fuentes/carta/*.woff",
+  "./src/fuentes/imagenes/*.ttf",
+];
+
 const nextConfig: NextConfig = {
   experimental: {
     // Las fotos de productos y portadas se suben por Server Actions.
@@ -26,6 +31,10 @@ const nextConfig: NextConfig = {
     "/**": ["./public/logo.png"],
     // Las tipografías de la imagen del catálogo, que se leen del disco.
     "/mi-stand/compartir/imagen": ["./src/fuentes/imagenes/*.ttf"],
+    // Y las de la carta para imprimir, que además usa las Baloo: el PDF lo
+    // arma su ruta, y la página lo mide para saber si entra.
+    "/mi-stand/compartir": FUENTES_DE_LA_CARTA,
+    "/mi-stand/compartir/carta": FUENTES_DE_LA_CARTA,
   },
   /**
    * Direcciones de ferias que cambiaron de nombre, para que no se rompan los
