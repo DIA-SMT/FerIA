@@ -75,6 +75,7 @@ export default async function PaginaEditarProducto({
     precio: publicado.precio === null ? null : aNumero(publicado.precio),
     stock: publicado.stock,
     seccion: producto.seccion,
+    opciones: producto.opciones,
   };
   const carta = esCarta(vendedor.rubro)
     ? { conPrecios: vendedor.preciosEnLaCarta }

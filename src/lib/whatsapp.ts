@@ -5,6 +5,8 @@
  * es el formato que espera `wa.me`.
  */
 
+import { conOpcion } from "@/lib/opciones-producto";
+
 /**
  * Característica + abonado de un celular argentino: siempre 10 dígitos, sea la
  * característica de 2, 3 o 4. Es la medida contra la que se corta y se valida
@@ -118,8 +120,12 @@ export function mensajeConsultaStand(emprendimiento: string): string {
 export function mensajeConsultaProducto(
   emprendimiento: string,
   producto: string,
+  /** La opción que eligió el vecino (ver `src/lib/opciones-producto.ts`). */
+  opcion: string | null = null,
 ): string {
-  return `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por "${producto}".`;
+  // «en Lila» sirve para un color y no para un modelo: entre paréntesis
+  // sirve para los dos.
+  return `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por "${conOpcion(producto, opcion)}".`;
 }
 
 /*

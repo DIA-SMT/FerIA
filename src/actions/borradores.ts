@@ -25,7 +25,7 @@ import {
   importeOpcional,
   textoOpcional,
 } from "@/lib/validations/comunes";
-import { tipoDeOferta } from "@/lib/validations/producto";
+import { opcionesDelProducto, tipoDeOferta } from "@/lib/validations/producto";
 
 /*
   Los borradores de productos (ver `src/lib/borradores.ts`). Se guardan solos
@@ -59,6 +59,7 @@ const restoDelFormulario = z.object({
   stock: enteroOpcional(0, 1_000_000, "La cantidad").optional(),
   disponible: casilla,
   destacado: casilla,
+  opciones: opcionesDelProducto,
 });
 
 function revalidar(slug: string): void {
@@ -154,6 +155,7 @@ export async function guardarBorrador(
             stock: resto.data.stock ?? null,
             disponible: resto.data.disponible,
             destacado: resto.data.destacado,
+            opciones: resto.data.opciones,
             imagenes,
           }
         : {}),

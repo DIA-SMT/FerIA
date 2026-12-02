@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { fotosDelProducto, fotosQueSobran } from "@/lib/borradores";
+import {
+  fotosDelProducto,
+  fotosQueSobran,
+  MAXIMO_FOTOS,
+} from "@/lib/borradores";
 import { prisma } from "@/lib/db";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
 import {
@@ -33,8 +37,6 @@ import { productoSchema, type DatosProducto } from "@/lib/validations/producto";
   stock y eliminarlo, en cambio, son inmediatos: sólo sacan algo de la vista.
   Ordenar el catálogo también: cambia dónde está cada cosa, no qué se publica.
 */
-
-const MAXIMO_IMAGENES = 4;
 
 function revalidarCatalogo(slug: string): void {
   revalidatePath("/mi-stand");
@@ -65,7 +67,7 @@ function fotosElegidas(
   vendedorId: string,
   yaCargadas: number,
 ): string[] {
-  const disponibles = Math.max(0, MAXIMO_IMAGENES - yaCargadas);
+  const disponibles = Math.max(0, MAXIMO_FOTOS - yaCargadas);
 
   return leerRutas(datos, "imagenesNuevas")
     .filter((ruta) => rutaEsDelVendedor(ruta, vendedorId))
@@ -204,6 +206,7 @@ export async function crearProducto(
       stock: entrada.stock,
       disponible: entrada.disponible,
       destacado: entrada.destacado,
+      opciones: entrada.opciones,
       imagenes,
     };
 
@@ -266,7 +269,13 @@ export async function actualizarProducto(
 
     const actual = await prisma.producto.findUnique({
       where: { id: productoId },
-      select: { id: true, vendedorId: true, imagenes: true, publicado: true },
+      select: {
+        id: true,
+        vendedorId: true,
+        imagenes: true,
+        opciones: true,
+        publicado: true,
+      },
     });
 
     // Un feriante sólo puede tocar su propio catálogo.
@@ -288,10 +297,9 @@ export async function actualizarProducto(
         })
       : null;
     const propuesta = pendiente ? leerDatos("PRODUCTO", pendiente.datos) : null;
-    const imagenesEnPantalla =
-      propuesta && !esProductoNuevo(propuesta)
-        ? propuesta.imagenes
-        : actual.imagenes;
+    const enRevision =
+      propuesta && !esProductoNuevo(propuesta) ? propuesta : null;
+    const imagenesEnPantalla = enRevision?.imagenes ?? actual.imagenes;
 
     // Las que el feriante dejó marcadas + las que eligió en el selector.
     const conservadas = entrada.imagenesActuales.filter((ruta) =>
@@ -317,6 +325,7 @@ export async function actualizarProducto(
           precio: entrada.precio,
           disponible: entrada.disponible,
           destacado: entrada.destacado,
+          opciones: entrada.opciones,
           imagenes,
         },
       );
@@ -358,6 +367,8 @@ export async function actualizarProducto(
           imagenes,
           stock: entrada.stock ?? null,
           destacado: entrada.destacado,
+          // Sin el campo en el formulario, las que tenía en pantalla.
+          opciones: entrada.opciones ?? enRevision?.opciones ?? actual.opciones,
         },
       });
     }

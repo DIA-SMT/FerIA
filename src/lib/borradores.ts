@@ -21,8 +21,13 @@ export const DIAS_DE_BORRADOR = 7;
 /** Cuántos borradores puede tener un feriante a la vez. */
 export const MAXIMO_BORRADORES = 30;
 
-/** Las fotos de un producto, igual que en el alta y la edición. */
-export const MAXIMO_FOTOS = 4;
+/**
+ * Las fotos de un producto, en el alta, la edición y los borradores. Eran 4;
+ * pasaron a 10 a pedido de una feriante con colecciones de 7 u 8 modelos
+ * (2/12/2026). Para elegir entre muchos colores están las opciones (ver
+ * `src/lib/opciones-producto.ts`).
+ */
+export const MAXIMO_FOTOS = 10;
 
 const UN_DIA = 24 * 60 * 60 * 1000;
 

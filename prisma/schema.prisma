@@ -505,6 +505,13 @@ model Producto {
   /// Rutas dentro de Supabase Storage, ej. "productos/abc.webp".
   imagenes    String[] @default([])
 
+  /// Lo que el vecino elige al consultar: colores, modelos, talles, sabores
+  /// («Rosa», «Hello Kitty»…). Vacío es que no hay nada que elegir. Elegida
+  /// una, viaja en el mensaje de WhatsApp. Es contenido publicado, así que
+  /// cambiarlo pasa por la revisión, como el nombre. Ver
+  /// `src/lib/opciones-producto.ts` (pedido del 2/12/2026).
+  opciones String[] @default([])
+
   /// Si es algo que se lleva o algo que se contrata. La tabla se sigue
   /// llamando `productos` porque es el catálogo entero; esto es lo que el
   /// vecino filtra en la vidriera. Cambiarlo pasa por la revisión, como el

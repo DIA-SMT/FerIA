@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatearWhatsapp,
   linkWhatsapp,
+  mensajeConsultaProducto,
   normalizarWhatsapp,
 } from "@/lib/whatsapp";
 
@@ -99,6 +100,17 @@ describe("linkWhatsapp", () => {
   it("saca lo que no sea digito del numero", () => {
     expect(linkWhatsapp("+54 9 381 512-3456", "x")).toContain(
       "wa.me/5493815123456",
+    );
+  });
+});
+
+describe("mensajeConsultaProducto", () => {
+  it("nombra el producto, y la opción elegida si hay una", () => {
+    expect(mensajeConsultaProducto("Moñitos", "Moño liso")).toContain(
+      'consultar por "Moño liso".',
+    );
+    expect(mensajeConsultaProducto("Moñitos", "Moño liso", "Lila")).toContain(
+      'consultar por "Moño liso (Lila)".',
     );
   });
 });

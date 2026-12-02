@@ -261,6 +261,7 @@ export default async function PaginaMiStand({
           nombre: true,
           descripcion: true,
           imagenes: true,
+          opciones: true,
           disponible: true,
           destacado: true,
           publicado: true,

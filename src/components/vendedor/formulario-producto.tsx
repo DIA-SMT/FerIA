@@ -19,15 +19,15 @@ import { estilosBoton } from "@/components/ui/boton";
 import { BotonEnvio } from "@/components/ui/boton-envio";
 import { AreaTexto, Campo, Casilla, Entrada } from "@/components/ui/campo";
 import { AsistenteDeDescripcion } from "@/components/vendedor/asistente-de-descripcion";
+import { CampoOpciones } from "@/components/vendedor/campo-opciones";
 import { SelectorDeFoto } from "@/components/vendedor/selector-de-foto";
 import { IconoCerrar } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo, TarjetaPie } from "@/components/ui/tarjeta";
+import { MAXIMO_FOTOS } from "@/lib/borradores";
 import { SECCIONES_SUGERIDAS } from "@/lib/catalogo";
 import { cn } from "@/lib/cn";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
 import { urlPublica } from "@/lib/media";
-
-const MAXIMO_IMAGENES = 4;
 
 export interface ValoresProducto {
   id: string;
@@ -41,6 +41,7 @@ export interface ValoresProducto {
   precio: number | null;
   stock: number | null;
   seccion: string | null;
+  opciones: string[];
 }
 
 interface PropsFormularioProducto {
@@ -108,7 +109,7 @@ const SEGUN_TIPO: Record<
     nombre: "Nombre del producto",
     ejemplo: "Ej. Poncho de lana de oveja",
     descripcion:
-      "Materiales, medidas, tiempo de elaboración, variantes disponibles.",
+      "Materiales, medidas y tiempo de elaboración. Los colores o modelos van abajo, para elegir.",
   },
   SERVICIO: {
     titulo: "Servicio",
@@ -159,10 +160,11 @@ export function FormularioProducto({
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
   const [tipo, setTipo] = useState<TipoDeOferta>(producto?.tipo ?? "PRODUCTO");
+  const [opciones, setOpciones] = useState<string[]>(producto?.opciones ?? []);
   const textos = carta ? PARA_LA_CARTA : SEGUN_TIPO[tipo];
   const pidePrecio = conPrecios || carta !== undefined;
 
-  const espacioLibre = MAXIMO_IMAGENES - conservadas.length - nuevas.length;
+  const espacioLibre = MAXIMO_FOTOS - conservadas.length - nuevas.length;
 
   // Estable (`useCallback`) porque el selector lo tiene entre las dependencias
   // del efecto que procesa cada foto que vuelve del servidor.
@@ -269,7 +271,8 @@ export function FormularioProducto({
     }, ESPERA_AUTOGUARDADO_MS);
   }, [autoguardado]);
 
-  // Lo que cambia sin pasar por un campo: las fotos y el texto de la IA.
+  // Lo que cambia sin pasar por un campo: las fotos, las opciones y el texto
+  // de la IA.
   const primeraVez = useRef(true);
   useEffect(() => {
     if (primeraVez.current) {
@@ -277,7 +280,7 @@ export function FormularioProducto({
       return;
     }
     programarGuardado();
-  }, [nombre, descripcion, nuevas, conservadas, programarGuardado]);
+  }, [nombre, descripcion, nuevas, conservadas, opciones, programarGuardado]);
 
   // Si se va con un guardado esperando, sale igual.
   useEffect(
@@ -442,7 +445,7 @@ export function FormularioProducto({
           <Paso numero={2} recorrido="producto-fotos">
             <p className="text-sm font-medium text-slate-700">Fotos</p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Hasta {MAXIMO_IMAGENES}. La primera es la portada.
+              Hasta {MAXIMO_FOTOS}. La primera es la portada.
             </p>
 
             <div className="mt-3 space-y-4">
@@ -548,6 +551,14 @@ export function FormularioProducto({
                   onAplicar={setDescripcion}
                 />
               )}
+
+              <div className="pt-2">
+                <CampoOpciones
+                  opciones={opciones}
+                  onCambiar={setOpciones}
+                  errores={errores?.opciones}
+                />
+              </div>
             </div>
           </Paso>
 

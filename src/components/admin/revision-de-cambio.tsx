@@ -33,6 +33,8 @@ export interface ProductoPublicado {
   descripcion: string | null;
   imagenes: string[];
   destacado: boolean;
+  /** Colores, modelos o talles para elegir (ver `src/lib/opciones-producto.ts`). */
+  opciones: string[];
 }
 
 /** Lo publicado de una propuesta de «Modo Feria», para comparar. */
@@ -257,6 +259,12 @@ function Detalle({
               )}
               <p className="font-semibold text-slate-900">{producto.nombre}</p>
               <Texto valor={producto.descripcion} />
+              {producto.opciones.length > 0 && (
+                <p className="mt-2 text-sm text-slate-700">
+                  <span className="font-medium text-slate-500">Para elegir: </span>
+                  {producto.opciones.join(", ")}
+                </p>
+              )}
             </div>
           </div>
         );
@@ -274,6 +282,12 @@ function Detalle({
               },
               { etiqueta: "Nombre", antes: producto.nombre, despues: datos.nombre },
               { etiqueta: "Descripción", antes: producto.descripcion, despues: datos.descripcion },
+              {
+                etiqueta: "Para elegir",
+                antes: producto.opciones.join(", ") || null,
+                // Un cambio guardado antes de que existieran no las toca.
+                despues: (datos.opciones ?? producto.opciones).join(", ") || null,
+              },
               {
                 etiqueta: "Destacado",
                 antes: producto.destacado ? "Sí" : "No",

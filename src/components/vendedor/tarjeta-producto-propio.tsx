@@ -11,6 +11,7 @@ import {
   IconoLapiz,
   IconoMas,
 } from "@/components/ui/iconos";
+import { ListaDeOpciones } from "@/components/ui/lista-de-opciones";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { EstadoDeRevision } from "@/components/vendedor/estado-de-revision";
 import { cn } from "@/lib/cn";
@@ -26,6 +27,8 @@ export interface ProductoPropio {
   imagenes: string[];
   disponible: boolean;
   destacado: boolean;
+  /** Lo que el vecino elige (ver `src/lib/opciones-producto.ts`). */
+  opciones?: string[];
 }
 
 interface PropsDelDueno {
@@ -90,6 +93,7 @@ export function TarjetaProductoPropio({
             {producto.descripcion}
           </p>
         )}
+        <ListaDeOpciones opciones={producto.opciones ?? []} className="mt-2" />
         <EstadoDelPropio revision={revision} nuevo={nuevo} />
 
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
@@ -161,6 +165,7 @@ export function FilaDeCartaPropia({
             {producto.descripcion}
           </p>
         )}
+        <ListaDeOpciones opciones={producto.opciones ?? []} className="mt-2" />
         <EstadoDelPropio revision={revision} nuevo={nuevo} />
 
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">

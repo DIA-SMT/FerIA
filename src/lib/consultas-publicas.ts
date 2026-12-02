@@ -323,6 +323,7 @@ export async function verFeriantePublico(slug: string) {
           descripcion: true,
           disponible: true,
           tipo: true,
+          opciones: true,
         },
       },
       postulaciones: {
@@ -373,6 +374,10 @@ export async function verFeriantePublico(slug: string) {
             nombre: producto.nombre,
             ...(producto.tipo === "SERVICIO" ? { esUnServicio: true } : {}),
             descripcion: recortar(producto.descripcion, 200) || undefined,
+            // Colores, modelos o talles: «¿lo tienen en lila?» se contesta acá.
+            ...(producto.opciones.length > 0
+              ? { paraElegir: producto.opciones }
+              : {}),
             ...(producto.disponible ? {} : { sinStock: true }),
           }))
         : "Todavía no cargó productos.",

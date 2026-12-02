@@ -22,6 +22,7 @@ import {
   cuandoSeBorra,
   fotosDelProducto,
   fotosQueSobran,
+  MAXIMO_FOTOS,
   nombreDelArchivo,
   seBorraEl,
 } from "@/lib/borradores";
@@ -57,15 +58,18 @@ describe("las fotos del producto al guardar", () => {
     ).toEqual([mia("a"), mia("c")]);
   });
 
-  it("sin repetir y hasta cuatro", () => {
-    expect(
-      fotosDelProducto({
-        enElProducto: [mia("a")],
-        conservadas: [mia("a")],
-        nuevas: [mia("a"), mia("b"), mia("c"), mia("d"), mia("e")],
-        vendedorId: "v1",
-      }),
-    ).toEqual([mia("a"), mia("b"), mia("c"), mia("d")]);
+  it("sin repetir y hasta el máximo", () => {
+    const nuevas = Array.from({ length: MAXIMO_FOTOS + 2 }, (_, i) =>
+      mia(String.fromCharCode(98 + i)),
+    );
+    const guardadas = fotosDelProducto({
+      enElProducto: [mia("a")],
+      conservadas: [mia("a")],
+      nuevas: [mia("a"), ...nuevas],
+      vendedorId: "v1",
+    });
+    expect(MAXIMO_FOTOS).toBe(10);
+    expect(guardadas).toEqual([mia("a"), ...nuevas.slice(0, MAXIMO_FOTOS - 1)]);
   });
 });
 

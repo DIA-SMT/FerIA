@@ -78,6 +78,7 @@ export default async function PaginaRevisiones({
           descripcion: true,
           imagenes: true,
           destacado: true,
+          opciones: true,
         },
       },
       propuesta: {

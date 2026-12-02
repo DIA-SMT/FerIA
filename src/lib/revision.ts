@@ -66,6 +66,12 @@ export interface DatosProducto {
   precio?: number | null;
   stock: number | null;
   destacado: boolean;
+  /**
+   * Lo que el vecino elige (ver `src/lib/opciones-producto.ts`). Opcional por
+   * lo mismo que `tipo`: los cambios guardados antes del 2/12/2026 no lo
+   * tienen, y al aprobarlos las opciones quedan como estaban.
+   */
+  opciones?: string[];
 }
 
 /** Lo que el feriante propone para una propuesta de «Modo Feria» publicada. */

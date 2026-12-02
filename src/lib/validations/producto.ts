@@ -1,6 +1,7 @@
 import type { TipoDeOferta } from "@prisma/client";
 import { z } from "zod";
 
+import { leerOpciones, MAXIMO_OPCIONES } from "@/lib/opciones-producto";
 import {
   casilla,
   enteroOpcional,
@@ -19,6 +20,19 @@ export const tipoDeOferta = z
     message: "Elegí si es un producto o un servicio.",
   })
   .default("PRODUCTO");
+
+/**
+ * Las opciones que el vecino elige (ver `src/lib/opciones-producto.ts`), un
+ * renglón cada una. Ausente es «el formulario no opina» y quedan como estaban,
+ * igual que el precio de abajo.
+ */
+export const opcionesDelProducto = z
+  .string()
+  .optional()
+  .transform((valor) => (valor === undefined ? undefined : leerOpciones(valor)))
+  .refine((lista) => lista === undefined || lista.length <= MAXIMO_OPCIONES, {
+    message: `Hasta ${MAXIMO_OPCIONES} opciones por producto.`,
+  });
 
 /**
  * Alta y edición de un producto del catálogo del feriante.
@@ -53,6 +67,7 @@ export const productoSchema = z.object({
   stock: enteroOpcional(0, 1_000_000, "El stock").optional(),
   disponible: casilla,
   destacado: casilla,
+  opciones: opcionesDelProducto,
   /**
    * Imágenes ya cargadas que se conservan. Las nuevas llegan también como rutas
    * —no como archivos—: el selector de fotos ya las subió a Storage.

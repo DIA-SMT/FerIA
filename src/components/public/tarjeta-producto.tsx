@@ -1,18 +1,12 @@
 import type { TipoDeOferta } from "@prisma/client";
 
-import { BotonAgregar } from "@/components/carrito/boton-agregar";
-import { EnlaceConsulta } from "@/components/public/enlace-consulta";
+import { ConsultaDelProducto } from "@/components/public/consulta-del-producto";
 import { Badge } from "@/components/ui/badge";
 import { CarruselDeFotos } from "@/components/ui/carrusel-de-fotos";
-import {
-  IconoCubiertos,
-  IconoEtiqueta,
-  IconoWhatsapp,
-} from "@/components/ui/iconos";
+import { IconoCubiertos, IconoEtiqueta } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
 import { formatearMoneda } from "@/lib/format";
-import { hayUnidades, sePuedePedir } from "@/lib/pedidos";
-import { linkWhatsapp, mensajeConsultaProducto } from "@/lib/whatsapp";
+import { hayUnidades } from "@/lib/pedidos";
 
 export interface ProductoPublico {
   id: string;
@@ -26,6 +20,8 @@ export interface ProductoPublico {
   stock: number | null;
   /** La sección de la carta, si es de un gastronómico. */
   seccion?: string | null;
+  /** Lo que se puede elegir (ver `src/lib/opciones-producto.ts`). */
+  opciones?: string[];
 }
 
 /**
@@ -116,20 +112,19 @@ export function TarjetaProducto({
 
         {/* `mt-auto` ancla el pie: con precios o sin ellos, es lo que mantiene
             alineadas las tarjetas de la grilla. */}
-        <div className="mt-auto pt-4">
-          <PedirOConsultar
-            producto={producto}
-            stand={stand}
-            whatsapp={whatsapp}
-            marketplace={marketplace}
-            texto={
-              servicio
-                ? "Consultar por este servicio"
-                : "Consultar por este producto"
-            }
-            className="w-full"
-          />
-        </div>
+        <ConsultaDelProducto
+          producto={producto}
+          stand={stand}
+          whatsapp={whatsapp}
+          pedidos={marketplace.pedidos}
+          texto={
+            servicio
+              ? "Consultar por este servicio"
+              : "Consultar por este producto"
+          }
+          ancho
+          className="mt-auto pt-4"
+        />
       </div>
     </article>
   );
@@ -184,11 +179,11 @@ export function FilaDeCarta({
 
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
           {quedan ? (
-            <PedirOConsultar
+            <ConsultaDelProducto
               producto={producto}
               stand={stand}
               whatsapp={whatsapp}
-              marketplace={marketplace}
+              pedidos={marketplace.pedidos}
               texto="Consultar"
             />
           ) : (
@@ -204,50 +199,5 @@ export function FilaDeCarta({
         </div>
       </div>
     </article>
-  );
-}
-
-/**
- * El botón de abajo: «Agregar al pedido» si hay pedidos y se puede, si no el
- * de consultar por WhatsApp. Con el producto agotado, ninguno.
- */
-function PedirOConsultar({
-  producto,
-  stand,
-  whatsapp,
-  marketplace,
-  texto,
-  className,
-}: PropsTarjetaProducto & { texto: string; className?: string }) {
-  if (marketplace.pedidos && sePuedePedir(producto)) {
-    return (
-      <BotonAgregar
-        stand={stand}
-        producto={{
-          id: producto.id,
-          nombre: producto.nombre,
-          // `sePuedePedir` ya garantizó que no es null.
-          precio: producto.precio ?? 0,
-          imagen: producto.imagenes[0] ?? null,
-        }}
-      />
-    );
-  }
-  if (!hayUnidades(producto)) return null;
-  return (
-    <EnlaceConsulta
-      href={linkWhatsapp(
-        whatsapp,
-        mensajeConsultaProducto(stand.emprendimiento, producto.nombre),
-      )}
-      evento={{ producto: producto.id }}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100",
-        className,
-      )}
-    >
-      <IconoWhatsapp className="size-4" />
-      {texto}
-    </EnlaceConsulta>
   );
 }
