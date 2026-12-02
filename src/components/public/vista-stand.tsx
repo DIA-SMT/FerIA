@@ -142,6 +142,7 @@ export function VistaStand({
           degrade={DEGRADES_RUBRO[vendedor.rubro]}
           prioridad
           sizes="100vw"
+          ajuste="ancho"
           className={cn("h-44 w-full sm:h-64", propio && "rounded-2xl")}
         />
         {edicion && (

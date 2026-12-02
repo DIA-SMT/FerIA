@@ -201,8 +201,8 @@ export function FormularioPropuesta({
             // menú tampoco va acá: es texto y precios en una imagen.
             ayuda={
               servicio
-                ? "Una foto real del puesto o de lo que sirve, sin textos ni precios encima: el precio va abajo, en su campo. JPG, PNG, WEBP o AVIF, hasta 5 MB."
-                : "Una foto real del producto, la caja o el combo, sin textos ni precios encima: el precio va abajo, en su campo. JPG, PNG, WEBP o AVIF, hasta 5 MB."
+                ? "Una foto real del puesto o de lo que sirve, sin textos ni precios encima: el precio va abajo, en su campo. JPG, PNG, WEBP o AVIF."
+                : "Una foto real del producto, la caja o el combo, sin textos ni precios encima: el precio va abajo, en su campo. JPG, PNG, WEBP o AVIF."
             }
             errores={errores?.imagen}
             actual={urlPublica(propuesta?.imagen)}

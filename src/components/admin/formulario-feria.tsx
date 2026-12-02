@@ -196,7 +196,7 @@ export function FormularioFeria({ accion, feria }: PropsFormularioFeria) {
           <CampoImagen
             name="imagen"
             etiqueta={feria?.imagen ? "Reemplazar portada" : "Portada"}
-            ayuda="Apaisada y de al menos 1200 px de ancho. JPG, PNG, WEBP o AVIF, hasta 5 MB."
+            ayuda="Apaisada y de al menos 1200 px de ancho. JPG, PNG, WEBP o AVIF."
             errores={errores?.imagen}
             actual={urlPublica(feria?.imagen)}
             vacio="Sin portada"

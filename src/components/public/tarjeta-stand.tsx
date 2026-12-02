@@ -39,6 +39,7 @@ export function TarjetaStand({
         degrade={DEGRADES_RUBRO[stand.rubro]}
         prioridad={prioridad}
         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+        ajuste="ancho"
         className="aspect-[16/9] w-full"
       />
 

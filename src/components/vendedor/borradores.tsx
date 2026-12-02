@@ -15,6 +15,7 @@ import { Boton, estilosBoton } from "@/components/ui/boton";
 import { BotonConfirmar } from "@/components/ui/boton-confirmar";
 import { AreaTexto, Entrada } from "@/components/ui/campo";
 import { IconoEtiqueta } from "@/components/ui/iconos";
+import { achicarFoto, MAXIMO_AL_SUBIR_BYTES } from "@/lib/achicar-foto";
 import { borradorCompleto, MAXIMO_BORRADORES } from "@/lib/borradores";
 import { cn } from "@/lib/cn";
 
@@ -24,9 +25,6 @@ import { cn } from "@/lib/cn";
   lugar. Lo que se escribe se guarda solo. Al final, se mandan a revisión
   todas las que tienen nombre.
 */
-
-/** El tope de una foto, igual que en el servidor: mandarla más grande es en vano. */
-const MAXIMO_BYTES = 5 * 1024 * 1024;
 
 /** Cuánto espera después de lo último que se escribió para guardar. */
 const ESPERA_MS = 800;
@@ -82,29 +80,33 @@ export function SubirVariasFotos({
   const [avisos, setAvisos] = useState<string[]>([]);
 
   async function subir(archivos: File[]): Promise<void> {
-    const grandes = archivos.filter((archivo) => archivo.size > MAXIMO_BYTES);
-    const validas = archivos.filter((archivo) => archivo.size <= MAXIMO_BYTES);
-    const tanda = validas.slice(0, lugares);
-    const sinLugar = validas.length - tanda.length;
+    const tanda = archivos.slice(0, lugares);
+    const sinLugar = archivos.length - tanda.length;
 
-    const nuevosAvisos = [
-      ...grandes.map(
-        (archivo) => `${archivo.name}: pesa más de 5 MB, no se subió.`,
-      ),
-      ...(sinLugar > 0
+    setAvisos(
+      sinLugar > 0
         ? [
             `${sinLugar === 1 ? "Una foto no entró" : `${sinLugar} fotos no entraron`}: podés tener hasta ${MAXIMO_BORRADORES} borradores a la vez.`,
           ]
-        : []),
-    ];
-    setAvisos(nuevosAvisos);
+        : [],
+    );
     if (tanda.length === 0) return;
 
-    // De a una: cada foto es un pedido al servidor, que la acomoda y crea su
-    // borrador. Así ninguna pasa el tope de tamaño de un pedido, y las que
-    // ya subieron aparecen abajo mientras siguen las demás.
+    // De a una: cada foto se achica en el celular (ver
+    // `src/lib/achicar-foto.ts`) y es un pedido al servidor, que la acomoda y
+    // crea su borrador. Así ninguna pasa el tope de tamaño de un pedido, y las
+    // que ya subieron aparecen abajo mientras siguen las demás.
     setProgreso({ hechas: 0, total: tanda.length });
-    for (const [indice, archivo] of tanda.entries()) {
+    for (const [indice, elegida] of tanda.entries()) {
+      const archivo = await achicarFoto(elegida);
+      if (archivo.size > MAXIMO_AL_SUBIR_BYTES) {
+        setAvisos((actuales) => [
+          ...actuales,
+          `${elegida.name}: pesa más de 5 MB y no se pudo achicar, no se subió.`,
+        ]);
+        setProgreso({ hechas: indice + 1, total: tanda.length });
+        continue;
+      }
       const datos = new FormData();
       datos.set("foto", archivo);
       const resultado = await crearBorradorConFoto(datos).catch(() => ({
@@ -114,7 +116,7 @@ export function SubirVariasFotos({
       if (!resultado.ok) {
         setAvisos((actuales) => [
           ...actuales,
-          `${archivo.name}: ${resultado.mensaje}`,
+          `${elegida.name}: ${resultado.mensaje}`,
         ]);
       }
       setProgreso({ hechas: indice + 1, total: tanda.length });

@@ -26,10 +26,18 @@ interface PropsImagenPortada {
    * Para fotos de producto va `contain`. La insignia municipal se compone en una
    * esquina, entre el 3,5 % y el 13,5 % del borde, así que cualquier recorte se
    * la lleva: en una caja 4/3 se pierde 12,5 % arriba y abajo y del logo queda
-   * una astilla. Las portadas de feria y de stand sí van recortadas, que para
-   * eso son apaisadas.
+   * una astilla. Las portadas de feria sí van recortadas: son escenas, y las
+   * carga la Dirección.
+   *
+   * `ancho` es la de las portadas de stand: cada feriante sube lo que tiene
+   * —un banner de 3 a 1 con letras, una foto vertical— y con `cover` el
+   * celular le cortaba las letras de los costados (pedido del 2/12/2026). Va
+   * siempre a todo el ancho y con su propio alto, centrada: una imagen más
+   * apaisada que la caja se ve entera, con una copia desenfocada de sí misma
+   * arriba y abajo; una más alta se recorta arriba y abajo, igual que con
+   * `cover`. Así ninguna queda como una tira angosta en el medio.
    */
-  ajuste?: "cover" | "contain";
+  ajuste?: "cover" | "contain" | "ancho";
   className?: string;
 }
 
@@ -79,6 +87,35 @@ export function ImagenPortada({
       >
         <div className="trama-puntos absolute inset-0" aria-hidden="true" />
         <Icono className="relative size-10 text-white/70" />
+      </div>
+    );
+  }
+
+  if (ajuste === "ancho") {
+    return (
+      <div className={cn("relative overflow-hidden bg-slate-100", className)}>
+        {/* La copia de fondo se pide chica: desenfocada no se nota, y así no
+            se baja dos veces la imagen grande. */}
+        <Image
+          src={url}
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="64px"
+          className="scale-110 object-cover opacity-70 blur-xl"
+        />
+        {/* Sin `fill`, que la estira a la caja y no deja cambiarle el alto.
+            Las medidas son sólo la proporción mientras carga: con `h-auto`,
+            apenas llega manda la de la imagen. */}
+        <Image
+          src={url}
+          alt={alt}
+          width={1600}
+          height={900}
+          sizes={sizes}
+          priority={prioridad}
+          className="absolute top-1/2 left-0 h-auto w-full -translate-y-1/2"
+        />
       </div>
     );
   }

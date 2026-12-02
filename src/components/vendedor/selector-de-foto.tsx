@@ -19,6 +19,7 @@ import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoArchivo } from "@/components/ui/campo";
 import { IconoTildeCirculo } from "@/components/ui/iconos";
+import { achicarFoto, MAXIMO_AL_SUBIR_BYTES } from "@/lib/achicar-foto";
 import { useVistaPreviaLocal } from "@/lib/vista-previa";
 
 /**
@@ -116,6 +117,8 @@ export function SelectorDeFoto({
   } | null>(null);
   const [errorIA, setErrorIA] = useState<string | null>(null);
   const [restantes, setRestantes] = useState(restantesIA);
+  const [achicando, setAchicando] = useState(false);
+  const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
 
   function pedir(tipo: Peticion, foto: File): void {
     setPeticion(tipo);
@@ -175,14 +178,31 @@ export function SelectorDeFoto({
     if (archivoRef.current) archivoRef.current.value = "";
   }
 
-  function alElegirArchivo(foto: File | null): void {
+  async function alElegirArchivo(elegida: File | null): Promise<void> {
     // Una comparación a medio decidir es de la foto anterior: la de la IA se
     // descarta y queda la que ya estaba agregada.
     if (comparacion) onConfirmar(null, [comparacion.despues.ruta]);
     setComparacion(null);
     setAgregada(null);
+    setErrorArchivo(null);
+    setArchivo(elegida);
+    if (!elegida) return;
+
+    // Achicada en el celular (ver `src/lib/achicar-foto.ts`): la del archivo
+    // queda también para «Mejorar imagen con IA».
+    setAchicando(true);
+    const foto = await achicarFoto(elegida);
+    setAchicando(false);
+    if (foto.size > MAXIMO_AL_SUBIR_BYTES) {
+      setErrorArchivo(
+        "La foto pesa más de 5 MB y no se pudo achicar. Probá con otra, o sacale una captura de pantalla y subí esa.",
+      );
+      setArchivo(null);
+      if (archivoRef.current) archivoRef.current.value = "";
+      return;
+    }
     setArchivo(foto);
-    if (foto) pedir("automatica", foto);
+    pedir("automatica", foto);
   }
 
   function quedarse(con: "antes" | "despues"): void {
@@ -198,7 +218,7 @@ export function SelectorDeFoto({
     agregada !== null &&
     fotosNuevas.includes(agregada.ruta) &&
     comparacion === null;
-  const preparando = generando && peticion === "automatica";
+  const preparando = achicando || (generando && peticion === "automatica");
   const mejorando = generando && peticion === "ia";
 
   return (
@@ -207,15 +227,15 @@ export function SelectorDeFoto({
         <Campo
           htmlFor="fotoNueva"
           etiqueta="Agregar una foto"
-          ayuda={`Podés agregar ${disponibles} más. JPG, PNG, WEBP o AVIF, hasta 5 MB. Se encuadra en cuadrado, con la luz levantada y el fondo emparejado.`}
+          ayuda={`Podés agregar ${disponibles} más. JPG, PNG, WEBP o AVIF. Se encuadra en cuadrado, con la luz levantada y el fondo emparejado.`}
         >
           <CampoArchivo
             name="fotoNueva"
             ref={archivoRef}
             form={SIN_FORMULARIO}
-            disabled={generando}
+            disabled={generando || achicando}
             onChange={(evento) =>
-              alElegirArchivo(evento.target.files?.[0] ?? null)
+              void alElegirArchivo(evento.target.files?.[0] ?? null)
             }
           />
         </Campo>
@@ -250,6 +270,7 @@ export function SelectorDeFoto({
         estado.ok === false &&
         estado.mensaje && <Alerta tipo="error">{estado.mensaje}</Alerta>}
 
+      {errorArchivo && <Alerta tipo="error">{errorArchivo}</Alerta>}
       {errorIA && <Alerta tipo="error">{errorIA}</Alerta>}
 
       {/* La foto ya está en el producto (arriba, en «Fotos nuevas»): acá no se
