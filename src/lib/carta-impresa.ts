@@ -1,7 +1,8 @@
 import type { EstiloDeImagen } from "@prisma/client";
 
-import { agruparPorSeccion, claveDeSeccion } from "@/lib/catalogo";
+import { agruparPorSeccion, claveDeSeccion, mover } from "@/lib/catalogo";
 import { formatearMoneda } from "@/lib/format";
+import { cupoDePublicidad, type CupoDePublicidad } from "@/lib/publicidad";
 
 /*
   «Carta para imprimir»: la carta de un gastronómico en PDF, para imprimir en
@@ -303,13 +304,228 @@ export function seccionesDeCarta(
   }));
 }
 
-/** Las que eligió que vayan. */
-export function sinLasExcluidas(
-  secciones: readonly SeccionDeCarta[],
-  excluidas: readonly string[],
+// ---------------------------------------------------------------------------
+// El armado: qué platos van y en qué grupo
+// ---------------------------------------------------------------------------
+
+/*
+  La carta impresa la arma el feriante aparte de las secciones del stand
+  (pedido del 2/12/2026): elige qué platos van y los pone en grupos con el
+  nombre que quiera, en el orden que quiera. Se guarda sólo eso —los ids de los
+  platos—; los nombres y los precios salen siempre del plato.
+
+  Un plato que no está en ningún grupo ni entre los que dejó afuera es nuevo:
+  lo cargó después de armarla. No va hasta que lo ponga, y la pantalla le
+  avisa: una carta impresa es una elección, no un volcado del catálogo.
+*/
+
+export interface GrupoDeCarta {
+  /** Para la pantalla: el nombre se puede repetir o estar vacío. */
+  id: string;
+  /** Vacío: el grupo va sin título. */
+  nombre: string;
+  /** Los ids de los platos, en orden. */
+  platos: string[];
+}
+
+export interface ArmadoDeCarta {
+  grupos: GrupoDeCarta[];
+  /** Los platos que eligió no poner. */
+  fuera: string[];
+}
+
+export const MAXIMO_DE_GRUPOS = 30;
+export const LARGO_DEL_NOMBRE_DE_GRUPO = 60;
+
+/** La primera vez: como la carta del stand, con todo adentro. */
+export function armadoInicial(
+  platos: ReadonlyArray<{ id: string; seccion: string | null }>,
+): ArmadoDeCarta {
+  return {
+    grupos: agruparPorSeccion(platos).map((grupo, indice) => ({
+      id: `g${indice + 1}`,
+      nombre: grupo.seccion ?? "",
+      platos: grupo.items.map((plato) => plato.id),
+    })),
+    fuera: [],
+  };
+}
+
+/**
+ * Lo guardado o lo que manda la pantalla, limpio: sin platos que ya no están
+ * (los borró o los despublicó), sin el mismo plato dos veces y con nombres
+ * cortos. Lo que no tiene forma de armado vuelve vacío.
+ */
+export function armadoSaneado(
+  valor: { grupos?: unknown; fuera?: unknown } | null | undefined,
+  idsDePlatos: readonly string[],
+): ArmadoDeCarta {
+  const existen = new Set(idsDePlatos);
+  const usados = new Set<string>();
+  const idsDeGrupos = new Set<string>();
+  // Un plato va en un solo lugar: el primero donde aparece.
+  const tomar = (lista: unknown): string[] =>
+    (Array.isArray(lista) ? lista : []).filter((id): id is string => {
+      if (typeof id !== "string" || !existen.has(id) || usados.has(id)) {
+        return false;
+      }
+      usados.add(id);
+      return true;
+    });
+
+  const grupos = (Array.isArray(valor?.grupos) ? valor.grupos : [])
+    .slice(0, MAXIMO_DE_GRUPOS)
+    .filter(
+      (grupo): grupo is Record<string, unknown> =>
+        typeof grupo === "object" && grupo !== null,
+    )
+    .map((grupo, indice) => {
+      let id =
+        typeof grupo.id === "string" && /^[\w-]{1,40}$/.test(grupo.id)
+          ? grupo.id
+          : `g${indice + 1}`;
+      while (idsDeGrupos.has(id)) id = `${id}-${indice + 1}`;
+      idsDeGrupos.add(id);
+      return {
+        id,
+        nombre:
+          typeof grupo.nombre === "string"
+            ? grupo.nombre
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, LARGO_DEL_NOMBRE_DE_GRUPO)
+            : "",
+        platos: tomar(grupo.platos),
+      };
+    });
+
+  return { grupos, fuera: tomar(valor?.fuera) };
+}
+
+/** Los que cargó después de armarla: ni en un grupo ni afuera. */
+export function platosNuevos(
+  armado: ArmadoDeCarta,
+  idsDePlatos: readonly string[],
+): string[] {
+  const ubicados = new Set([
+    ...armado.grupos.flatMap((grupo) => grupo.platos),
+    ...armado.fuera,
+  ]);
+  return idsDePlatos.filter((id) => !ubicados.has(id));
+}
+
+/*
+  Las movidas de la pantalla. Devuelven un armado nuevo: el de antes no se
+  toca, porque es el estado de React.
+*/
+
+/** El destino «No va». Con dos puntos, que un id de grupo no puede tener. */
+export const FUERA = ":fuera";
+
+/** Lo saca de donde esté y lo pone al final de `destino` (un grupo o `FUERA`). */
+export function ponerPlato(
+  armado: ArmadoDeCarta,
+  plato: string,
+  destino: string,
+): ArmadoDeCarta {
+  const sin = (lista: string[]) => lista.filter((id) => id !== plato);
+  const existe = armado.grupos.some((grupo) => grupo.id === destino);
+  return {
+    grupos: armado.grupos.map((grupo) => ({
+      ...grupo,
+      platos:
+        grupo.id === destino
+          ? [...sin(grupo.platos), plato]
+          : sin(grupo.platos),
+    })),
+    fuera: existe ? sin(armado.fuera) : [...sin(armado.fuera), plato],
+  };
+}
+
+/** Cambia de lugar un plato dentro de su grupo. */
+export function moverEnElGrupo(
+  armado: ArmadoDeCarta,
+  grupo: string,
+  desde: number,
+  hasta: number,
+): ArmadoDeCarta {
+  return {
+    ...armado,
+    grupos: armado.grupos.map((otro) =>
+      otro.id === grupo
+        ? { ...otro, platos: mover(otro.platos, desde, hasta) }
+        : otro,
+    ),
+  };
+}
+
+export function moverGrupo(
+  armado: ArmadoDeCarta,
+  desde: number,
+  hasta: number,
+): ArmadoDeCarta {
+  return { ...armado, grupos: mover(armado.grupos, desde, hasta) };
+}
+
+export function renombrarGrupo(
+  armado: ArmadoDeCarta,
+  grupo: string,
+  nombre: string,
+): ArmadoDeCarta {
+  return {
+    ...armado,
+    grupos: armado.grupos.map((otro) =>
+      otro.id === grupo
+        ? { ...otro, nombre: nombre.slice(0, LARGO_DEL_NOMBRE_DE_GRUPO) }
+        : otro,
+    ),
+  };
+}
+
+/** Un grupo vacío al final, con el primer id libre. */
+export function agregarGrupo(armado: ArmadoDeCarta): {
+  armado: ArmadoDeCarta;
+  id: string;
+} {
+  const usados = new Set(armado.grupos.map((grupo) => grupo.id));
+  let numero = armado.grupos.length + 1;
+  while (usados.has(`g${numero}`)) numero += 1;
+  const id = `g${numero}`;
+  return {
+    armado: {
+      ...armado,
+      grupos: [...armado.grupos, { id, nombre: "", platos: [] }],
+    },
+    id,
+  };
+}
+
+/** Saca el grupo; sus platos pasan a «No va», para que no se pierdan. */
+export function quitarGrupo(
+  armado: ArmadoDeCarta,
+  grupo: string,
+): ArmadoDeCarta {
+  const quitado = armado.grupos.find((otro) => otro.id === grupo);
+  return {
+    grupos: armado.grupos.filter((otro) => otro.id !== grupo),
+    fuera: [...armado.fuera, ...(quitado?.platos ?? [])],
+  };
+}
+
+/** Las secciones del PDF, en el orden del armado. Los grupos vacíos no van. */
+export function seccionesDelArmado(
+  armado: ArmadoDeCarta,
+  platos: ReadonlyMap<string, PlatoDeCarta>,
 ): SeccionDeCarta[] {
-  const fuera = new Set(excluidas);
-  return secciones.filter((seccion) => !fuera.has(seccion.clave));
+  return armado.grupos
+    .map((grupo) => ({
+      clave: grupo.id,
+      nombre: grupo.nombre.trim() || null,
+      platos: grupo.platos
+        .map((id) => platos.get(id))
+        .filter((plato): plato is PlatoDeCarta => plato !== undefined),
+    }))
+    .filter((seccion) => seccion.platos.length > 0);
 }
 
 /**
@@ -405,3 +621,26 @@ export const PROPORCION_DE_LA_ILUSTRACION = {
   texto: "5:4",
   valor: 5 / 4,
 } as const;
+
+// ---------------------------------------------------------------------------
+// El cupo de «Diseñar con IA»
+// ---------------------------------------------------------------------------
+
+/**
+ * Tres diseños cada 30 días por feriante (pedido del 2/12/2026): menos que la
+ * imagen publicitaria, porque una carta se imprime y dura semanas. La ventana
+ * corre como la de la publicidad: cada diseño deja lugar para otro 30 días
+ * después de hecho.
+ */
+export const DISENOS_POR_PERIODO = 3;
+export const DIAS_DEL_PERIODO_DE_DISENO = 30;
+export const PERIODO_DE_DISENO_MS =
+  DIAS_DEL_PERIODO_DE_DISENO * 24 * 60 * 60 * 1000;
+
+/** El cupo a partir de cuándo hizo los diseños del período. */
+export function cupoDeDisenos(hechos: Date[], ahora: Date): CupoDePublicidad {
+  return cupoDePublicidad(hechos, ahora, {
+    cuantas: DISENOS_POR_PERIODO,
+    periodoMs: PERIODO_DE_DISENO_MS,
+  });
+}

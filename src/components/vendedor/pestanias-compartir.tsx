@@ -4,20 +4,23 @@ import { useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-type Pestania = "catalogo" | "publicidad" | "carta";
+type Pestania = "catalogo" | "qr" | "publicidad" | "carta";
 
 /**
- * «Compartir» tiene hasta tres herramientas: la imagen del catálogo, armada
- * con sus fotos tal cual; la publicitaria, que arma la IA, y la carta para
- * imprimir de los gastronómicos. Se elige arriba; todas quedan montadas para
- * no perder lo que se eligió al pasar de una a otra.
+ * «Compartir» tiene hasta cuatro herramientas: la imagen del catálogo, armada
+ * con sus fotos tal cual; el QR del stand para el puesto; la publicitaria, que
+ * arma la IA, y la carta para imprimir de los gastronómicos. Se elige arriba;
+ * todas quedan montadas para no perder lo que se eligió al pasar de una a
+ * otra.
  */
 export function PestaniasCompartir({
   catalogo,
+  qr,
   publicidad,
   carta = null,
 }: {
   catalogo: ReactNode;
+  qr: ReactNode;
   /** `null` sin IA configurada: ahí no hay pestaña. */
   publicidad: ReactNode | null;
   /** `null` si no es gastronómico. */
@@ -27,6 +30,7 @@ export function PestaniasCompartir({
 
   const pestanias = [
     { clave: "catalogo" as const, texto: "Catálogo", contenido: catalogo },
+    { clave: "qr" as const, texto: "Mi QR", contenido: qr },
     {
       clave: "publicidad" as const,
       texto: "Publicidad con IA ✨",
@@ -44,9 +48,10 @@ export function PestaniasCompartir({
         aria-label="Qué armar"
         data-recorrido="compartir-herramientas"
         // En el celular, todas del mismo ancho y a lo ancho: con tres no
-        // entran en una fila y la última quedaba escondida.
+        // entraban en una fila y la última quedaba escondida. Con cuatro, en
+        // dos filas de a dos.
         style={{
-          gridTemplateColumns: `repeat(${pestanias.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${pestanias.length === 4 ? 2 : pestanias.length}, minmax(0, 1fr))`,
         }}
         className="mb-6 grid rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200 sm:inline-flex"
       >

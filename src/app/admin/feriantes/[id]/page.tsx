@@ -106,7 +106,7 @@ export default async function PaginaFichaFeriante({
 
   if (!feriante) notFound();
 
-  const [publicados, sinStock, interes] = await Promise.all([
+  const [publicados, sinStock, interes, conQr] = await Promise.all([
     prisma.producto.count({ where: { vendedorId: id, publicado: true } }),
     prisma.producto.count({
       where: { vendedorId: id, publicado: true, disponible: false },
@@ -114,6 +114,10 @@ export default async function PaginaFichaFeriante({
     prisma.interesStand.aggregate({
       where: { vendedorId: id, fecha: { gte: hace30 } },
       _sum: { aperturas: true, consultas: true },
+    }),
+    // Las que llegaron por el QR de su puesto (`src/lib/qr.ts`).
+    prisma.escaneoDeQr.count({
+      where: { vendedorId: id, creadoEn: { gte: hace30 } },
     }),
   ]);
 
@@ -368,7 +372,7 @@ export default async function PaginaFichaFeriante({
                   {sinStock > 0 && ` · ${formatearNumero(sinStock)} sin stock`}
                 </Dato>
                 <Dato titulo="Últimos 30 días">
-                  {`${formatearNumero(interes._sum.aperturas ?? 0)} visitas · ${formatearNumero(interes._sum.consultas ?? 0)} consultas por WhatsApp`}
+                  {`${formatearNumero(interes._sum.aperturas ?? 0)} visitas${conQr > 0 ? ` (${formatearNumero(conQr)} con su QR)` : ""} · ${formatearNumero(interes._sum.consultas ?? 0)} consultas por WhatsApp`}
                 </Dato>
               </dl>
             </TarjetaCuerpo>

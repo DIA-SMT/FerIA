@@ -1,10 +1,11 @@
-import { disenarCartaConIA, medirCarta } from "@/actions/carta";
+import { disenarCartaConIA, guardarCarta } from "@/actions/carta";
 import { generarPublicidad } from "@/actions/publicidad";
 import { CartaParaImprimir } from "@/components/vendedor/carta-para-imprimir";
 import {
   CompartirCatalogo,
   type ProductoParaCompartir,
 } from "@/components/vendedor/compartir-catalogo";
+import { MiQr } from "@/components/vendedor/mi-qr";
 import { PestaniasCompartir } from "@/components/vendedor/pestanias-compartir";
 import { PublicidadConIA } from "@/components/vendedor/publicidad-con-ia";
 import { hayIAConfigurada } from "@/lib/ai";
@@ -14,6 +15,8 @@ import { consultarCupoDePublicidad } from "@/lib/imagen-del-feriante";
 import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
 import { prisma } from "@/lib/db";
 import { urlPublica } from "@/lib/media";
+import { textoDeEscaneos } from "@/lib/qr";
+import { escaneosDelFeriante, qrEnPng } from "@/lib/qr-del-feriante";
 import { requerirVendedorAprobado } from "@/lib/session";
 
 export const metadata = { title: "Compartir mi catálogo" };
@@ -26,8 +29,8 @@ export const maxDuration = 60;
 
 /**
  * Para difundir el stand: la imagen del catálogo para WhatsApp e Instagram,
- * el link del stand y atajos para pedirle ideas a Migue. Los gastronómicos
- * tienen además la carta para imprimir.
+ * el link del stand, el QR para el puesto y atajos para pedirle ideas a
+ * Migue. Los gastronómicos tienen además la carta para imprimir.
  */
 export default async function PaginaCompartir() {
   const { vendedor } = await requerirVendedorAprobado();
@@ -53,6 +56,10 @@ export default async function PaginaCompartir() {
   const carta = esCarta(vendedor.rubro)
     ? await pantallaDeLaCarta(vendedor)
     : null;
+  const [qr, escaneos] = await Promise.all([
+    qrEnPng(vendedor.id, { lado: 480 }),
+    escaneosDelFeriante(vendedor.id),
+  ]);
   // Las propuestas de logo que nadie eligió en una semana, de todos: quien
   // las pidió y abandonó la página puede no volver a «Crear mi logo».
   await podarPropuestasSinFrenar();
@@ -71,6 +78,20 @@ export default async function PaginaCompartir() {
       </header>
 
       <PestaniasCompartir
+        qr={
+          <MiQr
+            qr={`data:image/png;base64,${qr.toString("base64")}`}
+            escaneos={textoDeEscaneos(escaneos, carta !== null)}
+            // Los mismos de su carta impresa (ver `cartelDelFeriante`).
+            colores={
+              carta?.disenoInicial.conIA
+                ? "carta"
+                : vendedor.logo
+                  ? "logo"
+                  : "estilo"
+            }
+          />
+        }
         catalogo={
           <CompartirCatalogo
             productos={paraCompartir}
@@ -102,7 +123,7 @@ export default async function PaginaCompartir() {
               {...carta}
               logo={urlPublica(vendedor.logo)}
               conIA={conIA}
-              medir={medirCarta}
+              guardar={guardarCarta}
               disenar={disenarCartaConIA}
             />
           ) : null

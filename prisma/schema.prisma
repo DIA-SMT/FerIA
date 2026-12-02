@@ -353,6 +353,11 @@ model Vendedor {
   /// Cada diseño de su «Carta para imprimir» que armó la IA; el último es el
   /// que se usa, y los de los últimos días son la cuenta del tope.
   disenosDeCarta        DisenoDeCarta[]
+  /// Qué platos van en su carta impresa y en qué grupo. Sin fila, la carta
+  /// sale con las secciones del stand.
+  cartaImpresa          CartaImpresa?
+  /// Cada vez que alguien entró a su stand con su QR (ver `EscaneoDeQr`).
+  escaneosDeQr          EscaneoDeQr[]
   /// «Mis libros»: sus ventas, sus movimientos de stock y sus proveedores.
   /// Privados como las fichas de costos.
   ventas                Venta[]
@@ -1060,6 +1065,43 @@ model DisenoDeCarta {
 
   @@index([vendedorId, creadoEn])
   @@map("disenos_de_carta")
+}
+
+/// Cómo armó el feriante su carta impresa: qué platos van y en qué grupo. Se
+/// arma aparte de las secciones del stand (pedido del 2/12/2026): para el
+/// papel puede querer otra cosa, y tocarla no desordena la carta online. Los
+/// nombres y los precios no se copian acá: salen siempre del plato.
+model CartaImpresa {
+  vendedorId    String   @id
+  vendedor      Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  /// `[{ id, nombre, platos: [productoId, …] }]`, en el orden de la carta.
+  grupos        Json
+  /// Los platos que eligió dejar afuera. Los que no están ni en un grupo ni
+  /// acá son nuevos: no van hasta que los ponga, y la pantalla le avisa.
+  fuera         Json
+  actualizadoEn DateTime @updatedAt
+
+  @@map("cartas_impresas")
+}
+
+// ------------------------------ QR del feriante -------------------------------
+// El QR que lleva a su stand, para el cartel del puesto, para imprimir o para
+// la carta. No apunta a `/stands/<slug>` sino a `/qr/<id>`, que redirige: el
+// slug cambia si cambia el nombre del emprendimiento, y un QR impreso no se
+// puede cambiar. De paso se cuenta cuánta gente entra así, para que el
+// feriante y la Dirección sepan si los QR se usan. No se guarda nada de quien
+// escanea: sólo de qué feriante, de dónde y cuándo.
+
+model EscaneoDeQr {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  /// `qr` (el cartel o la imagen) o `carta` (la carta impresa).
+  origen     String   @db.VarChar(20)
+  creadoEn   DateTime @default(now())
+
+  @@index([vendedorId, creadoEn])
+  @@map("escaneos_de_qr")
 }
 
 // --------------------------------- Mis libros ---------------------------------

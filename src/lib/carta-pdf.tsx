@@ -50,7 +50,8 @@ const FUENTES = path.join(process.cwd(), "src", "fuentes");
 
 let fuentesRegistradas = false;
 
-function registrarFuentes(): void {
+/** Las registra una vez. Las usa también el cartel del QR (`cartel-qr.tsx`). */
+export function registrarFuentes(): void {
   if (fuentesRegistradas) return;
   const carta = (archivo: string) => path.join(FUENTES, "carta", archivo);
   const imagenes = (archivo: string) => path.join(FUENTES, "imagenes", archivo);

@@ -14,6 +14,7 @@ import {
   IconoCalendario,
   IconoDinero,
   IconoGrilla,
+  IconoGrafico,
   IconoTienda,
   IconoUsuarios,
 } from "@/components/ui/iconos";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/tarjeta";
 import { obtenerEstadisticas } from "@/lib/estadisticas";
 import { formatearMoneda } from "@/lib/format";
+import { DIAS_DE_ESCANEOS } from "@/lib/qr";
 
 export const metadata = { title: "Estadísticas" };
 
@@ -79,7 +81,7 @@ export default async function PaginaAdmin() {
       )}
 
       {/* ----------------------------- Métricas ---------------------------- */}
-      {/* La grilla sigue a las tarjetas: sin canon son tres y una cuarta
+      {/* La grilla sigue a las tarjetas: sin canon son cuatro y una quinta
           columna vacía se nota. */}
       <section
         aria-label="Métricas principales"
@@ -87,7 +89,7 @@ export default async function PaginaAdmin() {
       >
         <div
           className={`grid gap-4 sm:grid-cols-2 ${
-            datos.canon ? "xl:grid-cols-4" : "xl:grid-cols-3"
+            datos.canon ? "xl:grid-cols-5" : "xl:grid-cols-4"
           }`}
         >
           <TarjetaMetrica
@@ -117,6 +119,16 @@ export default async function PaginaAdmin() {
             }
             icono={IconoBandeja}
             tono={datos.solicitudesPendientes > 0 ? "amarillo" : "verde"}
+          />
+          <TarjetaMetrica
+            etiqueta="Entradas con el QR"
+            valor={datos.qr.entradas}
+            detalle={
+              datos.qr.entradas > 0
+                ? `Últimos ${DIAS_DE_ESCANEOS} días, a ${datos.qr.stands} ${datos.qr.stands === 1 ? "stand" : "stands"}`
+                : `Nadie escaneó el QR de un puesto en los últimos ${DIAS_DE_ESCANEOS} días`
+            }
+            icono={IconoGrafico}
           />
           {datos.canon && (
             <TarjetaMetrica

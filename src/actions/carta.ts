@@ -5,14 +5,23 @@ import sharp from "sharp";
 
 import { hayIAConfigurada } from "@/lib/ai";
 import {
+  cartaDelFeriante,
   consultarCupoDeCarta,
-  datosDeLaCarta,
   disenoSinIA,
+  entranLasSecciones,
+  guardarArmado,
   logoParaLaCarta,
-  seccionesDelFeriante,
+  platosDelFeriante,
+  seccionesConPlatos,
 } from "@/lib/carta-del-feriante";
-import type { PaletaDeCarta } from "@/lib/carta-impresa";
-import { entraLaCarta } from "@/lib/carta-pdf";
+import {
+  armadoSaneado,
+  cupoDeDisenos,
+  DIAS_DEL_PERIODO_DE_DISENO,
+  DISENOS_POR_PERIODO,
+  PERIODO_DE_DISENO_MS,
+  type PaletaDeCarta,
+} from "@/lib/carta-impresa";
 import { esCarta } from "@/lib/catalogo";
 import { coloresDelLogo } from "@/lib/colores-del-logo";
 import { prisma } from "@/lib/db";
@@ -21,14 +30,7 @@ import { carpetaDelVendedor, rutaEsDelVendedor } from "@/lib/fotos-producto";
 import { disenoDesdeElLogo, ilustracionDeTapa } from "@/lib/ia-carta";
 import { ErrorDeIA } from "@/lib/ia-imagenes";
 import { ferianteDeLaSesion } from "@/lib/imagen-del-feriante";
-import {
-  cuandoPuedeOtra,
-  cupoDePublicidad,
-  DIAS_DEL_PERIODO,
-  PUBLICIDADES_POR_PERIODO,
-  UN_PERIODO_MS,
-  type CupoDePublicidad,
-} from "@/lib/publicidad";
+import { cuandoPuedeOtra, type CupoDePublicidad } from "@/lib/publicidad";
 import { almacenamiento } from "@/lib/storage";
 
 /*
@@ -42,21 +44,50 @@ async function gastronomicoDeLaSesion() {
   return feriante && esCarta(feriante.rubro) ? feriante : null;
 }
 
+export interface EstadoDeLaCarta {
+  ok: boolean;
+  mensaje?: string;
+  /** Si lo que quedó entra en las dos caras de adentro. */
+  entra: boolean;
+}
+
 /**
- * ¿Entra la carta sin estas secciones? Se pregunta cada vez que el feriante
- * saca o pone una, antes de dejarlo descargar.
+ * Guarda cómo armó la carta y dice si entra. Se llama cada vez que cambia
+ * algo (la pantalla espera un momento, para no guardar en cada letra).
  */
-export async function medirCarta(
-  excluidas: string[],
-): Promise<{ entra: boolean }> {
-  const feriante = await gastronomicoDeLaSesion();
-  if (!feriante) return { entra: false };
-  const lista = (Array.isArray(excluidas) ? excluidas : [])
-    .filter((clave): clave is string => typeof clave === "string")
-    .map((clave) => clave.slice(0, 80))
-    .slice(0, 50);
-  const datos = await datosDeLaCarta(feriante, lista, { soloMedir: true });
-  return { entra: await entraLaCarta(datos) };
+export async function guardarCarta(armado: unknown): Promise<EstadoDeLaCarta> {
+  try {
+    const feriante = await gastronomicoDeLaSesion();
+    if (!feriante) {
+      return {
+        ok: false,
+        entra: false,
+        mensaje: "La carta es para los gastronómicos.",
+      };
+    }
+    const platos = await platosDelFeriante(feriante);
+    const saneado = armadoSaneado(
+      armado && typeof armado === "object"
+        ? (armado as { grupos?: unknown; fuera?: unknown })
+        : null,
+      platos.map((plato) => plato.id),
+    );
+    await guardarArmado(feriante.id, saneado);
+    return {
+      ok: true,
+      entra: await entranLasSecciones(
+        feriante,
+        seccionesConPlatos(saneado, platos),
+      ),
+    };
+  } catch (error) {
+    if (esControlDeFlujoDeNext(error)) throw error;
+    return {
+      ok: false,
+      entra: false,
+      mensaje: "No se pudo guardar la carta. Probá de nuevo en un momento.",
+    };
+  }
 }
 
 export interface EstadoDisenoDeCarta {
@@ -88,11 +119,11 @@ async function reservarDiseno(
     const disenados = await tx.disenoDeCarta.findMany({
       where: {
         vendedorId,
-        creadoEn: { gt: new Date(ahora.getTime() - UN_PERIODO_MS) },
+        creadoEn: { gt: new Date(ahora.getTime() - PERIODO_DE_DISENO_MS) },
       },
       select: { creadoEn: true },
     });
-    const cupo = cupoDePublicidad(
+    const cupo = cupoDeDisenos(
       disenados.map((fila) => fila.creadoEn),
       ahora,
     );
@@ -127,11 +158,15 @@ export async function disenarCartaConIA(): Promise<EstadoDisenoDeCarta> {
       };
     }
 
-    const platos = (await seccionesDelFeriante(feriante)).flatMap((seccion) =>
-      seccion.platos.map((plato) => plato.nombre),
+    // La ilustración mira los platos que van en la carta, no los que sacó.
+    const platos = (await cartaDelFeriante(feriante)).secciones.flatMap(
+      (seccion) => seccion.platos.map((plato) => plato.nombre),
     );
     if (platos.length === 0) {
-      return { ok: false, mensaje: "Primero cargá los platos de tu carta." };
+      return {
+        ok: false,
+        mensaje: "Primero poné algún plato en tu carta.",
+      };
     }
 
     const logo = await logoParaLaCarta(feriante.logo);
@@ -144,7 +179,7 @@ export async function disenarCartaConIA(): Promise<EstadoDisenoDeCarta> {
         ok: false,
         restantes: 0,
         proxima: cupo.proxima?.toISOString() ?? null,
-        mensaje: `Ya diseñaste ${PUBLICIDADES_POR_PERIODO} cartas con IA en los últimos ${DIAS_DEL_PERIODO} días. Vas a poder diseñar otra ${cupo.proxima ? cuandoPuedeOtra(cupo.proxima) : "en unos días"}; mientras tanto podés descargar la que tenés.`,
+        mensaje: `Ya diseñaste ${DISENOS_POR_PERIODO} cartas con IA en los últimos ${DIAS_DEL_PERIODO_DE_DISENO} días. Vas a poder diseñar otra ${cupo.proxima ? cuandoPuedeOtra(cupo.proxima) : "en unos días"}; mientras tanto podés descargar la que tenés.`,
       };
     }
 

@@ -6,6 +6,7 @@ import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
 import { aNumero } from "@/lib/format";
 import { RUBROS } from "@/lib/labels";
 import { hayCanon } from "@/lib/modulo-canon";
+import { DIAS_DE_ESCANEOS } from "@/lib/qr";
 
 /**
  * Métricas del panel municipal.
@@ -20,6 +21,7 @@ export async function obtenerEstadisticas() {
     feriantesAprobados,
     porRubro,
     edicionesActivas,
+    escaneosPorStand,
   ] = await Promise.all([
     prisma.feria.count({ where: { activa: true } }),
     // Sólo las que presentó alguien: el padrón importado no son solicitudes.
@@ -40,6 +42,16 @@ export async function obtenerEstadisticas() {
         feria: { select: { nombre: true } },
         stands: { select: { vendedorId: true } },
       },
+    }),
+    // Quién entra a los stands con el QR del puesto (`src/lib/qr.ts`).
+    prisma.escaneoDeQr.groupBy({
+      by: ["vendedorId"],
+      where: {
+        creadoEn: {
+          gt: new Date(Date.now() - DIAS_DE_ESCANEOS * 24 * 3600 * 1000),
+        },
+      },
+      _count: { _all: true },
     }),
   ]);
 
@@ -93,6 +105,13 @@ export async function obtenerEstadisticas() {
         valor: fila._count,
       }))
       .sort((a, b) => b.valor - a.valor),
+    qr: {
+      entradas: escaneosPorStand.reduce(
+        (suma, fila) => suma + fila._count._all,
+        0,
+      ),
+      stands: escaneosPorStand.length,
+    },
     canon,
   };
 }

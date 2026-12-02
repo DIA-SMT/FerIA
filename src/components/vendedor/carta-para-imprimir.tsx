@@ -2,54 +2,95 @@
 
 import type { EstiloDeImagen } from "@prisma/client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
-import type { EstadoDisenoDeCarta } from "@/actions/carta";
+import type { EstadoDeLaCarta, EstadoDisenoDeCarta } from "@/actions/carta";
 import { Alerta } from "@/components/ui/alerta";
 import { estilosBoton } from "@/components/ui/boton";
-import { Casilla } from "@/components/ui/campo";
-import type { PaletaDeCarta } from "@/lib/carta-impresa";
+import { BORDE_NORMAL, ESTILO_CONTROL, Seleccion } from "@/components/ui/campo";
+import {
+  IconoChevronAbajo,
+  IconoChevronArriba,
+  IconoMas,
+  IconoTacho,
+} from "@/components/ui/iconos";
+import { BotonDeMover } from "@/components/vendedor/ordenar-catalogo";
+import {
+  useVisorDePdf,
+  VistaPreviaPdf,
+} from "@/components/vendedor/vista-previa-pdf";
+import {
+  agregarGrupo,
+  armadoInicial as armadoComoElStand,
+  DIAS_DEL_PERIODO_DE_DISENO,
+  DISENOS_POR_PERIODO,
+  FUERA,
+  LARGO_DEL_NOMBRE_DE_GRUPO,
+  MAXIMO_DE_GRUPOS,
+  moverEnElGrupo,
+  moverGrupo,
+  platosNuevos,
+  ponerPlato,
+  precioDeCarta,
+  quitarGrupo,
+  renombrarGrupo,
+  type ArmadoDeCarta,
+  type PaletaDeCarta,
+} from "@/lib/carta-impresa";
 import { cn } from "@/lib/cn";
 import { ESTILOS_DE_IMAGEN } from "@/lib/estilos-de-imagen";
-import {
-  cuandoPuedeOtra,
-  DIAS_DEL_PERIODO,
-  PUBLICIDADES_POR_PERIODO,
-} from "@/lib/publicidad";
+import { cuandoPuedeOtra } from "@/lib/publicidad";
 
-export interface SeccionParaImprimir {
-  clave: string;
-  /** Nula cuando la carta no tiene secciones. */
-  nombre: string | null;
-  platos: number;
-  /** Cuántos no tienen precio cargado. */
-  sinPrecio: number;
+export interface PlatoParaArmar {
+  id: string;
+  nombre: string;
+  /** `null` sin precio, o si la carta va sin precios. */
+  precio: number | null;
+  /** La sección del stand: sirve para volver a armarla como el stand. */
+  seccion: string | null;
 }
+
+type Guardado =
+  | { estado: "quieto" }
+  | { estado: "pendiente" }
+  | { estado: "guardando" }
+  | { estado: "guardado" }
+  | { estado: "error"; mensaje: string };
+
+/** Cuánto espera después del último cambio para guardar. */
+const ESPERA_PARA_GUARDAR_MS = 700;
 
 /**
  * La carta para imprimir de los gastronómicos: una hoja A4 por los dos lados
- * que, doblada al medio, queda como la carta de un bar. Los platos y los
- * precios son los de la carta del stand; acá se elige qué secciones van y,
- * con IA, el diseño y la ilustración de la tapa.
+ * que, doblada al medio, queda como la carta de un bar.
  *
- * El PDF lo arma el servidor (`/mi-stand/compartir/carta`). Si las secciones
- * elegidas no entran en las dos caras de adentro, no se deja descargar: se le
- * avisa para que saque alguna.
+ * Acá el feriante elige qué platos van y los agrupa como quiera, aparte de
+ * las secciones del stand (las reglas, en `carta-impresa.ts`), y con IA el
+ * diseño y la ilustración de la tapa. Lo que arma se guarda solo, un momento
+ * después de cada cambio: el PDF (`/mi-stand/compartir/carta`) sale de lo
+ * guardado. Mientras guarda, o si no entra en las dos caras de adentro, no se
+ * deja descargar.
+ *
+ * Para ordenar, flechas y no arrastrar, como en «Ordenar catálogo»: arrastrar
+ * en el celular pelea con el scroll, y con el teclado no anda.
  */
 export function CartaParaImprimir({
-  secciones,
+  platos,
+  armadoInicial,
   entraInicial,
   conPrecios,
   disenoInicial,
   logo,
   conIA,
   cupoInicial,
-  medir,
+  guardar,
   disenar,
   ruta = "/mi-stand/compartir/carta",
 }: {
-  secciones: SeccionParaImprimir[];
-  /** Si entra con todas las secciones. */
+  /** Los platos publicados, en el orden del stand. */
+  platos: PlatoParaArmar[];
+  /** Cómo la dejó la última vez; si nunca la armó, como el stand. */
+  armadoInicial: ArmadoDeCarta;
   entraInicial: boolean;
   /** Si la carta del stand muestra los precios. */
   conPrecios: boolean;
@@ -64,57 +105,202 @@ export function CartaParaImprimir({
   /** Si hay IA configurada: sin ella no se ofrece diseñar. */
   conIA: boolean;
   cupoInicial: { restantes: number; proxima: string | null };
-  /** `medirCarta`. */
-  medir: (excluidas: string[]) => Promise<{ entra: boolean }>;
+  /** `guardarCarta`. */
+  guardar: (armado: ArmadoDeCarta) => Promise<EstadoDeLaCarta>;
   /** `disenarCartaConIA`. */
   disenar: () => Promise<EstadoDisenoDeCarta>;
   /** Dónde se arma el PDF. Cambia sólo para probarla con datos de ejemplo. */
   ruta?: string;
 }) {
-  const [excluidas, setExcluidas] = useState<string[]>([]);
+  const [armado, setArmado] = useState(armadoInicial);
   const [entra, setEntra] = useState(entraInicial);
-  const [midiendo, iniciarMedicion] = useTransition();
-  const ultimaMedicion = useRef(0);
+  const [guardado, setGuardado] = useState<Guardado>({ estado: "quieto" });
+  const [anuncio, setAnuncio] = useState("");
+  const [confirmandoVolver, setConfirmandoVolver] = useState(false);
+
+  const ultimo = useRef(armadoInicial);
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enCurso = useRef<Promise<void> | null>(null);
+  const otraVez = useRef(false);
+  const aEnfocar = useRef<{ id: string; boton: string } | null>(null);
+  const contenedorRef = useRef<HTMLDivElement>(null);
 
   const [diseno, setDiseno] = useState(disenoInicial);
-  // Cambia con cada diseño nuevo, para que la vista previa no quede vieja.
+  // Cambia con cada guardado y cada diseño, para que la vista previa no quede
+  // vieja.
   const [version, setVersion] = useState(0);
   const [cupo, setCupo] = useState(cupoInicial);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [disenando, iniciarDiseno] = useTransition();
 
-  // El visor de PDF del navegador, para la vista previa. Los celulares no lo
-  // tienen: ahí la carta se abre aparte. Se mira después de montar, porque en
-  // el servidor no hay navegador.
-  const [conVisor, setConVisor] = useState(false);
-  useEffect(() => {
-    setConVisor(Boolean(navigator.pdfViewerEnabled));
-  }, []);
+  const conVisor = useVisorDePdf();
 
-  const conSecciones = secciones.some((seccion) => seccion.nombre !== null);
-  const elegidas = secciones.filter(
-    (seccion) => !excluidas.includes(seccion.clave),
+  /**
+   * Guarda lo último ya, sin esperar. De a un guardado por vez y siempre el
+   * último armado: si cambia algo mientras guarda, vuelve a guardar al
+   * terminar. La promesa termina cuando lo último quedó guardado.
+   */
+  function guardarYa(): Promise<void> {
+    if (espera.current) {
+      clearTimeout(espera.current);
+      espera.current = null;
+    }
+    if (enCurso.current) {
+      otraVez.current = true;
+      return enCurso.current;
+    }
+    setGuardado({ estado: "guardando" });
+    enCurso.current = (async () => {
+      let resultado: EstadoDeLaCarta;
+      do {
+        otraVez.current = false;
+        resultado = await guardar(ultimo.current).catch(() => ({
+          ok: false,
+          entra: false,
+          mensaje:
+            "No se pudo guardar la carta. Revisá la conexión y probá de nuevo.",
+        }));
+      } while (otraVez.current);
+      enCurso.current = null;
+
+      if (!resultado.ok) {
+        setGuardado({
+          estado: "error",
+          mensaje: resultado.mensaje ?? "No se pudo guardar la carta.",
+        });
+        return;
+      }
+      setEntra(resultado.entra);
+      setVersion((anterior) => anterior + 1);
+      // Si tocó algo mientras guardaba, eso todavía espera su turno.
+      setGuardado({ estado: espera.current ? "pendiente" : "guardado" });
+    })();
+    return enCurso.current;
+  }
+
+  function aplicar(nuevo: ArmadoDeCarta, aviso?: string): void {
+    setArmado(nuevo);
+    ultimo.current = nuevo;
+    if (aviso) setAnuncio(aviso);
+    if (espera.current) clearTimeout(espera.current);
+    espera.current = setTimeout(() => void guardarYa(), ESPERA_PARA_GUARDAR_MS);
+    if (!enCurso.current) setGuardado({ estado: "pendiente" });
+  }
+
+  // Si se va con algo sin guardar (otra pestaña del sitio), lo guarda igual.
+  useEffect(
+    () => () => {
+      if (espera.current) {
+        clearTimeout(espera.current);
+        void guardar(ultimo.current).catch(() => undefined);
+      }
+    },
+    [guardar],
   );
-  const ninguna = elegidas.length === 0;
-  const sePuede = entra && !ninguna && !midiendo;
 
-  function alternar(clave: string) {
-    const nuevas = excluidas.includes(clave)
-      ? excluidas.filter((otra) => otra !== clave)
-      : [...excluidas, clave];
-    setExcluidas(nuevas);
-    if (nuevas.length === secciones.length) return;
-    const esta = ++ultimaMedicion.current;
-    iniciarMedicion(async () => {
-      const { entra: entraAhora } = await medir(nuevas);
-      // Si tocó otra sección mientras tanto, vale la medición de esa.
-      if (esta === ultimaMedicion.current) setEntra(entraAhora);
-    });
+  // El foco sigue al que se movió, como en «Ordenar catálogo». Si su flecha
+  // quedó deshabilitada, va a otro botón de la misma fila.
+  useEffect(() => {
+    const objetivo = aEnfocar.current;
+    if (!objetivo) return;
+    aEnfocar.current = null;
+    const fila = contenedorRef.current?.querySelector(
+      `[data-id="${CSS.escape(objetivo.id)}"]`,
+    );
+    const control =
+      fila?.querySelector<HTMLElement>(`${objetivo.boton}:not(:disabled)`) ??
+      fila?.querySelector<HTMLElement>("button:not(:disabled), select");
+    control?.focus();
+  }, [armado]);
+
+  const porId = new Map(platos.map((plato) => [plato.id, plato]));
+  const nuevos = platosNuevos(
+    armado,
+    platos.map((plato) => plato.id),
+  );
+  const enLaCarta = armado.grupos.reduce(
+    (suma, grupo) => suma + grupo.platos.length,
+    0,
+  );
+  const nombreDelGrupo = (indice: number) =>
+    armado.grupos[indice]?.nombre.trim() || `Grupo ${indice + 1}`;
+  const destinos = [
+    ...armado.grupos.map((grupo, indice) => ({
+      valor: grupo.id,
+      etiqueta: nombreDelGrupo(indice),
+    })),
+    { valor: FUERA, etiqueta: "No va" },
+  ];
+
+  function llevarPlato(id: string, destino: string): void {
+    const plato = porId.get(id);
+    const indice = armado.grupos.findIndex((grupo) => grupo.id === destino);
+    aEnfocar.current = { id, boton: "select" };
+    aplicar(
+      ponerPlato(armado, id, destino),
+      plato &&
+        (indice >= 0
+          ? `«${plato.nombre}» pasó a ${nombreDelGrupo(indice)}.`
+          : `«${plato.nombre}» no va en la carta.`),
+    );
+  }
+
+  function moverPlato(
+    grupo: string,
+    desde: number,
+    hasta: number,
+    accion: "subir" | "bajar",
+  ): void {
+    const id = armado.grupos.find((otro) => otro.id === grupo)?.platos[desde];
+    if (!id) return;
+    aEnfocar.current = { id, boton: `[data-accion="${accion}"]` };
+    aplicar(moverEnElGrupo(armado, grupo, desde, hasta));
+  }
+
+  function moverElGrupo(
+    desde: number,
+    hasta: number,
+    accion: "subir" | "bajar",
+  ): void {
+    const grupo = armado.grupos[desde];
+    if (!grupo) return;
+    aEnfocar.current = { id: grupo.id, boton: `[data-accion="${accion}"]` };
+    aplicar(
+      moverGrupo(armado, desde, hasta),
+      `${nombreDelGrupo(desde)} quedó en el lugar ${hasta + 1} de ${armado.grupos.length}.`,
+    );
+  }
+
+  function nuevoGrupo(): void {
+    const { armado: nuevo, id } = agregarGrupo(armado);
+    aEnfocar.current = { id, boton: "input" };
+    aplicar(nuevo);
+  }
+
+  function sacarGrupo(indice: number): void {
+    const grupo = armado.grupos[indice];
+    if (!grupo) return;
+    aplicar(
+      quitarGrupo(armado, grupo.id),
+      grupo.platos.length > 0
+        ? `Se quitó ${nombreDelGrupo(indice)}. Sus platos pasaron a «No van».`
+        : `Se quitó ${nombreDelGrupo(indice)}.`,
+    );
+  }
+
+  function volverComoElStand(): void {
+    setConfirmandoVolver(false);
+    aplicar(
+      armadoComoElStand(platos),
+      "La carta quedó como tu stand, con todos los platos.",
+    );
   }
 
   function pedirDiseno() {
     setMensaje(null);
     iniciarDiseno(async () => {
+      // La ilustración mira los platos de la carta: primero, lo último.
+      if (espera.current || enCurso.current) await guardarYa();
       const estado = await disenar();
       if (estado.restantes !== undefined) {
         setCupo({
@@ -131,91 +317,321 @@ export function CartaParaImprimir({
     });
   }
 
-  const url = useMemo(() => {
-    const parametros = new URLSearchParams();
-    for (const clave of excluidas) parametros.append("sin", clave);
-    if (version > 0) parametros.set("v", String(version));
-    const consulta = parametros.toString();
-    return consulta ? `${ruta}?${consulta}` : ruta;
-  }, [excluidas, version, ruta]);
+  const listo = guardado.estado === "quieto" || guardado.estado === "guardado";
+  const sePuede = listo && entra && enLaCarta > 0;
+  const url = version > 0 ? `${ruta}?v=${version}` : ruta;
   const urlDeDescarga = `${url}${url.includes("?") ? "&" : "?"}descargar=1`;
 
-  const sinPrecio = secciones
-    .filter((seccion) => !excluidas.includes(seccion.clave))
-    .reduce((suma, seccion) => suma + seccion.sinPrecio, 0);
+  /** La fila de un plato: nombre, precio, flechas (si está en un grupo) y adónde va. */
+  function filaDePlato(
+    id: string,
+    donde: string,
+    posicion?: { indice: number; grupo: string; total: number },
+  ) {
+    const plato = porId.get(id);
+    if (!plato) return null;
+    const precio = precioDeCarta(plato.precio);
+    return (
+      <li
+        key={id}
+        data-id={id}
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-superficie px-3 py-2"
+      >
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="truncate text-sm font-medium text-slate-900">
+            {plato.nombre.trim() || "(sin nombre)"}
+          </p>
+          {precio ? (
+            <p className="text-xs text-slate-500">{precio}</p>
+          ) : (
+            conPrecios && <p className="text-xs text-acento-800">Sin precio</p>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {posicion && (
+            <>
+              <BotonDeMover
+                accion="subir"
+                etiqueta={`Subir «${plato.nombre}»`}
+                deshabilitado={posicion.indice === 0}
+                alTocar={() =>
+                  moverPlato(
+                    posicion.grupo,
+                    posicion.indice,
+                    posicion.indice - 1,
+                    "subir",
+                  )
+                }
+              >
+                <IconoChevronArriba className="size-5" />
+              </BotonDeMover>
+              <BotonDeMover
+                accion="bajar"
+                etiqueta={`Bajar «${plato.nombre}»`}
+                deshabilitado={posicion.indice === posicion.total - 1}
+                alTocar={() =>
+                  moverPlato(
+                    posicion.grupo,
+                    posicion.indice,
+                    posicion.indice + 1,
+                    "bajar",
+                  )
+                }
+              >
+                <IconoChevronAbajo className="size-5" />
+              </BotonDeMover>
+            </>
+          )}
+          <Seleccion
+            name={`donde-${id}`}
+            aria-label={`Dónde va «${plato.nombre}»`}
+            opciones={destinos}
+            placeholder={donde === "" ? "Elegí dónde va…" : undefined}
+            value={donde}
+            onChange={(evento) => {
+              if (evento.target.value) llevarPlato(id, evento.target.value);
+            }}
+            className="w-44 py-1.5"
+          />
+        </div>
+      </li>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
       <div className="space-y-6">
-        <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">
-          <h2 className="font-semibold text-slate-900">
-            {conSecciones ? "Qué secciones van" : "Tus platos"}
-          </h2>
+        <section
+          ref={contenedorRef}
+          className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5"
+        >
+          <p className="sr-only" role="status">
+            {anuncio}
+          </p>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-semibold text-slate-900">Qué va en la carta</h2>
+            <p
+              className={cn(
+                "text-xs",
+                guardado.estado === "error" ? "text-red-700" : "text-slate-500",
+              )}
+              aria-live="polite"
+            >
+              {guardado.estado === "guardando" ||
+              guardado.estado === "pendiente"
+                ? "Guardando…"
+                : guardado.estado === "guardado"
+                  ? "Guardado"
+                  : ""}
+            </p>
+          </div>
           <p className="mt-1 text-sm text-slate-600">
-            Van como están en tu carta: los mismos platos, en el mismo orden.
-            {conSecciones &&
-              " Si no entran todas en la hoja, sacá alguna: en tu stand siguen estando."}
+            Elegí qué platos van y agrupalos como quieras. Es sólo para la carta
+            impresa: tu stand queda como está.
+            {!conPrecios && (
+              <>
+                {" "}
+                Sale sin precios, como tu carta del stand; para que salgan, tocá
+                «Mostrar precios» en{" "}
+                <Link
+                  href="/mi-stand"
+                  className="font-medium text-municipal-700 underline underline-offset-2"
+                >
+                  Mi stand
+                </Link>
+                .
+              </>
+            )}
           </p>
 
-          {conSecciones ? (
-            <ul className="mt-4 space-y-3">
-              {secciones.map((seccion) => (
-                <li key={seccion.clave}>
-                  <Casilla
-                    name={`seccion-${seccion.clave}`}
-                    etiqueta={seccion.nombre}
-                    checked={!excluidas.includes(seccion.clave)}
-                    onChange={() => alternar(seccion.clave)}
-                    ayuda={`${seccion.platos} ${seccion.platos === 1 ? "plato" : "platos"}`}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-slate-700">
-              {secciones[0]?.platos ?? 0}{" "}
-              {secciones[0]?.platos === 1 ? "plato" : "platos"}.
-            </p>
+          {guardado.estado === "error" && (
+            <Alerta tipo="error" className="mt-4">
+              {guardado.mensaje}{" "}
+              <button
+                type="button"
+                onClick={() => void guardarYa()}
+                className="font-semibold underline underline-offset-2"
+              >
+                Probar de nuevo
+              </button>
+            </Alerta>
           )}
 
-          {conPrecios && sinPrecio > 0 && (
-            <p className="mt-4 text-xs text-slate-500">
-              {sinPrecio === 1
-                ? "Un plato no tiene precio cargado: sale sin precio."
-                : `${sinPrecio} platos no tienen precio cargado: salen sin precio.`}
-            </p>
-          )}
-          {!conPrecios && (
-            <p className="mt-4 text-xs text-slate-500">
-              Sale sin precios, como tu carta del stand. Para que salgan, tocá
-              «Mostrar precios» en{" "}
+          {platos.length === 0 ? (
+            <Alerta tipo="info" className="mt-4">
+              Todavía no tenés platos publicados. Cargalos en{" "}
               <Link
                 href="/mi-stand"
-                className="font-medium text-municipal-700 underline underline-offset-2"
+                className="font-medium underline underline-offset-2"
               >
                 Mi stand
-              </Link>
-              .
-            </p>
-          )}
-
-          {ninguna ? (
-            <Alerta tipo="advertencia" className="mt-4">
-              Elegí al menos una sección.
+              </Link>{" "}
+              y acá vas a poder armar la carta.
             </Alerta>
           ) : (
-            !entra &&
-            !midiendo && (
-              <Alerta
-                tipo="advertencia"
-                titulo="Tu carta no entra en la hoja"
-                className="mt-4"
+            <>
+              {nuevos.length > 0 && (
+                <div className="mt-4 rounded-xl border border-municipal-200 bg-municipal-50 p-3 sm:p-4">
+                  <h3 className="text-sm font-semibold text-municipal-900">
+                    {nuevos.length === 1
+                      ? "Tenés 1 plato nuevo sin poner en la carta"
+                      : `Tenés ${nuevos.length} platos nuevos sin poner en la carta`}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-municipal-900">
+                    Los cargaste después de armarla. Elegí dónde va cada uno.
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {nuevos.map((id) => filaDePlato(id, ""))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-4 space-y-4">
+                {armado.grupos.map((grupo, indice) => (
+                  <section
+                    key={grupo.id}
+                    data-id={grupo.id}
+                    aria-label={nombreDelGrupo(indice)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                  >
+                    <div className="flex items-center gap-1">
+                      <label htmlFor={`grupo-${grupo.id}`} className="sr-only">
+                        Nombre del grupo {indice + 1}
+                      </label>
+                      <input
+                        id={`grupo-${grupo.id}`}
+                        value={grupo.nombre}
+                        maxLength={LARGO_DEL_NOMBRE_DE_GRUPO}
+                        placeholder="Nombre (ej.: Entradas)"
+                        onChange={(evento) =>
+                          aplicar(
+                            renombrarGrupo(
+                              armado,
+                              grupo.id,
+                              evento.target.value,
+                            ),
+                          )
+                        }
+                        className={cn(
+                          ESTILO_CONTROL,
+                          BORDE_NORMAL,
+                          "mr-1 min-w-0 flex-1 font-semibold",
+                        )}
+                      />
+                      <BotonDeMover
+                        accion="subir"
+                        etiqueta={`Subir ${nombreDelGrupo(indice)}`}
+                        deshabilitado={indice === 0}
+                        alTocar={() =>
+                          moverElGrupo(indice, indice - 1, "subir")
+                        }
+                      >
+                        <IconoChevronArriba className="size-5" />
+                      </BotonDeMover>
+                      <BotonDeMover
+                        accion="bajar"
+                        etiqueta={`Bajar ${nombreDelGrupo(indice)}`}
+                        deshabilitado={indice === armado.grupos.length - 1}
+                        alTocar={() =>
+                          moverElGrupo(indice, indice + 1, "bajar")
+                        }
+                      >
+                        <IconoChevronAbajo className="size-5" />
+                      </BotonDeMover>
+                      <button
+                        type="button"
+                        onClick={() => sacarGrupo(indice)}
+                        aria-label={`Quitar ${nombreDelGrupo(indice)}`}
+                        title="Quitar el grupo: sus platos pasan a «No van»"
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600"
+                      >
+                        <IconoTacho className="size-5" />
+                      </button>
+                    </div>
+                    {grupo.platos.length === 0 ? (
+                      <p className="mt-2 px-1 text-sm text-slate-500">
+                        Sin platos. Para poner uno acá, elegí «
+                        {nombreDelGrupo(indice)}» en el plato.
+                      </p>
+                    ) : (
+                      <>
+                        {!grupo.nombre.trim() && (
+                          <p className="mt-1 px-1 text-xs text-slate-500">
+                            Sin nombre, sus platos van sin título.
+                          </p>
+                        )}
+                        <ol className="mt-2 space-y-2">
+                          {grupo.platos.map((id, enElGrupo) =>
+                            filaDePlato(id, grupo.id, {
+                              indice: enElGrupo,
+                              grupo: grupo.id,
+                              total: grupo.platos.length,
+                            }),
+                          )}
+                        </ol>
+                      </>
+                    )}
+                  </section>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={nuevoGrupo}
+                disabled={armado.grupos.length >= MAXIMO_DE_GRUPOS}
+                className={cn(estilosBoton("contorno"), "mt-4")}
               >
-                {conSecciones
-                  ? "Sacá alguna sección hasta que entre. Las que saques siguen en tu stand."
-                  : "Tiene demasiados platos para las dos caras de adentro. Ordenalos en secciones (Entradas, Bebidas…) desde cada plato, y acá vas a poder elegir cuáles van."}
-              </Alerta>
-            )
+                <IconoMas className="size-4" />
+                Agregar grupo
+              </button>
+
+              {armado.fuera.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    No van en la carta ({armado.fuera.length})
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    En tu stand siguen estando.
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {armado.fuera.map((id) => filaDePlato(id, FUERA))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-6 border-t border-slate-200 pt-4 text-sm">
+                {confirmandoVolver ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-slate-700">
+                      ¿Volver a armarla como tu stand, con todos los platos? Se
+                      pierden los grupos que armaste.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={volverComoElStand}
+                      className={estilosBoton("secundario", "sm")}
+                    >
+                      Sí, volver
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmandoVolver(false)}
+                      className={estilosBoton("fantasma", "sm")}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmandoVolver(true)}
+                    className="font-medium text-municipal-700 underline underline-offset-2"
+                  >
+                    Volver a armarla como mi stand
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </section>
 
@@ -253,7 +669,7 @@ export function CartaParaImprimir({
               <button
                 type="button"
                 onClick={pedirDiseno}
-                disabled={disenando || cupo.restantes === 0}
+                disabled={disenando || cupo.restantes === 0 || enLaCarta === 0}
                 className={cn(
                   estilosBoton("primario"),
                   "mt-4 w-full sm:w-auto",
@@ -291,8 +707,8 @@ export function CartaParaImprimir({
                 )}
               >
                 {cupo.restantes === 0
-                  ? `Ya usaste los ${PUBLICIDADES_POR_PERIODO} diseños de estos ${DIAS_DEL_PERIODO} días. Vas a poder diseñar otra ${cupo.proxima ? cuandoPuedeOtra(new Date(cupo.proxima)) : "en unos días"}. Mientras tanto, la carta se descarga con el último.`
-                  : `Te ${cupo.restantes === 1 ? "queda 1" : `quedan ${cupo.restantes}`} de ${PUBLICIDADES_POR_PERIODO}. Cada diseño vuelve a estar disponible ${DIAS_DEL_PERIODO} días después.`}
+                  ? `Ya usaste los ${DISENOS_POR_PERIODO} diseños de los últimos ${DIAS_DEL_PERIODO_DE_DISENO} días. Vas a poder diseñar otra ${cupo.proxima ? cuandoPuedeOtra(new Date(cupo.proxima)) : "en unos días"}. Mientras tanto, la carta se descarga con el último.`
+                  : `Te ${cupo.restantes === 1 ? "queda 1" : `quedan ${cupo.restantes}`} de ${DISENOS_POR_PERIODO} por mes. Cada diseño vuelve a estar disponible ${DIAS_DEL_PERIODO_DE_DISENO} días después de hacerlo.`}
               </p>
               {mensaje && (
                 <Alerta tipo="error" className="mt-3">
@@ -306,13 +722,26 @@ export function CartaParaImprimir({
 
       <div className="space-y-3 lg:sticky lg:top-6 lg:self-start">
         {conVisor && sePuede && (
-          <iframe
-            key={url}
-            src={`${url}#toolbar=0&navpanes=0&view=Fit`}
-            title="Vista previa de la carta"
-            className="aspect-[297/210] w-full rounded-xl bg-slate-100 shadow-sm ring-1 ring-slate-200"
+          <VistaPreviaPdf
+            src={url}
+            titulo="Vista previa de la carta"
+            className="aspect-[297/210] w-full"
           />
         )}
+        {platos.length > 0 &&
+          listo &&
+          (enLaCarta === 0 ? (
+            <Alerta tipo="advertencia">
+              Poné al menos un plato en la carta.
+            </Alerta>
+          ) : (
+            !entra && (
+              <Alerta tipo="advertencia" titulo="Tu carta no entra en la hoja">
+                Pasá algún plato a «No va» hasta que entre. En tu stand siguen
+                estando.
+              </Alerta>
+            )
+          ))}
         {sePuede ? (
           <div className="flex flex-col gap-2 sm:flex-row">
             <a
@@ -339,7 +768,9 @@ export function CartaParaImprimir({
             disabled
             className={cn(estilosBoton("primario"), "w-full")}
           >
-            {midiendo ? "Midiendo la carta…" : "Descargar PDF"}
+            {guardado.estado === "pendiente" || guardado.estado === "guardando"
+              ? "Guardando la carta…"
+              : "Descargar PDF"}
           </button>
         )}
         <section className="rounded-xl border border-slate-200 bg-superficie p-4 sm:p-5">

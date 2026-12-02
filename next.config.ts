@@ -32,9 +32,11 @@ const nextConfig: NextConfig = {
     // Las tipografías de la imagen del catálogo, que se leen del disco.
     "/mi-stand/compartir/imagen": ["./src/fuentes/imagenes/*.ttf"],
     // Y las de la carta para imprimir, que además usa las Baloo: el PDF lo
-    // arma su ruta, y la página lo mide para saber si entra.
+    // arma su ruta, y la página lo mide para saber si entra. El cartel del QR
+    // usa las mismas.
     "/mi-stand/compartir": FUENTES_DE_LA_CARTA,
     "/mi-stand/compartir/carta": FUENTES_DE_LA_CARTA,
+    "/mi-stand/compartir/qr/cartel": FUENTES_DE_LA_CARTA,
   },
   /**
    * Direcciones de ferias que cambiaron de nombre, para que no se rompan los

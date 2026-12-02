@@ -389,7 +389,8 @@ function FilaParaOrdenar({
   );
 }
 
-function BotonDeMover({
+/** Una flecha para ordenar. La usa también el armado de la carta impresa. */
+export function BotonDeMover({
   accion,
   etiqueta,
   deshabilitado,

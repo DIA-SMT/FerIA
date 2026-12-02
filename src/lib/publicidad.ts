@@ -27,24 +27,29 @@ export interface CupoDePublicidad {
   proxima: Date | null;
 }
 
-/** El cupo a partir de cuándo generó las del período. */
+/**
+ * El cupo a partir de cuándo generó las del período. Por defecto, el de la
+ * imagen publicitaria; la carta para imprimir pasa el suyo.
+ */
 export function cupoDePublicidad(
   generadas: Date[],
   ahora: Date,
+  {
+    cuantas = PUBLICIDADES_POR_PERIODO,
+    periodoMs = UN_PERIODO_MS,
+  }: { cuantas?: number; periodoMs?: number } = {},
 ): CupoDePublicidad {
   const recientes = generadas
-    .filter((fecha) => ahora.getTime() - fecha.getTime() < UN_PERIODO_MS)
+    .filter((fecha) => ahora.getTime() - fecha.getTime() < periodoMs)
     .sort((una, otra) => una.getTime() - otra.getTime());
-  const restantes = Math.max(0, PUBLICIDADES_POR_PERIODO - recientes.length);
+  const restantes = Math.max(0, cuantas - recientes.length);
   // Si no le quedan, la próxima se libera cuando vence la más vieja de las
   // que cuentan.
-  const vence = recientes[recientes.length - PUBLICIDADES_POR_PERIODO];
+  const vence = recientes[recientes.length - cuantas];
   return {
     restantes,
     proxima:
-      restantes === 0 && vence
-        ? new Date(vence.getTime() + UN_PERIODO_MS)
-        : null,
+      restantes === 0 && vence ? new Date(vence.getTime() + periodoMs) : null,
   };
 }
 
