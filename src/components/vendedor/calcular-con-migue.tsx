@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 
 import {
   useAsistente,
@@ -32,8 +31,13 @@ export function primeraPregunta(productos: string[]): TurnoDeMigue {
 }
 
 /**
- * El atajo de «Precios y costos»: abre a Migue con la primera pregunta. El
- * formulario sigue a mano para quien prefiere completarlo solo.
+ * El atajo de «Precios y costos»: abre a Migue con la primera pregunta.
+ *
+ * Hasta el 2/12/2026 tenía abajo «Prefiero completarlo yo», que llevaba al
+ * formulario de la ficha. Lo sacó Lucas: quien quiere hacer la cuenta solo ya
+ * tiene la calculadora rápida de arriba, y eran tres caminos para lo mismo. Con
+ * Migue, las fichas nuevas se arman conversando; las guardadas se siguen
+ * editando con el formulario.
  */
 export function CalcularConMigue({ productos }: { productos: string[] }) {
   const asistente = useAsistente();
@@ -62,21 +66,14 @@ export function CalcularConMigue({ productos }: { productos: string[] }) {
           recomendado.
         </p>
       </div>
-      <div className="flex flex-col items-start gap-2 sm:items-end">
-        <button
-          type="button"
-          onClick={() => asistente.presentar(primeraPregunta(productos))}
-          className={estilosBoton("primario")}
-        >
-          Calcular un precio con Migue
-        </button>
-        <Link
-          href="/mi-stand/costos/nueva"
-          className="text-sm font-medium text-municipal-600 hover:text-municipal-700"
-        >
-          Prefiero completarlo yo
-        </Link>
-      </div>
+      <button
+        type="button"
+        onClick={() => asistente.presentar(primeraPregunta(productos))}
+        // Sin `self-start`, en el teléfono la columna lo estira a todo el ancho.
+        className={`${estilosBoton("primario")} self-start sm:self-center`}
+      >
+        Calcular un precio con Migue
+      </button>
     </section>
   );
 }

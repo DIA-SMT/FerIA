@@ -29,8 +29,8 @@ const plata = (valor: number) => formatearMoneda(valor, { centavos: true });
  * abre, así siempre es la de hoy.
  *
  * Con IA, lo primero es Migue: arma la ficha conversando, de a una pregunta
- * y con botones para responder. El formulario queda como «Prefiero
- * completarlo yo».
+ * y con botones para responder. Las fichas nuevas salen sólo de ahí; la
+ * cuenta al pasar es la calculadora rápida (ver `CalcularConMigue`).
  */
 export default async function PaginaPreciosYCostos() {
   const { vendedor } = await obtenerVendedorActual();
@@ -89,7 +89,7 @@ export default async function PaginaPreciosYCostos() {
 
       {/* La cuenta en el momento, sin cargar nada; las fichas de abajo son
           la cuenta completa. */}
-      <CalculadoraRapida />
+      <CalculadoraRapida conMigue={conMigue} />
 
       {conMigue && (
         <CalcularConMigue

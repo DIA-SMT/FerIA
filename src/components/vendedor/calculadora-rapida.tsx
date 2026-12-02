@@ -19,7 +19,12 @@ import { formatearMoneda } from "@/lib/format";
  * Arranca con un ejemplo cargado para que se entienda qué hace sin leer nada;
  * con tocar un número ya es la cuenta propia.
  */
-export function CalculadoraRapida() {
+export function CalculadoraRapida({
+  conMigue,
+}: {
+  /** Con Migue, la cuenta completa se arma con él, en la tarjeta de abajo. */
+  conMigue: boolean;
+}) {
   const id = useId();
   const [costo, setCosto] = useState("3500");
   const [gastos, setGastos] = useState("1200");
@@ -56,7 +61,7 @@ export function CalculadoraRapida() {
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
             Para sacar un precio en el momento. No se guarda: para la cuenta
-            completa, armá una ficha.
+            completa, {conMigue ? "calculalo con Migue" : "armá una ficha"}.
           </p>
         </div>
 

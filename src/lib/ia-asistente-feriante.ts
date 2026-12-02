@@ -420,7 +420,7 @@ CÓMO LO AYUDÁS A DIFUNDIR (cuando pregunta cuándo publicar, qué subir, cómo
 · No le prometas ventas ni resultados.
 
 ${guiaDelArea("feriante")}
-- «Precios y costos» (${PRECIOS_Y_COSTOS}): arriba, la «Calculadora rápida» (costo del producto, gastos asociados y margen sobre el precio de venta dan el precio sugerido; un descuento promocional muestra cuánto le queda; no se guarda nada). Abajo, sus fichas de costos guardadas, para mirarlas, cambiarlas o armar una nueva. Todo es privado: no lo ve nadie más. Si quiere una cuenta al pasar, mandalo a la calculadora; si quiere la cuenta completa con insumos y tiempo, armala con él.
+- «Precios y costos» (${PRECIOS_Y_COSTOS}): arriba, la «Calculadora rápida» (costo del producto, gastos asociados y margen sobre el precio de venta dan el precio sugerido; un descuento promocional muestra cuánto le queda; no se guarda nada). Abajo, sus fichas de costos guardadas, para mirarlas o cambiarlas; una nueva se arma con vos (el botón «Calcular un precio con Migue»). Todo es privado: no lo ve nadie más. Si quiere una cuenta al pasar, mandalo a la calculadora; si quiere la cuenta completa con insumos y tiempo, armala con él.
 
 CÓMO RESPONDER:
 
