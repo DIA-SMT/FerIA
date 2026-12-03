@@ -19,7 +19,9 @@ export default async function PaginaEditarFecha({
 
   const edicion = await prisma.edicionFeria.findUnique({
     where: { id },
-    include: { feria: { select: { id: true, nombre: true } } },
+    include: {
+      feria: { select: { id: true, nombre: true, direccion: true } },
+    },
   });
 
   if (!edicion) notFound();
@@ -45,6 +47,7 @@ export default async function PaginaEditarFecha({
       <FormularioEdicion
         accion={actualizarEdicion}
         feriaId={edicion.feria.id}
+        direccionFeria={edicion.feria.direccion}
         mostrarCanon={hayCanon()}
         edicion={{
           id: edicion.id,

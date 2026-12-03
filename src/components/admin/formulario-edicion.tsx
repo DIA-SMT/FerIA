@@ -41,6 +41,12 @@ interface PropsFormularioEdicion {
     datos: FormData,
   ) => Promise<EstadoFormulario>;
   feriaId: string;
+  /**
+   * La dirección de siempre de la feria. Vacía en las que cambian de lugar
+   * cada vez, como Artesanos: ahí el lugar de la fecha es «Dónde es» y va a la
+   * vista, al lado de las fechas.
+   */
+  direccionFeria: string;
   edicion?: ValoresEdicion;
   /**
    * Lo decide `hayCanon()` en el servidor y llega por prop: este componente es
@@ -56,10 +62,16 @@ interface PropsFormularioEdicion {
  * Arriba lo de siempre —días, horario, stands y si se ve— y lo que se usa de
  * vez en cuando (un nombre, otro lugar, una aclaración) plegado en «Más
  * opciones», que se abre solo si ya tiene algo cargado o un error.
+ *
+ * En una feria sin dirección de siempre el lugar no es «de vez en cuando»: es
+ * lo único que dice adónde ir. Ahí se llama «Dónde es» y va arriba, a la
+ * vista (pedido del 3/12/2026: escondido en «Más opciones» como «Otro lugar»,
+ * las fechas de Artesanos salían como «Lugar a confirmar»).
  */
 export function FormularioEdicion({
   accion,
   feriaId,
+  direccionFeria,
   edicion,
   mostrarCanon,
 }: PropsFormularioEdicion) {
@@ -68,12 +80,12 @@ export function FormularioEdicion({
 
   // Una fecha nueva se muestra: cargarla es casi siempre para eso.
   const seVe = edicion ? fechaVisible(edicion.estado) : true;
+  const sinDireccion = !direccionFeria.trim();
   const masOpcionesAbierto = Boolean(
     edicion?.nombre ||
-    edicion?.lugar ||
+    (!sinDireccion && (edicion?.lugar || errores?.lugar)) ||
     edicion?.horario ||
     errores?.nombre ||
-    errores?.lugar ||
     errores?.horario ||
     errores?.montoCanon ||
     errores?.vencimientoCanon,
@@ -87,7 +99,9 @@ export function FormularioEdicion({
       <AvisoDelEnvio estado={estado} />
 
       <Tarjeta>
-        <TarjetaEncabezado titulo="Cuándo es" />
+        <TarjetaEncabezado
+          titulo={sinDireccion ? "Cuándo y dónde es" : "Cuándo es"}
+        />
         <TarjetaCuerpo className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
@@ -121,6 +135,15 @@ export function FormularioEdicion({
               />
             </Campo>
           </div>
+
+          {sinDireccion && (
+            <CampoLugar
+              etiqueta="Dónde es"
+              ayuda="Esta feria no tiene una dirección fija. Escribí el lugar con la calle, así «Cómo llegar» lo encuentra en el mapa. Si todavía no se sabe, dejalo vacío: se ve «Lugar a confirmar»."
+              valor={edicion?.lugar}
+              errores={errores?.lugar}
+            />
+          )}
 
           {/* Días y horas son lo que la portada imprime en la tarjeta de cada
               feria de la semana («Sáb · 8:00 a 14:00»). Mientras estén vacíos
@@ -267,7 +290,9 @@ export function FormularioEdicion({
               Más opciones
             </span>
             <span className="block text-xs text-slate-500">
-              Un nombre, otro lugar, una aclaración del horario
+              {sinDireccion
+                ? "Un nombre o una aclaración del horario"
+                : "Un nombre, otro lugar, una aclaración del horario"}
               {mostrarCanon ? " o el canon" : ""}.
             </span>
           </span>
@@ -289,19 +314,14 @@ export function FormularioEdicion({
             />
           </Campo>
 
-          <Campo
-            htmlFor="lugar"
-            etiqueta="Otro lugar"
-            ayuda="Sólo si esta vez no es en la dirección de siempre de la feria."
-            errores={errores?.lugar}
-          >
-            <Entrada
-              name="lugar"
-              defaultValue={edicion?.lugar ?? ""}
-              placeholder="Ej. Plaza Independencia, 24 de Septiembre al 400"
+          {!sinDireccion && (
+            <CampoLugar
+              etiqueta="Otro lugar"
+              ayuda={`Sólo si esta vez no es en la dirección de siempre: ${direccionFeria.trim()}.`}
+              valor={edicion?.lugar}
               errores={errores?.lugar}
             />
-          </Campo>
+          )}
 
           <Campo
             htmlFor="horario"
@@ -372,5 +392,29 @@ export function FormularioEdicion({
         <BotonEnvio>{edicion ? "Guardar cambios" : "Cargar fecha"}</BotonEnvio>
       </div>
     </form>
+  );
+}
+
+/** El lugar de la fecha: arriba como «Dónde es» o en «Más opciones». */
+function CampoLugar({
+  etiqueta,
+  ayuda,
+  valor,
+  errores,
+}: {
+  etiqueta: string;
+  ayuda: string;
+  valor?: string | null;
+  errores?: string[];
+}) {
+  return (
+    <Campo htmlFor="lugar" etiqueta={etiqueta} ayuda={ayuda} errores={errores}>
+      <Entrada
+        name="lugar"
+        defaultValue={valor ?? ""}
+        placeholder="Ej. Plaza Independencia, 24 de Septiembre al 400"
+        errores={errores}
+      />
+    </Campo>
   );
 }

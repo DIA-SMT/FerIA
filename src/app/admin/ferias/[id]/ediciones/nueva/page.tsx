@@ -17,7 +17,7 @@ export default async function PaginaCargarFecha({
 
   const feria = await prisma.feria.findUnique({
     where: { id },
-    select: { id: true, nombre: true },
+    select: { id: true, nombre: true, direccion: true },
   });
 
   if (!feria) notFound();
@@ -36,6 +36,7 @@ export default async function PaginaCargarFecha({
       <FormularioEdicion
         accion={crearEdicion}
         feriaId={feria.id}
+        direccionFeria={feria.direccion}
         mostrarCanon={hayCanon()}
       />
     </div>
