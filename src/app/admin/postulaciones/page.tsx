@@ -559,21 +559,31 @@ export default async function PaginaPostulaciones({
 
                       <div className="flex shrink-0 items-center gap-3">
                         {/* Habilitado todavía no es «tiene lugar». El paso que
-                            falta es el mapa de una edición, y hasta ahora había
+                            falta es el mapa de una fecha, y hasta ahora había
                             que acordarse de ir a buscarlo por el menú: Ferias,
-                            la feria, la edición, el stand. */}
+                            la feria, la fecha, el stand. Si la feria no tiene
+                            fecha próxima no se ofrece nada: cargarla es cosa
+                            de la feria, no de este feriante, y ya lo avisa la
+                            pantalla de Ferias (pedido del 3/12/2026). */}
                         {postulacion.estado === "ACEPTADA" &&
+                          proxima &&
                           (puesto ? (
                             <span className="text-sm text-slate-500">
-                              Puesto {puesto.numero} en {proxima?.nombre}
+                              Puesto {puesto.numero}{" "}
+                              {/* Sin nombre propio, «en » quedaba colgando:
+                                  se nombra por los días. */}
+                              {proxima.nombre
+                                ? `en ${proxima.nombre}`
+                                : formatearRangoFechas(
+                                    proxima.fechaInicio,
+                                    proxima.fechaFin,
+                                  )}
                             </span>
-                          ) : proxima ? (
+                          ) : (
                             <Link
                               href={`/admin/ediciones/${proxima.id}`}
                               className="text-sm font-medium text-municipal-600 transition-colors hover:text-municipal-700"
                             >
-                              {/* Sin nombre propio, «en » quedaba colgando:
-                                  se nombra por los días. */}
                               Asignar stand{" "}
                               {proxima.nombre
                                 ? `en ${proxima.nombre}`
@@ -581,15 +591,6 @@ export default async function PaginaPostulaciones({
                                     proxima.fechaInicio,
                                     proxima.fechaFin,
                                   )}
-                            </Link>
-                          ) : (
-                            // Sin edición publicada no hay mapa adónde ir, así
-                            // que el paso siguiente es crearla y no asignar.
-                            <Link
-                              href={`/admin/ferias/${postulacion.feria.id}/ediciones/nueva`}
-                              className="text-sm font-medium text-municipal-600 transition-colors hover:text-municipal-700"
-                            >
-                              Cargar una fecha
                             </Link>
                           ))}
 
