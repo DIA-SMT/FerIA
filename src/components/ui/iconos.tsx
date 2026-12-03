@@ -642,6 +642,26 @@ export function IconoAmpliar(props: PropsIcono) {
   );
 }
 
+/** Acercar una foto: la lupa con un más. */
+export function IconoAcercar(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+    </Base>
+  );
+}
+
+/** Volver la foto a su tamaño: la lupa con un menos. */
+export function IconoAlejar(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5M8 11h6" />
+    </Base>
+  );
+}
+
 /** Una caja cerrada: el stock de «Mis libros». */
 export function IconoCaja(props: PropsIcono) {
   return (

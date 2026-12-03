@@ -19,7 +19,8 @@ import type {
 import { Badge } from "@/components/ui/badge";
 import { estilosBoton } from "@/components/ui/boton";
 import {
-  IconoAmpliar,
+  IconoAcercar,
+  IconoAlejar,
   IconoCerrar,
   IconoChevronDerecha,
   IconoChevronIzquierda,
@@ -30,7 +31,6 @@ import {
 } from "@/components/ui/iconos";
 import { ImagenPortada } from "@/components/ui/imagen";
 import { ListaDeVariantes } from "@/components/ui/lista-de-variantes";
-import { VisorDeFotos } from "@/components/ui/visor-de-fotos";
 import { cn } from "@/lib/cn";
 import {
   abrirFicha,
@@ -55,8 +55,8 @@ import { hayUnidades } from "@/lib/pedidos";
  * En la compu es una ventana de dos columnas: la foto con sus miniaturas a la
  * izquierda y los datos a la derecha, que scrollean solos si la descripción es
  * larga. En el celular ocupa toda la pantalla, con el botón de consultar
- * siempre a mano abajo. Tocar la foto la sigue abriendo a pantalla completa
- * (`VisorDeFotos`), para mirar la trama de un tejido.
+ * siempre a mano abajo. Tocar la foto la acerca ahí mismo, para mirar la
+ * trama de un tejido (ver `Galeria`).
  *
  * Es un `<dialog>` nativo con `showModal()`, como `Dialogo`: Esc lo cierra, el
  * foco entra y vuelve, y la página de atrás queda quieta.
@@ -285,9 +285,30 @@ function Contenido({
   );
 }
 
+/** Cuánto se acerca la foto al tocarla. Las fotos son de 1200 px de lado. */
+const ACERCAMIENTO = 2.5;
+
+/** Un punto de la foto, en porcentaje de su ancho y su alto. */
+interface Punto {
+  x: number;
+  y: number;
+}
+
+/** Más de esto, en píxeles, ya no es un toque sino un arrastre. */
+const TOLERANCIA_DEL_TOQUE = 6;
+
+function entre0y100(valor: number): number {
+  return Math.min(100, Math.max(0, valor));
+}
+
 /**
  * La foto grande con flechas, las miniaturas abajo (en la compu) y los
  * puntitos encima (en el celular). Se pasa también deslizando el dedo.
+ *
+ * Tocar la foto la acerca justo donde se tocó, y otro toque la vuelve a su
+ * tamaño (pedido del 3/12/2026; antes se abría a pantalla completa). Acercada,
+ * con el mouse se recorre moviéndolo, como una lupa, y con el dedo,
+ * arrastrando.
  */
 function Galeria({
   imagenes,
@@ -301,20 +322,38 @@ function Galeria({
   const [indice, setIndice] = useState(() =>
     Math.min(inicial, Math.max(imagenes.length - 1, 0)),
   );
-  const [ampliada, setAmpliada] = useState(false);
   // Como en `PasadorDeFotos`: las que ya se vieron quedan montadas, así volver
   // a una es instantáneo.
   const [vistas, setVistas] = useState<ReadonlySet<number>>(
     () => new Set([indice]),
   );
+  const [acercada, setAcercada] = useState(false);
+  // Aparte de `acercada` para que, al alejarse, la foto vuelva desde el mismo
+  // punto y no salte al centro antes de achicarse.
+  const [punto, setPunto] = useState<Punto>({ x: 50, y: 50 });
+  const marco = useRef<HTMLDivElement>(null);
   const inicioDelToque = useRef<{ x: number; y: number } | null>(null);
-  const recienDeslizo = useRef(false);
+  const arrastre = useRef<{ x: number; y: number; desde: Punto } | null>(null);
+  // Cuándo fue el último deslizar o arrastrar, para que el click en que
+  // termina no acerque ni aleje la foto.
+  const ultimoArrastre = useRef(0);
   const varias = imagenes.length > 1;
 
   function ir(destino: number): void {
     const normalizado = (destino + imagenes.length) % imagenes.length;
     setIndice(normalizado);
     setVistas((previas) => new Set(previas).add(normalizado));
+    setAcercada(false);
+  }
+
+  /** Dónde cae un puntero sobre la foto, en porcentaje. */
+  function puntoDe(x: number, y: number): Punto {
+    const caja = marco.current?.getBoundingClientRect();
+    if (!caja || caja.width === 0 || caja.height === 0) return { x: 50, y: 50 };
+    return {
+      x: entre0y100(((x - caja.left) / caja.width) * 100),
+      y: entre0y100(((y - caja.top) / caja.height) * 100),
+    };
   }
 
   if (imagenes.length === 0) {
@@ -328,62 +367,141 @@ function Galeria({
     );
   }
 
+  const IconoDelToque = acercada ? IconoAlejar : IconoAcercar;
+
   return (
     <div>
       <div
-        className="relative aspect-square w-full overflow-hidden bg-superficie md:mx-auto md:max-w-[calc(90dvh-8.5rem)] md:rounded-xl md:ring-1 md:ring-slate-200"
+        ref={marco}
+        className={cn(
+          "relative aspect-square w-full overflow-hidden bg-superficie md:mx-auto md:max-w-[calc(90dvh-8.5rem)] md:rounded-xl md:ring-1 md:ring-slate-200",
+          // Acercada, arrastrar el dedo recorre la foto en vez de scrollear.
+          acercada && "touch-none",
+        )}
         onPointerDown={(evento) => {
           inicioDelToque.current = { x: evento.clientX, y: evento.clientY };
+          if (acercada && evento.pointerType !== "mouse") {
+            arrastre.current = {
+              x: evento.clientX,
+              y: evento.clientY,
+              desde: punto,
+            };
+          }
+        }}
+        onPointerMove={(evento) => {
+          if (!acercada) return;
+          // Con el mouse, la foto sigue al puntero, como una lupa.
+          if (evento.pointerType === "mouse") {
+            setPunto(puntoDe(evento.clientX, evento.clientY));
+            return;
+          }
+          // Con el dedo, la foto se mueve con él: el punto va al revés del
+          // arrastre, y más despacio cuanto más acercada.
+          const inicio = arrastre.current;
+          const caja = marco.current?.getBoundingClientRect();
+          if (!inicio || !caja || caja.width === 0) return;
+          const factor = 100 / (ACERCAMIENTO - 1);
+          setPunto({
+            x: entre0y100(
+              inicio.desde.x -
+                ((evento.clientX - inicio.x) / caja.width) * factor,
+            ),
+            y: entre0y100(
+              inicio.desde.y -
+                ((evento.clientY - inicio.y) / caja.height) * factor,
+            ),
+          });
         }}
         onPointerUp={(evento) => {
           const inicio = inicioDelToque.current;
           inicioDelToque.current = null;
-          if (!inicio || !varias) return;
+          arrastre.current = null;
+          if (!inicio) return;
           const dx = evento.clientX - inicio.x;
           const dy = evento.clientY - inicio.y;
+          if (acercada) {
+            if (Math.hypot(dx, dy) > TOLERANCIA_DEL_TOQUE) {
+              ultimoArrastre.current = performance.now();
+            }
+            return;
+          }
+          if (!varias) return;
           // Igual que en el visor: más de 50 px y más horizontal que vertical.
           if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-            recienDeslizo.current = true;
+            ultimoArrastre.current = performance.now();
             ir(dx < 0 ? indice + 1 : indice - 1);
           }
         }}
+        onPointerCancel={() => {
+          inicioDelToque.current = null;
+          arrastre.current = null;
+        }}
       >
-        {imagenes.map((ruta, posicion) =>
-          vistas.has(posicion) ? (
-            <ImagenPortada
-              key={ruta}
-              src={ruta}
-              alt={
-                varias
-                  ? `${alt} — foto ${posicion + 1} de ${imagenes.length}`
-                  : alt
-              }
-              sizes="(min-width: 768px) 520px, 100vw"
-              ajuste="contain"
-              prioridad={posicion === indice}
-              className={cn(
-                "absolute inset-0",
-                posicion !== indice && "invisible",
-              )}
-            />
-          ) : null,
-        )}
+        {/* Se agranda la caja con todas las fotos y no cada una: cambiar de
+            foto ya la deja de nuevo en su tamaño (ver `ir`). */}
+        <div
+          className="absolute inset-0 transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{
+            transform: acercada ? `scale(${ACERCAMIENTO})` : undefined,
+            transformOrigin: `${punto.x}% ${punto.y}%`,
+          }}
+        >
+          {imagenes.map((ruta, posicion) =>
+            vistas.has(posicion) ? (
+              <ImagenPortada
+                key={ruta}
+                src={ruta}
+                alt={
+                  varias
+                    ? `${alt} — foto ${posicion + 1} de ${imagenes.length}`
+                    : alt
+                }
+                // Acercada se pide más grande, para que no se vea borrosa.
+                // Mientras llega queda la que estaba.
+                sizes={
+                  acercada && posicion === indice
+                    ? "(min-width: 768px) 1300px, 250vw"
+                    : "(min-width: 768px) 520px, 100vw"
+                }
+                ajuste="contain"
+                prioridad={posicion === indice}
+                className={cn(
+                  "absolute inset-0",
+                  posicion !== indice && "invisible",
+                )}
+              />
+            ) : null,
+          )}
+        </div>
 
         <button
           type="button"
-          onClick={() => {
-            // Deslizar también termina en un click: ése no abre el visor.
-            if (recienDeslizo.current) {
-              recienDeslizo.current = false;
+          onClick={(evento) => {
+            // Deslizar o arrastrar también puede terminar en un click: ése no
+            // cuenta. Por la hora y no con una marca que se apaga en el click,
+            // porque después de arrastrar el dedo el click no siempre llega.
+            if (performance.now() - ultimoArrastre.current < 400) return;
+            if (acercada) {
+              setAcercada(false);
               return;
             }
-            setAmpliada(true);
+            // Con el teclado (`detail` 0) no hay dónde se tocó: al centro.
+            setPunto(
+              evento.detail === 0
+                ? { x: 50, y: 50 }
+                : puntoDe(evento.clientX, evento.clientY),
+            );
+            setAcercada(true);
           }}
-          aria-label={`Ver ${varias ? "las fotos" : "la foto"} de ${alt} a pantalla completa`}
-          className="absolute inset-0 cursor-zoom-in focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none focus-visible:ring-inset"
+          aria-label={`Acercar la foto de ${alt}`}
+          aria-pressed={acercada}
+          className={cn(
+            "absolute inset-0 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none focus-visible:ring-inset",
+            acercada ? "cursor-zoom-out" : "cursor-zoom-in",
+          )}
         >
           <span className="absolute right-2 bottom-2 flex size-9 items-center justify-center rounded-full bg-superficie/90 text-slate-700 shadow-sm">
-            <IconoAmpliar className="size-4" />
+            <IconoDelToque className="size-4" />
           </span>
         </button>
 
@@ -437,14 +555,6 @@ function Galeria({
           ))}
         </ul>
       )}
-
-      <VisorDeFotos
-        imagenes={imagenes}
-        alt={alt}
-        abierto={ampliada}
-        inicial={indice}
-        onCerrar={() => setAmpliada(false)}
-      />
     </div>
   );
 }
