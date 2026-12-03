@@ -30,7 +30,7 @@ import { leerPagina, paginar } from "@/lib/paginacion";
 import { titularDe } from "@/lib/titular";
 import { ESTADOS_VENDEDOR, RUBROS, TONO_ESTADO_VENDEDOR } from "@/lib/labels";
 import { formatearWhatsapp } from "@/lib/whatsapp";
-import type { EstadoVendedor, Prisma } from "@prisma/client";
+import type { EstadoVendedor, Prisma, Rubro } from "@prisma/client";
 
 export const metadata = { title: "Feriantes" };
 
@@ -39,6 +39,7 @@ const ESTADOS_VALIDOS = new Set(Object.keys(ESTADOS_VENDEDOR));
 const FILTROS = [
   { valor: "", etiqueta: "Todos" },
   { valor: "APROBADO", etiqueta: "Aprobados" },
+  { valor: "SIN_PRODUCTOS", etiqueta: "Activos sin productos" },
   { valor: "PENDIENTE", etiqueta: "Pendientes" },
   { valor: "RECHAZADO", etiqueta: "Rechazados" },
   { valor: "PADRON", etiqueta: "Padrón sin reclamar" },
@@ -61,6 +62,7 @@ export default async function PaginaFeriantes({
     pagina?: string;
     q?: string;
     feria?: string;
+    rubro?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -75,6 +77,11 @@ export default async function PaginaFeriantes({
       ? (params.estado as EstadoVendedor)
       : undefined;
   const verPadron = params.estado === "PADRON";
+  const verSinProductos = params.estado === "SIN_PRODUCTOS";
+  const rubro =
+    params.rubro && Object.hasOwn(RUBROS, params.rubro)
+      ? (params.rubro as Rubro)
+      : undefined;
 
   // Los habilitados en una feria: es adonde manda Migue cuando la lista no
   // entra en el chat.
@@ -91,6 +98,7 @@ export default async function PaginaFeriantes({
       estado: params.estado,
       q: busqueda || undefined,
       feria: feria?.slug,
+      rubro,
     };
     for (const [clave, valor] of Object.entries({ ...actuales, ...cambios })) {
       if (valor) consulta.set(clave, valor);
@@ -108,19 +116,24 @@ export default async function PaginaFeriantes({
     fichas sin dueño (pedido del 3/12/2026). «Pendientes» son las solicitudes,
     con la misma definición que el tablero y el contador del menú. El padrón
     sin reclamar tiene su propio filtro, y «Todos» sigue mostrando todo.
+    «Activos sin productos» son los activos que no tienen ningún producto
+    publicado: el número que el tablero muestra debajo de los activos.
   */
   const porEstado: Prisma.VendedorWhereInput = verPadron
     ? PADRON_SIN_RECLAMAR
-    : estado === "PENDIENTE"
-      ? SOLICITUD_PENDIENTE
-      : estado === "APROBADO"
-        ? FERIANTES_VISIBLES
-        : estado
-          ? { estado }
-          : {};
+    : verSinProductos
+      ? { ...FERIANTES_VISIBLES, productos: { none: { publicado: true } } }
+      : estado === "PENDIENTE"
+        ? SOLICITUD_PENDIENTE
+        : estado === "APROBADO"
+          ? FERIANTES_VISIBLES
+          : estado
+            ? { estado }
+            : {};
   const where: Prisma.VendedorWhereInput = {
     AND: [
       porEstado,
+      rubro ? { rubro } : {},
       feria
         ? { postulaciones: { some: { feriaId: feria.id, estado: "ACEPTADA" } } }
         : {},
@@ -198,6 +211,22 @@ export default async function PaginaFeriantes({
             </option>
           ))}
         </select>
+        <label htmlFor="rubro-feriantes" className="sr-only">
+          Rubro
+        </label>
+        <select
+          id="rubro-feriantes"
+          name="rubro"
+          defaultValue={rubro ?? ""}
+          className="h-10 max-w-48 shrink-0 rounded-lg border border-slate-300 bg-superficie px-2 text-sm text-slate-900 focus:border-municipal-500 focus:ring-2 focus:ring-municipal-500/30 focus:outline-none"
+        >
+          <option value="">Todos los rubros</option>
+          {Object.entries(RUBROS).map(([valor, etiqueta]) => (
+            <option key={valor} value={valor}>
+              {etiqueta}
+            </option>
+          ))}
+        </select>
         <label htmlFor="q-feriantes" className="sr-only">
           Buscar un feriante
         </label>
@@ -215,9 +244,9 @@ export default async function PaginaFeriantes({
         <button type="submit" className={estilosBoton("primario", "md")}>
           Buscar
         </button>
-        {(busqueda || feria) && (
+        {(busqueda || feria || rubro) && (
           <Link
-            href={enlace({ q: "", feria: "" })}
+            href={enlace({ q: "", feria: "", rubro: "" })}
             className={estilosBoton("fantasma", "md")}
           >
             Limpiar
@@ -258,24 +287,29 @@ export default async function PaginaFeriantes({
           titulo="Sin feriantes"
           descripcion={
             busqueda
-              ? `Ningún feriante coincide con «${busqueda}»${estado || verPadron || feria ? " con esos filtros" : ""}. Probá con otra parte del nombre.`
+              ? `Ningún feriante coincide con «${busqueda}»${estado || verPadron || verSinProductos || feria || rubro ? " con esos filtros" : ""}. Probá con otra parte del nombre.`
               : feria
-                ? `No hay feriantes habilitados en ${feria.nombre}${estado || verPadron ? " con ese estado" : ""}.`
-                : verPadron
-                  ? "No hay fichas del padrón esperando que las reclamen."
-                  : estado === "PENDIENTE"
-                    ? "No hay solicitudes esperando revisión."
-                    : estado === "APROBADO"
-                      ? "Todavía no entró ningún feriante aprobado con su cuenta."
-                      : estado
-                        ? "No hay feriantes con ese estado."
-                        : "Todavía no se registró ningún emprendimiento."
+                ? `No hay feriantes habilitados en ${feria.nombre}${estado || verPadron || verSinProductos || rubro ? " con esos filtros" : ""}.`
+                : rubro
+                  ? `No hay feriantes de ${RUBROS[rubro]} con ese filtro.`
+                  : verPadron
+                    ? "No hay fichas del padrón esperando que las reclamen."
+                    : verSinProductos
+                      ? "Todos los feriantes activos tienen productos publicados."
+                      : estado === "PENDIENTE"
+                        ? "No hay solicitudes esperando revisión."
+                        : estado === "APROBADO"
+                          ? "Todavía no entró ningún feriante aprobado con su cuenta."
+                          : estado
+                            ? "No hay feriantes con ese estado."
+                            : "Todavía no se registró ningún emprendimiento."
           }
         />
       ) : (
         <>
           <p className="mb-3 text-sm text-slate-500">
             {formatearNumero(total)} {total === 1 ? "feriante" : "feriantes"}
+            {rubro && ` de ${RUBROS[rubro]}`}
             {feria && ` habilitados en ${feria.nombre}`}
             {busqueda && ` coinciden con «${busqueda}»`}
             {paginas > 1 && ` · página ${pagina} de ${paginas}`}

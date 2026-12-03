@@ -1,49 +1,101 @@
 import { calcularPermisos, EDICIONES_CON_OBLIGACION } from "@/lib/canon";
-import { edicionesVigentes, FERIANTES_VISIBLES } from "@/lib/consultas";
+import {
+  edicionesVigentes,
+  etapaDeEdicion,
+  FERIANTES_VISIBLES,
+} from "@/lib/consultas";
 import { sumarImportes } from "@/lib/dinero";
 import { prisma } from "@/lib/db";
-import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
-import { aNumero } from "@/lib/format";
+import { PADRON_SIN_RECLAMAR, SOLICITUD_PENDIENTE } from "@/lib/feriantes";
+import { aNumero, hoyEnZona } from "@/lib/format";
 import { RUBROS } from "@/lib/labels";
 import { hayCanon } from "@/lib/modulo-canon";
 import { DIAS_DE_ESCANEOS } from "@/lib/qr";
+
+/** La ventana del interés de los vecinos: la misma que usa Migue. */
+export const DIAS_DE_INTERES = 30;
+
+/** Cuántos stands entran en «Los stands más mirados». */
+const MAS_MIRADOS = 5;
 
 /**
  * Métricas del panel municipal.
  *
  * Se resuelve todo en una función para que el dashboard sea una vista y no
  * tenga lógica de negocio adentro.
+ *
+ * Cada número cuenta lo mismo que la lista a la que lleva (pedido del
+ * 3/12/2026): «Feriantes activos» es el filtro «Aprobados» de Feriantes, los
+ * pendientes son los contadores del menú, y los rubros cuentan sólo a los
+ * activos. Antes los rubros sumaban el padrón entero y contradecían al número
+ * de arriba.
  */
 export async function obtenerEstadisticas() {
+  const hoy = hoyEnZona();
+  const desde = new Date(hoy);
+  desde.setUTCDate(desde.getUTCDate() - DIAS_DE_INTERES);
+
   const [
-    feriasActivas,
-    solicitudesPendientes,
-    feriantesAprobados,
+    activos,
+    activosSinProductos,
+    aprobados,
+    padronSinReclamar,
+    solicitudes,
+    pedidosDeFeria,
+    cambiosEnRevision,
     porRubro,
-    edicionesActivas,
-    escaneosPorStand,
+    fechas,
+    interesDeStands,
+    consultasDeProductos,
+    escaneos,
   ] = await Promise.all([
-    prisma.feria.count({ where: { activa: true } }),
-    // Sólo las que presentó alguien: el padrón importado no son solicitudes.
-    prisma.vendedor.count({ where: SOLICITUD_PENDIENTE }),
-    // Los activos: aprobados que ya entraron. El padrón sin reclamar no se
-    // ve en el sitio, así que no es «publicado en el market».
     prisma.vendedor.count({ where: FERIANTES_VISIBLES }),
+    prisma.vendedor.count({
+      where: {
+        ...FERIANTES_VISIBLES,
+        productos: { none: { publicado: true } },
+      },
+    }),
+    prisma.vendedor.count({ where: { estado: "APROBADO" } }),
+    prisma.vendedor.count({ where: PADRON_SIN_RECLAMAR }),
+    // Los mismos tres contadores del menú (ver `admin/layout.tsx`).
+    prisma.vendedor.count({ where: SOLICITUD_PENDIENTE }),
+    prisma.postulacion.count({
+      where: { estado: "PENDIENTE", vendedor: { estado: "APROBADO" } },
+    }),
+    prisma.cambioDelStand.count({ where: { estado: "PENDIENTE" } }),
     prisma.vendedor.groupBy({
       by: ["rubro"],
-      where: { estado: "APROBADO" },
+      where: FERIANTES_VISIBLES,
       _count: true,
     }),
     prisma.edicionFeria.findMany({
-      where: edicionesVigentes(),
+      where: edicionesVigentes(hoy),
       orderBy: { fechaInicio: "asc" },
       select: {
         id: true,
         nombre: true,
         fechaInicio: true,
-        feria: { select: { nombre: true } },
-        stands: { select: { vendedorId: true } },
+        fechaFin: true,
+        estado: true,
+        feria: { select: { id: true, nombre: true } },
+        _count: { select: { stands: true } },
+        stands: {
+          where: { vendedorId: { not: null } },
+          select: { vendedorId: true },
+        },
+        inscripciones: { select: { vendedorId: true } },
       },
+    }),
+    // Lo que miran y preguntan los vecinos (`src/lib/interes.ts`).
+    prisma.interesStand.groupBy({
+      by: ["vendedorId"],
+      where: { fecha: { gte: desde } },
+      _sum: { aperturas: true, consultas: true },
+    }),
+    prisma.interesProducto.findMany({
+      where: { fecha: { gte: desde }, consultas: { gt: 0 } },
+      select: { consultas: true, producto: { select: { vendedorId: true } } },
     }),
     // Quién entra a los stands con el QR del puesto (`src/lib/qr.ts`).
     prisma.escaneoDeQr.groupBy({
@@ -57,34 +109,75 @@ export async function obtenerEstadisticas() {
     }),
   ]);
 
-  // ----------------------------- Ocupación de stands -----------------------
-  let standsOcupados = 0;
-  let standsTotales = 0;
-
-  const ocupacionPorEdicion = edicionesActivas.map((edicion) => {
-    const ocupados = edicion.stands.filter(
-      (stand) => stand.vendedorId !== null,
-    ).length;
-
-    standsOcupados += ocupados;
-    standsTotales += edicion.stands.length;
-
+  // ------------------------------ Próximas fechas ---------------------------
+  const proximasFechas = fechas.map((fecha) => {
+    const conStand = new Set(fecha.stands.map((stand) => stand.vendedorId));
     return {
-      id: edicion.id,
-      etiqueta: edicion.nombre
-        ? `${edicion.feria.nombre} — ${edicion.nombre}`
-        : edicion.feria.nombre,
-      ocupados,
-      total: edicion.stands.length,
+      id: fecha.id,
+      nombre: fecha.nombre,
+      fechaInicio: fecha.fechaInicio,
+      fechaFin: fecha.fechaFin,
+      estado: fecha.estado,
+      etapa: etapaDeEdicion(fecha, hoy),
+      feria: fecha.feria,
+      asignados: fecha.stands.length,
+      total: fecha._count.stands,
+      anotados: fecha.inscripciones.length,
+      sinStand: fecha.inscripciones.filter(
+        (inscripcion) => !conStand.has(inscripcion.vendedorId),
+      ).length,
     };
   });
 
+  // ------------------------------ Interés -----------------------------------
+  // Las consultas por un producto y las del encabezado del stand se cuentan
+  // aparte; para el vecino las dos son «le escribí por WhatsApp».
+  const porStand = new Map<string, { aperturas: number; consultas: number }>();
+  for (const fila of interesDeStands) {
+    porStand.set(fila.vendedorId, {
+      aperturas: fila._sum.aperturas ?? 0,
+      consultas: fila._sum.consultas ?? 0,
+    });
+  }
+  for (const fila of consultasDeProductos) {
+    const id = fila.producto.vendedorId;
+    const actual = porStand.get(id) ?? { aperturas: 0, consultas: 0 };
+    actual.consultas += fila.consultas;
+    porStand.set(id, actual);
+  }
+  const totales = [...porStand.values()].reduce(
+    (suma, fila) => ({
+      aperturas: suma.aperturas + fila.aperturas,
+      consultas: suma.consultas + fila.consultas,
+    }),
+    { aperturas: 0, consultas: 0 },
+  );
+
+  const primeros = [...porStand.entries()]
+    .filter(([, fila]) => fila.aperturas + fila.consultas > 0)
+    .sort(
+      ([, a], [, b]) => b.aperturas - a.aperturas || b.consultas - a.consultas,
+    )
+    .slice(0, MAS_MIRADOS);
+  const nombres = new Map(
+    (
+      await prisma.vendedor.findMany({
+        where: { id: { in: primeros.map(([id]) => id) } },
+        select: { id: true, emprendimiento: true },
+      })
+    ).map((vendedor) => [vendedor.id, vendedor.emprendimiento]),
+  );
+  const masMirados = primeros.flatMap(([id, fila]) => {
+    const emprendimiento = nombres.get(id);
+    return emprendimiento ? [{ id, emprendimiento, ...fila }] : [];
+  });
+
   const nombresEdicion = new Map(
-    edicionesActivas.map((edicion) => [
-      edicion.id,
-      edicion.nombre
-        ? `${edicion.feria.nombre} — ${edicion.nombre}`
-        : edicion.feria.nombre,
+    fechas.map((fecha) => [
+      fecha.id,
+      fecha.nombre
+        ? `${fecha.feria.nombre} — ${fecha.nombre}`
+        : fecha.feria.nombre,
     ]),
   );
 
@@ -94,26 +187,24 @@ export async function obtenerEstadisticas() {
   const canon = hayCanon() ? await estadisticasDeCanon(nombresEdicion) : null;
 
   return {
-    feriasActivas,
-    edicionesVigentes: edicionesActivas.length,
-    solicitudesPendientes,
-    feriantesAprobados,
-    standsOcupados,
-    standsTotales,
-    ocupacionPorEdicion,
-    feriantesPorRubro: porRubro
+    feriantes: { activos, activosSinProductos, aprobados, padronSinReclamar },
+    pendientes: { solicitudes, pedidosDeFeria, cambiosEnRevision },
+    interes: {
+      ...totales,
+      entradasConQr: escaneos.reduce(
+        (suma, fila) => suma + fila._count._all,
+        0,
+      ),
+    },
+    masMirados,
+    proximasFechas,
+    activosPorRubro: porRubro
       .map((fila) => ({
+        rubro: fila.rubro,
         etiqueta: RUBROS[fila.rubro],
         valor: fila._count,
       }))
       .sort((a, b) => b.valor - a.valor),
-    qr: {
-      entradas: escaneosPorStand.reduce(
-        (suma, fila) => suma + fila._count._all,
-        0,
-      ),
-      stands: escaneosPorStand.length,
-    },
     canon,
   };
 }

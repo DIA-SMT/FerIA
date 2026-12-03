@@ -455,19 +455,25 @@ export const RECORRIDOS: readonly Recorrido[] = [
     rol: "admin",
     ruta: "/admin",
     titulo: "Estadísticas",
-    descripcion: "Los números principales y los gráficos.",
+    descripcion: "Cómo viene la plataforma y qué queda por hacer.",
     pasos: [
       {
         objetivo: "admin-metricas",
         titulo: "Los números de hoy",
         texto:
-          "**Ferias activas**, **feriantes publicados** y **solicitudes** que esperan respuesta.",
+          "**Feriantes activos**, el **padrón** que falta reclamar, lo **pendiente** y el **interés de los vecinos**. Tocá cualquier número para ver la lista.",
       },
       {
         objetivo: "admin-graficos",
-        titulo: "Ocupación y rubros",
+        titulo: "Próximas fechas",
         texto:
-          "Cuántos stands están ocupados en cada fecha y **cuántos feriantes hay de cada rubro**.",
+          "Cada fecha que viene, con sus stands asignados y los anotados. **Asignar stands** te lleva a la grilla.",
+      },
+      {
+        objetivo: "admin-mas-mirados",
+        titulo: "Los más mirados",
+        texto:
+          "Los stands que más abrieron los vecinos en el último mes, con sus **consultas por WhatsApp**.",
       },
     ],
   },

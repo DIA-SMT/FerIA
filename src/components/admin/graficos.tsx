@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
 import { cn } from "@/lib/cn";
@@ -23,6 +24,11 @@ interface PropsMetrica {
   icono?: ComponentType<SVGProps<SVGSVGElement>>;
   /** Resalta la tarjeta cuando el dato requiere atención. */
   tono?: "neutro" | "azul" | "amarillo" | "rojo" | "verde";
+  /**
+   * Adónde lleva el número. Es la etiqueta y el número los que se tocan, no
+   * la tarjeta entera, para que el detalle pueda tener sus propios enlaces.
+   */
+  href?: string;
 }
 
 const TONOS_METRICA = {
@@ -48,18 +54,38 @@ export function TarjetaMetrica({
   detalle,
   icono: Icono,
   tono = "neutro",
+  href,
 }: PropsMetrica) {
   const estilos = TONOS_METRICA[tono];
+  const numero = (
+    <>
+      <p className="text-sm font-medium text-slate-500 group-hover:text-municipal-700">
+        {etiqueta}
+      </p>
+      <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
+        {typeof valor === "number" ? formatearNumero(valor) : valor}
+        {href && (
+          <span aria-hidden="true" className="ml-1.5 inline-block text-base font-medium text-municipal-500 transition-transform group-hover:translate-x-0.5">
+            →
+          </span>
+        )}
+      </p>
+    </>
+  );
 
   return (
     <div className={cn("rounded-xl border bg-superficie p-4 shadow-sm", estilos.caja)}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{etiqueta}</p>
-          <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-            {typeof valor === "number" ? formatearNumero(valor) : valor}
-          </p>
-        </div>
+        {href ? (
+          <Link
+            href={href}
+            className="group min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600"
+          >
+            {numero}
+          </Link>
+        ) : (
+          <div className="min-w-0">{numero}</div>
+        )}
         {Icono && (
           <span
             className={cn(
@@ -85,6 +111,8 @@ export interface Barra {
   valor: number;
   /** Texto que reemplaza al número a la derecha (ej. un importe formateado). */
   valorTexto?: string;
+  /** Adónde lleva tocar la barra: la lista de lo que cuenta. */
+  href?: string;
 }
 
 export function GraficoBarras({
@@ -113,10 +141,15 @@ export function GraficoBarras({
       {datos.map((dato) => {
         const porcentaje = Math.round((dato.valor / maximo) * 100);
 
-        return (
-          <li key={dato.etiqueta}>
+        const contenido = (
+          <>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate text-slate-700">
+              <span
+                className={cn(
+                  "min-w-0 truncate text-slate-700",
+                  dato.href && "group-hover:text-municipal-700",
+                )}
+              >
                 {dato.etiqueta}
               </span>
               <span className="shrink-0 font-semibold text-slate-900 tabular-nums">
@@ -129,6 +162,21 @@ export function GraficoBarras({
                 style={{ width: `${Math.max(porcentaje, dato.valor > 0 ? 3 : 0)}%` }}
               />
             </div>
+          </>
+        );
+
+        return (
+          <li key={dato.etiqueta}>
+            {dato.href ? (
+              <Link
+                href={dato.href}
+                className="group -mx-2 block rounded-lg px-2 py-1 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-municipal-600"
+              >
+                {contenido}
+              </Link>
+            ) : (
+              contenido
+            )}
           </li>
         );
       })}

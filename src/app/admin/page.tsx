@@ -4,17 +4,16 @@ import { EncabezadoPagina } from "@/components/admin/encabezado-pagina";
 import {
   BarraOcupacion,
   GraficoBarras,
-  GraficoDona,
   TarjetaMetrica,
 } from "@/components/admin/graficos";
 import { Alerta } from "@/components/ui/alerta";
+import { Badge } from "@/components/ui/badge";
+import { BotonLink } from "@/components/ui/boton";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import {
   IconoBandeja,
   IconoCalendario,
-  IconoDinero,
-  IconoGrilla,
-  IconoGrafico,
+  IconoChat,
   IconoTienda,
   IconoUsuarios,
 } from "@/components/ui/iconos";
@@ -23,42 +22,39 @@ import {
   TarjetaCuerpo,
   TarjetaEncabezado,
 } from "@/components/ui/tarjeta";
-import { obtenerEstadisticas } from "@/lib/estadisticas";
-import { formatearMoneda } from "@/lib/format";
-import { DIAS_DE_ESCANEOS } from "@/lib/qr";
+import { DIAS_DE_INTERES, obtenerEstadisticas } from "@/lib/estadisticas";
+import { contar, situacionDeFecha } from "@/lib/fechas-de-feria";
+import { formatearMoneda, formatearRangoFechas } from "@/lib/format";
 
 export const metadata = { title: "Estadísticas" };
 
+const ENLACE =
+  "font-medium text-municipal-600 transition-colors hover:text-municipal-700";
+
+/**
+ * El tablero del panel.
+ *
+ * Cada número lleva a la lista que cuenta (pedido del 3/12/2026): uno que no
+ * se puede tocar obliga a buscar a mano lo que ya se sabía dónde estaba.
+ */
 export default async function PaginaAdmin() {
   const datos = await obtenerEstadisticas();
-
-  const librados = datos.standsTotales - datos.standsOcupados;
+  const { feriantes, pendientes, interes } = datos;
+  const totalPendientes =
+    pendientes.solicitudes +
+    pendientes.pedidosDeFeria +
+    pendientes.cambiosEnRevision;
+  const porcentajeQueEntro =
+    feriantes.aprobados > 0
+      ? Math.round((feriantes.activos / feriantes.aprobados) * 100)
+      : 0;
 
   return (
     <>
       <EncabezadoPagina
         titulo="Estadísticas"
-        descripcion="Resumen de la actividad de las ferias municipales."
+        descripcion="Cómo viene la plataforma y qué queda por hacer. Tocá cualquier número para ver el detalle."
       />
-
-      {datos.solicitudesPendientes > 0 && (
-        <Alerta
-          tipo="advertencia"
-          titulo={
-            datos.solicitudesPendientes === 1
-              ? "Hay 1 solicitud esperando revisión"
-              : `Hay ${datos.solicitudesPendientes} solicitudes esperando revisión`
-          }
-          className="mb-6"
-        >
-          <Link
-            href="/admin/postulaciones"
-            className="font-medium underline underline-offset-2"
-          >
-            Ir a la bandeja de solicitudes
-          </Link>
-        </Alerta>
-      )}
 
       {datos.canon && datos.canon.feriantesEnMora > 0 && (
         <Alerta
@@ -81,130 +77,255 @@ export default async function PaginaAdmin() {
       )}
 
       {/* ----------------------------- Métricas ---------------------------- */}
-      {/* La grilla sigue a las tarjetas: sin canon son cuatro y una quinta
-          columna vacía se nota. */}
       <section
         aria-label="Métricas principales"
         data-recorrido="admin-metricas"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <div
-          className={`grid gap-4 sm:grid-cols-2 ${
-            datos.canon ? "xl:grid-cols-5" : "xl:grid-cols-4"
-          }`}
-        >
-          <TarjetaMetrica
-            etiqueta="Ferias activas"
-            valor={datos.feriasActivas}
-            detalle={`${datos.edicionesVigentes} ${
-              datos.edicionesVigentes === 1
-                ? "fecha próxima"
-                : "fechas próximas"
-            }`}
-            icono={IconoTienda}
-            tono="azul"
-          />
-          <TarjetaMetrica
-            etiqueta="Feriantes activos"
-            valor={datos.feriantesAprobados}
-            detalle="Aprobados y publicados en el market"
-            icono={IconoUsuarios}
-          />
-          <TarjetaMetrica
-            etiqueta="Solicitudes pendientes"
-            valor={datos.solicitudesPendientes}
-            detalle={
-              datos.solicitudesPendientes > 0
-                ? "Requieren revisión"
-                : "Bandeja al día"
-            }
-            icono={IconoBandeja}
-            tono={datos.solicitudesPendientes > 0 ? "amarillo" : "verde"}
-          />
-          <TarjetaMetrica
-            etiqueta="Entradas con el QR"
-            valor={datos.qr.entradas}
-            detalle={
-              datos.qr.entradas > 0
-                ? `Últimos ${DIAS_DE_ESCANEOS} días, a ${datos.qr.stands} ${datos.qr.stands === 1 ? "stand" : "stands"}`
-                : `Nadie escaneó el QR de un puesto en los últimos ${DIAS_DE_ESCANEOS} días`
-            }
-            icono={IconoGrafico}
-          />
-          {datos.canon && (
-            <TarjetaMetrica
-              etiqueta="Recaudación acumulada"
-              valor={formatearMoneda(datos.canon.recaudacionAcumulada)}
-              detalle="Canon efectivamente cobrado"
-              icono={IconoDinero}
-              tono="verde"
-            />
-          )}
-        </div>
+        <TarjetaMetrica
+          etiqueta="Feriantes activos"
+          valor={feriantes.activos}
+          href="/admin/feriantes?estado=APROBADO"
+          icono={IconoUsuarios}
+          tono="azul"
+          detalle={
+            feriantes.activosSinProductos > 0 ? (
+              <Link
+                href="/admin/feriantes?estado=SIN_PRODUCTOS"
+                className={ENLACE}
+              >
+                {contar(
+                  feriantes.activosSinProductos,
+                  "sin productos publicados",
+                  "sin productos publicados",
+                )}
+              </Link>
+            ) : (
+              "Todos tienen productos publicados"
+            )
+          }
+        />
+        <TarjetaMetrica
+          etiqueta="Padrón sin reclamar"
+          valor={feriantes.padronSinReclamar}
+          href="/admin/feriantes?estado=PADRON"
+          icono={IconoTienda}
+          detalle={`${feriantes.activos} de ${feriantes.aprobados} aprobados ya entraron (${porcentajeQueEntro} %)`}
+        />
+        <TarjetaMetrica
+          etiqueta="Pendientes"
+          valor={totalPendientes}
+          icono={IconoBandeja}
+          tono={totalPendientes > 0 ? "amarillo" : "verde"}
+          detalle={
+            totalPendientes === 0 ? (
+              "Nada por revisar"
+            ) : (
+              <ul className="space-y-0.5">
+                {[
+                  {
+                    href: "/admin/postulaciones",
+                    texto: contar(
+                      pendientes.solicitudes,
+                      "solicitud de alta",
+                      "solicitudes de alta",
+                    ),
+                    cantidad: pendientes.solicitudes,
+                  },
+                  {
+                    href: "/admin/postulaciones",
+                    texto: contar(
+                      pendientes.pedidosDeFeria,
+                      "pedido para sumarse a una feria",
+                      "pedidos para sumarse a una feria",
+                    ),
+                    cantidad: pendientes.pedidosDeFeria,
+                  },
+                  {
+                    href: "/admin/revisiones",
+                    texto: contar(
+                      pendientes.cambiosEnRevision,
+                      "cambio en revisión",
+                      "cambios en revisión",
+                    ),
+                    cantidad: pendientes.cambiosEnRevision,
+                  },
+                ]
+                  .filter((fila) => fila.cantidad > 0)
+                  .map((fila) => (
+                    <li key={fila.texto}>
+                      <Link href={fila.href} className={ENLACE}>
+                        {fila.texto}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            )
+          }
+        />
+        <TarjetaMetrica
+          etiqueta="Interés de los vecinos"
+          valor={interes.aperturas}
+          href="#mas-mirados"
+          icono={IconoChat}
+          detalle={
+            <>
+              veces que abrieron un stand en {DIAS_DE_INTERES} días ·{" "}
+              {contar(
+                interes.consultas,
+                "consulta por WhatsApp",
+                "consultas por WhatsApp",
+              )}
+              {interes.entradasConQr > 0 &&
+                ` · ${contar(interes.entradasConQr, "entrada", "entradas")} con el QR`}
+            </>
+          }
+        />
       </section>
 
-      {/* ---------------------------- Ocupación ---------------------------- */}
-      <section
-        className="mt-6 grid gap-4 lg:grid-cols-3"
-        data-recorrido="admin-graficos"
-      >
-        <Tarjeta className="lg:col-span-1">
+      {/* ------------------------ Fechas e interés ------------------------- */}
+      <section className="mt-6 grid gap-4 lg:grid-cols-3">
+        <Tarjeta className="lg:col-span-2" recorrido="admin-graficos">
           <TarjetaEncabezado
-            titulo="Ocupación de stands"
-            descripcion="En las fechas que vienen"
+            titulo="Próximas fechas"
+            descripcion="Los stands asignados en cada fecha que viene."
+            accion={
+              <Link href="/admin/ferias" className={`text-sm ${ENLACE}`}>
+                Ver ferias
+              </Link>
+            }
           />
           <TarjetaCuerpo>
-            {datos.standsTotales === 0 ? (
-              <EstadoVacio
-                icono={IconoGrilla}
-                titulo="Sin stands"
-                descripcion="No hay fechas próximas con stands."
-              />
-            ) : (
-              <GraficoDona
-                valor={datos.standsOcupados}
-                total={datos.standsTotales}
-                etiqueta="Ocupados"
-                etiquetaResto="Libres"
-              />
-            )}
-          </TarjetaCuerpo>
-        </Tarjeta>
-
-        <Tarjeta className="lg:col-span-2">
-          <TarjetaEncabezado
-            titulo="Ocupación por fecha"
-            descripcion={`${datos.standsOcupados} ocupados · ${librados} libres`}
-          />
-          <TarjetaCuerpo>
-            {datos.ocupacionPorEdicion.length === 0 ? (
+            {datos.proximasFechas.length === 0 ? (
               <EstadoVacio
                 icono={IconoCalendario}
                 titulo="Sin fechas próximas"
-                descripcion="Cargá una fecha en Ferias para empezar a asignar stands."
+                descripcion="Mientras no haya fechas, ninguna feria aparece en el inicio del sitio."
+                accion={
+                  <BotonLink href="/admin/ferias" tamanio="sm">
+                    Cargar una fecha
+                  </BotonLink>
+                }
               />
             ) : (
-              <ul className="space-y-3">
-                {datos.ocupacionPorEdicion.map((edicion) => (
-                  <li
-                    key={edicion.id}
-                    className="flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <Link
-                      href={`/admin/ediciones/${edicion.id}`}
-                      className="min-w-0 flex-1 truncate text-sm text-slate-700 transition-colors hover:text-municipal-700"
+              <ul className="divide-y divide-slate-100">
+                {datos.proximasFechas.map((fecha) => {
+                  const situacion = situacionDeFecha(fecha.etapa, fecha.estado);
+                  return (
+                    <li
+                      key={fecha.id}
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
                     >
-                      {edicion.etiqueta}
-                    </Link>
-                    <BarraOcupacion
-                      ocupados={edicion.ocupados}
-                      total={edicion.total}
-                    />
-                  </li>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/admin/ferias/${fecha.feria.id}`}
+                            className="font-medium text-slate-900 hover:text-municipal-700"
+                          >
+                            {fecha.feria.nombre}
+                          </Link>
+                          {situacion.texto !== "Se ve en el sitio" && (
+                            <Badge
+                              tono={situacion.tono}
+                              tamanio="sm"
+                              conPunto={situacion.conPunto}
+                            >
+                              {situacion.texto}
+                            </Badge>
+                          )}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          {[
+                            fecha.nombre,
+                            formatearRangoFechas(
+                              fecha.fechaInicio,
+                              fecha.fechaFin,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
+                          <span className="flex items-center gap-2">
+                            <BarraOcupacion
+                              ocupados={fecha.asignados}
+                              total={fecha.total}
+                            />
+                            asignados
+                          </span>
+                          {fecha.anotados > 0 && (
+                            <span
+                              className={
+                                fecha.sinStand > 0
+                                  ? "font-medium text-acento-800"
+                                  : undefined
+                              }
+                            >
+                              {contar(fecha.anotados, "anotado", "anotados")}
+                              {fecha.sinStand > 0 &&
+                                `, ${fecha.sinStand} sin stand`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <BotonLink
+                        href={`/admin/ediciones/${fecha.id}`}
+                        variante={fecha.sinStand > 0 ? "primario" : "contorno"}
+                        tamanio="sm"
+                      >
+                        Asignar stands
+                      </BotonLink>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </TarjetaCuerpo>
         </Tarjeta>
+
+        <section id="mas-mirados" className="scroll-mt-6">
+          <Tarjeta recorrido="admin-mas-mirados">
+            <TarjetaEncabezado
+              titulo="Los stands más mirados"
+              descripcion={`Últimos ${DIAS_DE_INTERES} días. Cuenta veces, no personas.`}
+            />
+            <TarjetaCuerpo>
+              {datos.masMirados.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  Ningún vecino abrió un stand en los últimos {DIAS_DE_INTERES}{" "}
+                  días.
+                </p>
+              ) : (
+                <ol className="space-y-3">
+                  {datos.masMirados.map((stand, indice) => (
+                    <li key={stand.id} className="flex gap-3">
+                      <span className="w-4 shrink-0 text-sm font-semibold text-slate-400 tabular-nums">
+                        {indice + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/admin/feriantes/${stand.id}`}
+                          className="font-medium text-slate-900 hover:text-municipal-700"
+                        >
+                          {stand.emprendimiento}
+                        </Link>
+                        <p className="text-sm text-slate-500">
+                          {contar(
+                            stand.aperturas,
+                            "vez abierto",
+                            "veces abierto",
+                          )}
+                          {stand.consultas > 0 &&
+                            ` · ${contar(stand.consultas, "consulta", "consultas")}`}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </TarjetaCuerpo>
+          </Tarjeta>
+        </section>
       </section>
 
       {/* ------------------------ Rubros y recaudación --------------------- */}
@@ -213,14 +334,18 @@ export default async function PaginaAdmin() {
       >
         <Tarjeta>
           <TarjetaEncabezado
-            titulo="Feriantes por rubro"
-            descripcion="Sólo emprendimientos aprobados"
+            titulo="Feriantes activos por rubro"
+            descripcion="Los que ya entraron con su cuenta. Tocá un rubro para verlos."
           />
           <TarjetaCuerpo>
             <GraficoBarras
-              datos={datos.feriantesPorRubro}
+              datos={datos.activosPorRubro.map((fila) => ({
+                etiqueta: fila.etiqueta,
+                valor: fila.valor,
+                href: `/admin/feriantes?estado=APROBADO&rubro=${fila.rubro}`,
+              }))}
               color="municipal"
-              vacio="Todavía no hay feriantes aprobados."
+              vacio="Todavía no entró ningún feriante aprobado."
             />
           </TarjetaCuerpo>
         </Tarjeta>
@@ -229,12 +354,9 @@ export default async function PaginaAdmin() {
           <Tarjeta>
             <TarjetaEncabezado
               titulo="Recaudación por fecha"
-              descripcion="Canon cobrado, histórico"
+              descripcion={`Canon cobrado, histórico: ${formatearMoneda(datos.canon.recaudacionAcumulada)}`}
               accion={
-                <Link
-                  href="/admin/canon"
-                  className="text-sm font-medium text-municipal-600 transition-colors hover:text-municipal-700"
-                >
+                <Link href="/admin/canon" className={`text-sm ${ENLACE}`}>
                   Ver canon
                 </Link>
               }
