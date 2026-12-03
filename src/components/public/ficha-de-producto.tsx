@@ -1,0 +1,555 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+
+import { ConsultaDelProducto } from "@/components/public/consulta-del-producto";
+import type {
+  EstadoMarketplace,
+  ProductoPublico,
+} from "@/components/public/tarjeta-producto";
+import { Badge } from "@/components/ui/badge";
+import { estilosBoton } from "@/components/ui/boton";
+import {
+  IconoAmpliar,
+  IconoCerrar,
+  IconoChevronDerecha,
+  IconoChevronIzquierda,
+  IconoEtiqueta,
+  IconoFlechaIzquierda,
+  IconoTilde,
+} from "@/components/ui/iconos";
+import { ImagenPortada } from "@/components/ui/imagen";
+import { VisorDeFotos } from "@/components/ui/visor-de-fotos";
+import { cn } from "@/lib/cn";
+import {
+  abrirFicha,
+  cerrarFicha,
+  fotoInicial,
+  linkDeProducto,
+  PARAMETRO_PRODUCTO,
+} from "@/lib/ficha-de-producto";
+import { formatearMoneda } from "@/lib/format";
+import { hayUnidades } from "@/lib/pedidos";
+
+/**
+ * La ficha de un producto del stand: la foto grande, todo lo que cargó el
+ * feriante y el botón de consultar (pedido del 3/12/2026). Se abre tocando la
+ * foto o el nombre en la tarjeta, y en la carta de un gastronómico, la
+ * miniatura o el nombre del plato.
+ *
+ * Hay una sola por stand, montada en la página: abre el producto que diga la
+ * URL (ver `src/lib/ficha-de-producto.ts`), así que un link compartido cae con
+ * la ficha abierta y el «atrás» del celular la cierra.
+ *
+ * En la compu es una ventana de dos columnas: la foto con sus miniaturas a la
+ * izquierda y los datos a la derecha, que scrollean solos si la descripción es
+ * larga. En el celular ocupa toda la pantalla, con el botón de consultar
+ * siempre a mano abajo. Tocar la foto la sigue abriendo a pantalla completa
+ * (`VisorDeFotos`), para mirar la trama de un tejido.
+ *
+ * Es un `<dialog>` nativo con `showModal()`, como `Dialogo`: Esc lo cierra, el
+ * foco entra y vuelve, y la página de atrás queda quieta.
+ */
+export function FichaDeProducto({
+  productos,
+  stand,
+  whatsapp,
+  marketplace,
+}: {
+  productos: readonly ProductoPublico[];
+  stand: { slug: string; emprendimiento: string };
+  whatsapp: string;
+  marketplace: EstadoMarketplace;
+}) {
+  const referencia = useRef<HTMLDialogElement>(null);
+  const idTitulo = useId();
+  const id = useSearchParams().get(PARAMETRO_PRODUCTO);
+  const pedido = id ? (productos.find((p) => p.id === id) ?? null) : null;
+
+  // Lo que se dibuja adentro. Se monta recién en el navegador, al abrir: con
+  // un link compartido el servidor ya sabe qué producto es, pero el botón de
+  // compartir depende del aparato y no puede salir distinto de los dos lados.
+  const [producto, setProducto] = useState<ProductoPublico | null>(null);
+
+  useEffect(() => {
+    const dialogo = referencia.current;
+    if (!dialogo) return;
+    if (pedido) {
+      setProducto(pedido);
+      if (!dialogo.open) dialogo.showModal();
+    } else if (dialogo.open) {
+      dialogo.close();
+    }
+  }, [pedido]);
+
+  // Esc cierra el `<dialog>` por su cuenta: se escucha el evento nativo para
+  // sacar la ficha de la URL. Si lo cerró el «atrás», la URL ya no la tiene y
+  // `cerrarFicha` no hace nada.
+  useEffect(() => {
+    const dialogo = referencia.current;
+    if (!dialogo) return;
+    const alCerrar = () => {
+      setProducto(null);
+      cerrarFicha();
+    };
+    dialogo.addEventListener("close", alCerrar);
+    return () => dialogo.removeEventListener("close", alCerrar);
+  }, []);
+
+  return (
+    <dialog
+      ref={referencia}
+      aria-labelledby={idTitulo}
+      onClick={(evento) => {
+        // El telón, en la compu.
+        if (evento.target === referencia.current) cerrarFicha();
+      }}
+      // `h-fit` y no `h-auto` en la compu: el modal va pegado arriba y abajo
+      // de la pantalla, y con `auto` se estiraba siempre hasta el máximo.
+      className={cn(
+        "dialogo-modal m-0 h-dvh max-h-none w-screen max-w-none bg-superficie p-0 backdrop:bg-black/60",
+        "md:m-auto md:h-fit md:max-h-[90dvh] md:w-[min(100%-3rem,60rem)] md:rounded-2xl md:border md:border-slate-200 md:shadow-xl",
+      )}
+    >
+      {producto && (
+        <Contenido
+          key={producto.id}
+          producto={producto}
+          stand={stand}
+          whatsapp={whatsapp}
+          marketplace={marketplace}
+          idTitulo={idTitulo}
+        />
+      )}
+    </dialog>
+  );
+}
+
+function Contenido({
+  producto,
+  stand,
+  whatsapp,
+  marketplace,
+  idTitulo,
+}: {
+  producto: ProductoPublico;
+  stand: { slug: string; emprendimiento: string };
+  whatsapp: string;
+  marketplace: EstadoMarketplace;
+  idTitulo: string;
+}) {
+  const quedan = hayUnidades(producto);
+  const muestraPrecio = marketplace.precios && producto.precio !== null;
+  const servicio = producto.tipo === "SERVICIO";
+
+  return (
+    <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain md:max-h-[90dvh] md:flex-row md:overflow-hidden">
+      {/* Primero en el orden del foco: es lo que enfoca `showModal()`. */}
+      <button
+        type="button"
+        onClick={cerrarFicha}
+        aria-label="Cerrar"
+        className="absolute top-3 right-3 z-10 hidden size-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none md:flex"
+      >
+        <IconoCerrar className="size-5" />
+      </button>
+
+      {/* En el celular la ficha tapa todo el stand: arriba dice de quién es
+          y adónde se vuelve. */}
+      <header className="sticky top-0 z-10 flex shrink-0 items-center gap-1 border-b border-slate-200 bg-superficie px-1 py-1 md:hidden">
+        <button
+          type="button"
+          onClick={cerrarFicha}
+          aria-label={`Volver a ${stand.emprendimiento}`}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none"
+        >
+          <IconoFlechaIzquierda className="size-5" />
+        </button>
+        <p className="truncate text-sm font-medium text-slate-700">
+          {stand.emprendimiento}
+        </p>
+      </header>
+
+      <div className="shrink-0 md:w-[55%] md:p-5">
+        <Galeria
+          imagenes={producto.imagenes}
+          alt={producto.nombre}
+          inicial={fotoInicial(producto.id)}
+        />
+      </div>
+
+      <div className="flex flex-1 flex-col md:relative md:border-l md:border-slate-200">
+        <div className="flex flex-1 flex-col md:absolute md:inset-0">
+          <div className="flex-1 space-y-3 px-4 pt-4 pb-2 md:min-h-0 md:overflow-y-auto md:px-6 md:pt-6 md:pr-14">
+            {(servicio || !quedan) && (
+              <div className="flex flex-wrap gap-2">
+                {servicio && (
+                  <Badge tono="celeste" tamanio="sm">
+                    Servicio
+                  </Badge>
+                )}
+                {!quedan && (
+                  <Badge tono="neutro" tamanio="sm">
+                    {servicio ? "No disponible" : "Sin stock"}
+                  </Badge>
+                )}
+              </div>
+            )}
+
+            <h2
+              id={idTitulo}
+              className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
+            >
+              {producto.nombre}
+            </h2>
+
+            {muestraPrecio && (
+              <p className="text-2xl font-bold text-slate-900">
+                {formatearMoneda(producto.precio)}
+              </p>
+            )}
+
+            {quedan && producto.stock !== null && producto.stock <= 5 && (
+              <p className="text-sm font-medium text-amber-700">
+                Quedan {producto.stock}
+              </p>
+            )}
+
+            {producto.descripcion && (
+              <p className="whitespace-pre-line text-slate-700">
+                {producto.descripcion}
+              </p>
+            )}
+          </div>
+
+          {/* En el celular queda pegado abajo mientras se scrollea. */}
+          <footer className="sticky bottom-0 space-y-2 border-t border-slate-200 bg-superficie px-4 py-3 md:static md:px-6 md:py-4">
+            <ConsultaDelProducto
+              producto={producto}
+              stand={stand}
+              whatsapp={whatsapp}
+              pedidos={marketplace.pedidos}
+              texto={
+                servicio
+                  ? "Consultar por este servicio"
+                  : "Consultar por este producto"
+              }
+              ancho
+            />
+            <Compartir producto={producto} stand={stand} />
+          </footer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * La foto grande con flechas, las miniaturas abajo (en la compu) y los
+ * puntitos encima (en el celular). Se pasa también deslizando el dedo.
+ */
+function Galeria({
+  imagenes,
+  alt,
+  inicial,
+}: {
+  imagenes: string[];
+  alt: string;
+  inicial: number;
+}) {
+  const [indice, setIndice] = useState(() =>
+    Math.min(inicial, Math.max(imagenes.length - 1, 0)),
+  );
+  const [ampliada, setAmpliada] = useState(false);
+  // Como en `PasadorDeFotos`: las que ya se vieron quedan montadas, así volver
+  // a una es instantáneo.
+  const [vistas, setVistas] = useState<ReadonlySet<number>>(
+    () => new Set([indice]),
+  );
+  const inicioDelToque = useRef<{ x: number; y: number } | null>(null);
+  const recienDeslizo = useRef(false);
+  const varias = imagenes.length > 1;
+
+  function ir(destino: number): void {
+    const normalizado = (destino + imagenes.length) % imagenes.length;
+    setIndice(normalizado);
+    setVistas((previas) => new Set(previas).add(normalizado));
+  }
+
+  if (imagenes.length === 0) {
+    return (
+      <ImagenPortada
+        src={null}
+        alt={alt}
+        icono={IconoEtiqueta}
+        className="aspect-square w-full md:mx-auto md:max-w-[calc(90dvh-8.5rem)] md:rounded-xl"
+      />
+    );
+  }
+
+  return (
+    <div>
+      <div
+        className="relative aspect-square w-full overflow-hidden bg-superficie md:mx-auto md:max-w-[calc(90dvh-8.5rem)] md:rounded-xl md:ring-1 md:ring-slate-200"
+        onPointerDown={(evento) => {
+          inicioDelToque.current = { x: evento.clientX, y: evento.clientY };
+        }}
+        onPointerUp={(evento) => {
+          const inicio = inicioDelToque.current;
+          inicioDelToque.current = null;
+          if (!inicio || !varias) return;
+          const dx = evento.clientX - inicio.x;
+          const dy = evento.clientY - inicio.y;
+          // Igual que en el visor: más de 50 px y más horizontal que vertical.
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            recienDeslizo.current = true;
+            ir(dx < 0 ? indice + 1 : indice - 1);
+          }
+        }}
+      >
+        {imagenes.map((ruta, posicion) =>
+          vistas.has(posicion) ? (
+            <ImagenPortada
+              key={ruta}
+              src={ruta}
+              alt={
+                varias
+                  ? `${alt} — foto ${posicion + 1} de ${imagenes.length}`
+                  : alt
+              }
+              sizes="(min-width: 768px) 520px, 100vw"
+              ajuste="contain"
+              prioridad={posicion === indice}
+              className={cn(
+                "absolute inset-0",
+                posicion !== indice && "invisible",
+              )}
+            />
+          ) : null,
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            // Deslizar también termina en un click: ése no abre el visor.
+            if (recienDeslizo.current) {
+              recienDeslizo.current = false;
+              return;
+            }
+            setAmpliada(true);
+          }}
+          aria-label={`Ver ${varias ? "las fotos" : "la foto"} de ${alt} a pantalla completa`}
+          className="absolute inset-0 cursor-zoom-in focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none focus-visible:ring-inset"
+        >
+          <span className="absolute right-2 bottom-2 flex size-9 items-center justify-center rounded-full bg-superficie/90 text-slate-700 shadow-sm">
+            <IconoAmpliar className="size-4" />
+          </span>
+        </button>
+
+        {varias && (
+          <>
+            <FlechaDeLaFicha hacia="anterior" onClick={() => ir(indice - 1)} />
+            <FlechaDeLaFicha hacia="siguiente" onClick={() => ir(indice + 1)} />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-superficie/85 px-2 py-1.5 shadow-sm md:hidden"
+            >
+              {imagenes.map((ruta, posicion) => (
+                <span
+                  key={ruta}
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    posicion === indice ? "bg-slate-900" : "bg-slate-400",
+                  )}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {varias && (
+        <ul className="mx-auto mt-3 hidden max-w-[calc(90dvh-8.5rem)] gap-2 overflow-x-auto pb-1 md:flex">
+          {imagenes.map((ruta, posicion) => (
+            <li key={ruta} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => ir(posicion)}
+                aria-label={`Ver la foto ${posicion + 1} de ${imagenes.length}`}
+                aria-current={posicion === indice}
+                className={cn(
+                  "block overflow-hidden rounded-lg ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600",
+                  posicion === indice
+                    ? "ring-2 ring-municipal-500"
+                    : "opacity-70 ring-slate-200 hover:opacity-100",
+                )}
+              >
+                <ImagenPortada
+                  src={ruta}
+                  alt=""
+                  sizes="56px"
+                  ajuste="contain"
+                  className="size-14"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <VisorDeFotos
+        imagenes={imagenes}
+        alt={alt}
+        abierto={ampliada}
+        inicial={indice}
+        onCerrar={() => setAmpliada(false)}
+      />
+    </div>
+  );
+}
+
+function FlechaDeLaFicha({
+  hacia,
+  onClick,
+}: {
+  hacia: "anterior" | "siguiente";
+  onClick: () => void;
+}) {
+  const Icono =
+    hacia === "anterior" ? IconoChevronIzquierda : IconoChevronDerecha;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={
+        hacia === "anterior" ? "Ver la foto anterior" : "Ver la foto siguiente"
+      }
+      className={cn(
+        "absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-superficie/90 text-slate-700 shadow-sm transition-colors hover:bg-superficie hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none",
+        hacia === "anterior" ? "left-2" : "right-2",
+      )}
+    >
+      <Icono className="size-5" />
+    </button>
+  );
+}
+
+/**
+ * El link del producto. En el celular abre el menú de compartir del teléfono
+ * (WhatsApp, Instagram…); en la compu lo copia.
+ */
+function Compartir({
+  producto,
+  stand,
+}: {
+  producto: ProductoPublico;
+  stand: { slug: string; emprendimiento: string };
+}) {
+  const [estado, setEstado] = useState<"listo" | "copiado" | "fallo">("listo");
+  // Sólo se monta en el navegador (ver `FichaDeProducto`), así que se puede
+  // preguntar por el aparato al dibujar.
+  const conMenu =
+    typeof navigator.share === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+
+  useEffect(() => {
+    if (estado === "listo") return;
+    const espera = window.setTimeout(() => setEstado("listo"), 2500);
+    return () => window.clearTimeout(espera);
+  }, [estado]);
+
+  async function compartir(): Promise<void> {
+    const url = linkDeProducto(window.location.origin, stand.slug, producto.id);
+    if (conMenu) {
+      try {
+        await navigator.share({
+          title: producto.nombre,
+          text: `${producto.nombre}, de ${stand.emprendimiento}`,
+          url,
+        });
+      } catch {
+        // Cerró el menú sin elegir: no hay nada que avisar.
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setEstado("copiado");
+    } catch {
+      setEstado("fallo");
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={compartir}
+      className={cn(estilosBoton("fantasma", "sm", true), "text-slate-600")}
+    >
+      {estado === "copiado" ? (
+        <>
+          <IconoTilde className="size-4 text-emerald-600" />
+          Link copiado
+        </>
+      ) : estado === "fallo" ? (
+        "No se pudo copiar el link"
+      ) : conMenu ? (
+        "Compartir este producto"
+      ) : (
+        "Copiar el link de este producto"
+      )}
+    </button>
+  );
+}
+
+/**
+ * El nombre del producto en la tarjeta, que abre su ficha.
+ *
+ * Es un link de verdad (`?producto=…`): con la ruedita del mouse o «abrir en
+ * otra pestaña» abre el stand con esa ficha. Un click común la abre acá
+ * mismo, sin ir al servidor.
+ */
+export function EnlaceAFicha({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  function alTocar(evento: MouseEvent<HTMLAnchorElement>): void {
+    if (
+      evento.button !== 0 ||
+      evento.metaKey ||
+      evento.ctrlKey ||
+      evento.shiftKey ||
+      evento.altKey
+    ) {
+      return;
+    }
+    evento.preventDefault();
+    abrirFicha(id);
+  }
+
+  return (
+    <a
+      href={`?${PARAMETRO_PRODUCTO}=${encodeURIComponent(id)}`}
+      onClick={alTocar}
+      className={cn(
+        "underline-offset-2 transition-colors hover:text-municipal-700 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600",
+        className,
+      )}
+    >
+      {children}
+    </a>
+  );
+}

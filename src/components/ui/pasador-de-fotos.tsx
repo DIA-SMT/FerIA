@@ -10,6 +10,7 @@ import {
 import { ImagenPortada } from "@/components/ui/imagen";
 import { VisorDeFotos } from "@/components/ui/visor-de-fotos";
 import { cn } from "@/lib/cn";
+import { abrirFicha } from "@/lib/ficha-de-producto";
 
 /**
  * La parte interactiva de `CarruselDeFotos`: las flechas, el estado y abrir
@@ -32,6 +33,7 @@ export function PasadorDeFotos({
   sizes,
   ajuste = "contain",
   compacto = false,
+  ficha,
   className,
 }: {
   imagenes: string[];
@@ -44,6 +46,12 @@ export function PasadorDeFotos({
    * grande.
    */
   compacto?: boolean;
+  /**
+   * En el stand público, el id del producto: tocar la foto abre su ficha
+   * (`FichaDeProducto`) en la foto que se estaba mirando, en vez del visor.
+   * Es un texto y no una función porque llega desde el servidor.
+   */
+  ficha?: string;
   className?: string;
 }) {
   const [indice, setIndice] = useState(0);
@@ -93,8 +101,12 @@ export function PasadorDeFotos({
           Va antes que las flechas en el DOM para que ellas queden encima. */}
       <button
         type="button"
-        onClick={() => setAmpliada(true)}
-        aria-label={`Ver ${varias ? "las fotos" : "la foto"} de ${alt} en grande`}
+        onClick={() => (ficha ? abrirFicha(ficha, indice) : setAmpliada(true))}
+        aria-label={
+          ficha
+            ? `Ver ${alt}`
+            : `Ver ${varias ? "las fotos" : "la foto"} de ${alt} en grande`
+        }
         className="absolute inset-0 cursor-zoom-in focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none focus-visible:ring-inset"
       >
         {compacto ? (
@@ -148,13 +160,15 @@ export function PasadorDeFotos({
         </>
       )}
 
-      <VisorDeFotos
-        imagenes={imagenes}
-        alt={alt}
-        abierto={ampliada}
-        inicial={indice}
-        onCerrar={() => setAmpliada(false)}
-      />
+      {!ficha && (
+        <VisorDeFotos
+          imagenes={imagenes}
+          alt={alt}
+          abierto={ampliada}
+          inicial={indice}
+          onCerrar={() => setAmpliada(false)}
+        />
+      )}
     </div>
   );
 }

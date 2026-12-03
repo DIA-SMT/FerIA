@@ -35,6 +35,7 @@ import {
 import { mapaDeEdicion } from "@/lib/geo";
 import { lugarDeEdicion, resumenHorario } from "@/lib/horarios";
 import { CATEGORIAS_FERIA, type TonoBadge } from "@/lib/labels";
+import { urlPublica } from "@/lib/media";
 
 /**
  * Etiquetas de la etapa derivada.
@@ -135,6 +136,9 @@ export async function generateMetadata({
   const descripcion = feria.descripcion
     ? truncar(feria.descripcion, 155)
     : `${feria.nombre}: fechas, lugar y feriantes de esta feria municipal de San Miguel de Tucumán.`;
+  // La ruta guardada no es una dirección del sitio: sin `urlPublica` la vista
+  // previa apuntaba a una imagen que daba 404 (arreglado el 3/12/2026).
+  const imagen = urlPublica(feria.imagen);
 
   return {
     title: feria.nombre,
@@ -142,7 +146,7 @@ export async function generateMetadata({
     openGraph: {
       title: feria.nombre,
       description: descripcion,
-      ...(feria.imagen ? { images: [feria.imagen] } : {}),
+      ...(imagen ? { images: [imagen] } : {}),
     },
   };
 }

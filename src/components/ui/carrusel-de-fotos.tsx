@@ -12,8 +12,8 @@ import { PasadorDeFotos } from "@/components/ui/pasador-de-fotos";
  *
  * Con una sola foto no hay flechas ni puntitos, y sin ninguna va el mismo
  * relleno institucional de siempre. Las flechas aparecen recién cuando hay algo
- * adónde ir. Tocar la foto la abre en grande (`VisorDeFotos`), en el stand
- * público y en «Mi stand».
+ * adónde ir. En el stand público tocar la foto abre la ficha del producto
+ * (`FichaDeProducto`); en «Mi stand», la foto en grande (`VisorDeFotos`).
  *
  * **Por qué está partido en dos archivos.** Esto es un Server Component y la
  * parte interactiva vive en `PasadorDeFotos`, que es de cliente. La primera
@@ -36,6 +36,7 @@ export function CarruselDeFotos({
   sizes,
   ajuste = "contain",
   compacto = false,
+  ficha,
   className,
 }: {
   /** Rutas en Storage, tal como están guardadas. La primera es la portada. */
@@ -48,6 +49,8 @@ export function CarruselDeFotos({
   ajuste?: "cover" | "contain";
   /** Miniatura sin flechas, para las filas de la carta (ver `PasadorDeFotos`). */
   compacto?: boolean;
+  /** En el stand público: tocar la foto abre la ficha de este producto. */
+  ficha?: string;
   /** La caja, ej. `aspect-square w-full`. */
   className?: string;
 }) {
@@ -74,6 +77,7 @@ export function CarruselDeFotos({
       sizes={sizes}
       ajuste={ajuste}
       compacto={compacto}
+      ficha={ficha}
       className={className}
     />
   );

@@ -1,6 +1,7 @@
 import type { TipoDeOferta } from "@prisma/client";
 
 import { ConsultaDelProducto } from "@/components/public/consulta-del-producto";
+import { EnlaceAFicha } from "@/components/public/ficha-de-producto";
 import { Badge } from "@/components/ui/badge";
 import { CarruselDeFotos } from "@/components/ui/carrusel-de-fotos";
 import { IconoCubiertos, IconoEtiqueta } from "@/components/ui/iconos";
@@ -63,6 +64,7 @@ export function TarjetaProducto({
           icono={IconoEtiqueta}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           ajuste="contain"
+          ficha={producto.id}
           className="aspect-square w-full"
         />
         {/* `pointer-events-none`: el velo de «sin stock» es informativo y tapa
@@ -87,7 +89,9 @@ export function TarjetaProducto({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-semibold text-slate-900">{producto.nombre}</h3>
+        <h3 className="font-semibold text-slate-900">
+          <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
+        </h3>
 
         {muestraPrecio && (
           <p className="mt-1 text-lg font-bold text-slate-900">
@@ -132,7 +136,7 @@ export function TarjetaProducto({
 
 /**
  * Un plato de la carta de un gastronómico: en fila, como en un menú, con la
- * foto chica a la izquierda —se abre en grande con un toque— y el precio a la
+ * foto chica a la izquierda —un toque abre su ficha— y el precio a la
  * derecha si el emprendedor eligió mostrarlo (`marketplace.precios` ya llega
  * resuelto para esta carta).
  *
@@ -158,12 +162,15 @@ export function FilaDeCarta({
         sizes="112px"
         ajuste="contain"
         compacto
+        ficha={producto.id}
         className="aspect-square w-24 shrink-0 rounded-xl ring-1 ring-slate-200 sm:w-28"
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
-          <h4 className="font-semibold text-slate-900">{producto.nombre}</h4>
+          <h4 className="font-semibold text-slate-900">
+            <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
+          </h4>
           {muestraPrecio && (
             <p className="shrink-0 font-bold text-slate-900 tabular-nums">
               {formatearMoneda(producto.precio)}

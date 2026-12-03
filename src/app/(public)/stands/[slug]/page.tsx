@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { Suspense } from "react";
 
 import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
+import { FichaDeProducto } from "@/components/public/ficha-de-producto";
 import {
   FilaDeCarta,
   TarjetaProducto,
@@ -27,6 +29,8 @@ import { aNumero, hoyEnZona, truncar } from "@/lib/format";
 import { registrarApertura } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
 import { hayPedidos, hayPreciosPublicos } from "@/lib/marketplace";
+import { PARAMETRO_PRODUCTO } from "@/lib/ficha-de-producto";
+import { urlPublica } from "@/lib/media";
 import { hayUnidades } from "@/lib/pedidos";
 import { obtenerSesion } from "@/lib/session";
 import { esVisitaDeUnaPersona } from "@/lib/visitas";
@@ -74,15 +78,29 @@ async function obtenerStand(slug: string) {
   });
 }
 
+/**
+ * El título y la vista previa al compartir el link.
+ *
+ * Con `?producto=…` (el link de un producto, ver `FichaDeProducto`) la vista
+ * previa es la del producto: su nombre, su descripción y su primera foto. Así
+ * el que recibe el link por WhatsApp ve el producto y no la portada del stand.
+ *
+ * Las imágenes pasan por `urlPublica`: la ruta guardada en la base
+ * (`vendedores/…`) no es una dirección del sitio, y hasta el 3/12/2026 la
+ * vista previa de los stands apuntaba a una que daba 404.
+ */
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { slug } = await params;
   const vendedor = await prisma.vendedor.findFirst({
     where: { slug, estado: "APROBADO" },
     select: {
+      id: true,
       estado: true,
       usuarioId: true,
       emprendimiento: true,
@@ -96,9 +114,41 @@ export async function generateMetadata({
     return { title: "Stand no encontrado" };
   }
 
+  const idProducto = (await searchParams)[PARAMETRO_PRODUCTO];
+  const producto =
+    typeof idProducto === "string"
+      ? await prisma.producto.findFirst({
+          where: {
+            id: idProducto,
+            vendedorId: vendedor.id,
+            publicado: true,
+          },
+          select: { nombre: true, descripcion: true, imagenes: true },
+        })
+      : null;
+
+  if (producto) {
+    const titulo = `${producto.nombre} — ${vendedor.emprendimiento}`;
+    const descripcion = producto.descripcion
+      ? truncar(producto.descripcion, 155)
+      : `De ${vendedor.emprendimiento}, en las ferias municipales de San Miguel de Tucumán.`;
+    const imagen =
+      urlPublica(producto.imagenes[0]) ?? urlPublica(vendedor.imagenPortada);
+    return {
+      title: titulo,
+      description: descripcion,
+      openGraph: {
+        title: titulo,
+        description: descripcion,
+        ...(imagen ? { images: [imagen] } : {}),
+      },
+    };
+  }
+
   const descripcion = vendedor.descripcion
     ? truncar(vendedor.descripcion, 155)
     : `${RUBROS[vendedor.rubro]} en las ferias municipales de San Miguel de Tucumán.`;
+  const imagen = urlPublica(vendedor.imagenPortada);
 
   return {
     title: vendedor.emprendimiento,
@@ -106,7 +156,7 @@ export async function generateMetadata({
     openGraph: {
       title: vendedor.emprendimiento,
       description: descripcion,
-      ...(vendedor.imagenPortada ? { images: [vendedor.imagenPortada] } : {}),
+      ...(imagen ? { images: [imagen] } : {}),
     },
   };
 }
@@ -219,38 +269,63 @@ export default async function PaginaStand({
             }
           />
         ) : (
-          <CatalogoFiltrable
-            disposicion={carta ? "carta" : "grilla"}
-            grupos={
-              carta
-                ? [filtroDeSecciones(productos), FILTRO_DISPONIBLES]
-                : [FILTRO_TIPO, FILTRO_DISPONIBLES]
-            }
-            items={enPantalla.map((producto) => ({
-              id: producto.id,
-              seccion: producto.seccion,
-              valores: valoresPublicos({
-                tipo: producto.tipo,
-                hayUnidades: hayUnidades(producto),
+          <>
+            <CatalogoFiltrable
+              disposicion={carta ? "carta" : "grilla"}
+              grupos={
+                carta
+                  ? [filtroDeSecciones(productos), FILTRO_DISPONIBLES]
+                  : [FILTRO_TIPO, FILTRO_DISPONIBLES]
+              }
+              items={enPantalla.map((producto) => ({
+                id: producto.id,
                 seccion: producto.seccion,
-              }),
-              contenido: carta ? (
-                <FilaDeCarta
-                  producto={producto}
-                  stand={stand}
-                  whatsapp={vendedor.whatsapp}
-                  marketplace={marketplace}
-                />
-              ) : (
-                <TarjetaProducto
-                  producto={producto}
-                  stand={stand}
-                  whatsapp={vendedor.whatsapp}
-                  marketplace={marketplace}
-                />
-              ),
-            }))}
-          />
+                valores: valoresPublicos({
+                  tipo: producto.tipo,
+                  hayUnidades: hayUnidades(producto),
+                  seccion: producto.seccion,
+                }),
+                contenido: carta ? (
+                  <FilaDeCarta
+                    producto={producto}
+                    stand={stand}
+                    whatsapp={vendedor.whatsapp}
+                    marketplace={marketplace}
+                  />
+                ) : (
+                  <TarjetaProducto
+                    producto={producto}
+                    stand={stand}
+                    whatsapp={vendedor.whatsapp}
+                    marketplace={marketplace}
+                  />
+                ),
+              }))}
+            />
+            {/* La ficha que se abre al tocar una foto o un nombre, o con el
+              link de un producto. Va una sola para todo el stand, con lo que
+              se muestra de cada producto y nada más. `Suspense` porque lee la
+              URL del lado del cliente. */}
+            <Suspense fallback={null}>
+              <FichaDeProducto
+                productos={enPantalla.map((producto) => ({
+                  id: producto.id,
+                  tipo: producto.tipo,
+                  nombre: producto.nombre,
+                  descripcion: producto.descripcion,
+                  imagenes: producto.imagenes,
+                  disponible: producto.disponible,
+                  precio: producto.precio,
+                  stock: producto.stock,
+                  seccion: producto.seccion,
+                  opciones: producto.opciones,
+                }))}
+                stand={stand}
+                whatsapp={vendedor.whatsapp}
+                marketplace={marketplace}
+              />
+            </Suspense>
+          </>
         )
       }
     />
