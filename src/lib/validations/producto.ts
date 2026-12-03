@@ -1,7 +1,11 @@
 import type { TipoDeOferta } from "@prisma/client";
 import { z } from "zod";
 
-import { leerOpciones, MAXIMO_OPCIONES } from "@/lib/opciones-producto";
+import {
+  leerVariantes,
+  MAXIMO_VALORES,
+  MAXIMO_VARIANTES,
+} from "@/lib/variantes-del-producto";
 import {
   casilla,
   enteroOpcional,
@@ -22,16 +26,44 @@ export const tipoDeOferta = z
   .default("PRODUCTO");
 
 /**
- * Las opciones que el vecino elige (ver `src/lib/opciones-producto.ts`), un
- * renglón cada una. Ausente es «el formulario no opina» y quedan como estaban,
- * igual que el precio de abajo.
+ * Las variantes que el vecino elige (ver `src/lib/variantes-del-producto.ts`),
+ * en JSON. Ausente es «el formulario no opina» y quedan como estaban, igual
+ * que el precio de abajo; vacío, ninguna.
  */
-export const opcionesDelProducto = z
+export const variantesDelProducto = z
   .string()
   .optional()
-  .transform((valor) => (valor === undefined ? undefined : leerOpciones(valor)))
-  .refine((lista) => lista === undefined || lista.length <= MAXIMO_OPCIONES, {
-    message: `Hasta ${MAXIMO_OPCIONES} opciones por producto.`,
+  // Todo adentro del `transform` y no en `refine` aparte: en zod 3 un
+  // `refine` corre aunque el JSON no se haya podido leer.
+  .transform((valor, contexto) => {
+    if (valor === undefined) return undefined;
+    if (!valor.trim()) return [];
+    let crudo: unknown;
+    try {
+      crudo = JSON.parse(valor);
+    } catch {
+      contexto.addIssue({
+        code: "custom",
+        message: "No se pudieron leer las variantes.",
+      });
+      return z.NEVER;
+    }
+    const lista = leerVariantes(crudo);
+    if (lista.length > MAXIMO_VARIANTES) {
+      contexto.addIssue({
+        code: "custom",
+        message: `Hasta ${MAXIMO_VARIANTES} variantes por producto.`,
+      });
+      return z.NEVER;
+    }
+    if (lista.some((variante) => variante.valores.length > MAXIMO_VALORES)) {
+      contexto.addIssue({
+        code: "custom",
+        message: `Hasta ${MAXIMO_VALORES} valores en cada variante.`,
+      });
+      return z.NEVER;
+    }
+    return lista;
   });
 
 /**
@@ -67,7 +99,7 @@ export const productoSchema = z.object({
   stock: enteroOpcional(0, 1_000_000, "El stock").optional(),
   disponible: casilla,
   destacado: casilla,
-  opciones: opcionesDelProducto,
+  variantes: variantesDelProducto,
   /**
    * Imágenes ya cargadas que se conservan. Las nuevas llegan también como rutas
    * —no como archivos—: el selector de fotos ya las subió a Storage.

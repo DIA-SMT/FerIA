@@ -8,6 +8,7 @@ import { IconoCubiertos, IconoEtiqueta } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
 import { formatearMoneda } from "@/lib/format";
 import { hayUnidades } from "@/lib/pedidos";
+import type { VarianteDelProducto } from "@/lib/variantes-del-producto";
 
 export interface ProductoPublico {
   id: string;
@@ -21,8 +22,8 @@ export interface ProductoPublico {
   stock: number | null;
   /** La sección de la carta, si es de un gastronómico. */
   seccion?: string | null;
-  /** Lo que se puede elegir (ver `src/lib/opciones-producto.ts`). */
-  opciones?: string[];
+  /** Lo que se puede elegir (ver `src/lib/variantes-del-producto.ts`). */
+  variantes?: VarianteDelProducto[];
 }
 
 /**

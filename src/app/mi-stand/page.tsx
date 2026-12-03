@@ -60,6 +60,7 @@ import {
   standDelDueno,
 } from "@/lib/revision";
 import { obtenerVendedorActual } from "@/lib/session";
+import { leerVariantes } from "@/lib/variantes-del-producto";
 
 export const metadata = { title: "Mi stand" };
 
@@ -264,7 +265,7 @@ export default async function PaginaMiStand({
           nombre: true,
           descripcion: true,
           imagenes: true,
-          opciones: true,
+          variantes: true,
           disponible: true,
           destacado: true,
           publicado: true,
@@ -288,7 +289,12 @@ export default async function PaginaMiStand({
   const productos = ordenarParaMostrar(
     publicados.filter((producto) => !producto.borrador),
     { carta, hay: (producto) => producto.disponible },
-  ).map((producto) => productoDelDueno(producto, cambios));
+  ).map((producto) =>
+    productoDelDueno(
+      { ...producto, variantes: leerVariantes(producto.variantes) },
+      cambios,
+    ),
+  );
   // El precio en la fila, sólo si el vecino también lo ve.
   const precioEnLaCarta = (precio: Parameters<typeof aNumero>[0]) =>
     stand.preciosEnLaCarta && precio !== null && precio !== undefined
@@ -519,7 +525,7 @@ export default async function PaginaMiStand({
                       : aNumero(producto.precio),
                   stock: producto.stock,
                   seccion: producto.seccion,
-                  opciones: producto.opciones,
+                  variantes: producto.variantes,
                 }))}
                 stand={{
                   slug: vendedor.slug,

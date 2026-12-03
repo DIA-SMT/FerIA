@@ -73,6 +73,7 @@ export default async function PaginaNuevoProducto() {
         conPrecios={hayPreciosPublicos()}
         restantesIA={restantesIA}
         carta={carta}
+        rubro={vendedor.rubro}
         autoguardado
       />
     </div>

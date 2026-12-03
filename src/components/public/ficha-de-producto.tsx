@@ -29,7 +29,7 @@ import {
   IconoTilde,
 } from "@/components/ui/iconos";
 import { ImagenPortada } from "@/components/ui/imagen";
-import { ListaDeOpciones } from "@/components/ui/lista-de-opciones";
+import { ListaDeVariantes } from "@/components/ui/lista-de-variantes";
 import { VisorDeFotos } from "@/components/ui/visor-de-fotos";
 import { cn } from "@/lib/cn";
 import {
@@ -64,7 +64,7 @@ import { hayUnidades } from "@/lib/pedidos";
  * En «Mi stand» se abre la misma, para que el feriante vea su producto como lo
  * ve el vecino (pedido del 3/12/2026), con `dueno`: abajo va «Editar» en lugar
  * de consultar —cada consulta cuenta en las estadísticas de la vidriera— y las
- * opciones se ven sin botones, como en su tarjeta.
+ * variantes se ven sin botones, como en su tarjeta.
  */
 export function FichaDeProducto({
   productos,
@@ -247,7 +247,7 @@ function Contenido({
             )}
 
             {dueno && (
-              <ListaDeOpciones opciones={producto.opciones ?? []} todas />
+              <ListaDeVariantes variantes={producto.variantes ?? []} todos />
             )}
           </div>
 

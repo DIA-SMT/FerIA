@@ -5,7 +5,7 @@
  * es el formato que espera `wa.me`.
  */
 
-import { conOpcion } from "@/lib/opciones-producto";
+import { conEleccion } from "@/lib/variantes-del-producto";
 
 /**
  * Característica + abonado de un celular argentino: siempre 10 dígitos, sea la
@@ -120,12 +120,15 @@ export function mensajeConsultaStand(emprendimiento: string): string {
 export function mensajeConsultaProducto(
   emprendimiento: string,
   producto: string,
-  /** La opción que eligió el vecino (ver `src/lib/opciones-producto.ts`). */
-  opcion: string | null = null,
+  /**
+   * Lo que eligió el vecino, ya en texto: «Talle M, Color Negro» (ver
+   * `eleccionEnTexto`, en `src/lib/variantes-del-producto.ts`).
+   */
+  eleccion: string | null = null,
 ): string {
-  // «en Lila» sirve para un color y no para un modelo: entre paréntesis
-  // sirve para los dos.
-  return `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por "${conOpcion(producto, opcion)}".`;
+  // «en Lila» sirve para un color y no para un talle: entre paréntesis
+  // sirve para todo.
+  return `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por "${conEleccion(producto, eleccion)}".`;
 }
 
 /*

@@ -12,6 +12,10 @@ import { pedirRevisionDeMigue } from "@/lib/revision-con-migue";
 import { generarSlugUnico } from "@/lib/slug";
 import { almacenamiento } from "@/lib/storage";
 import type { TipoDeCambio } from "@/lib/tipos-de-cambio";
+import {
+  variantesDelCambio,
+  type VarianteDelProducto,
+} from "@/lib/variantes-del-producto";
 
 /*
   Revisión de los cambios del stand.
@@ -73,10 +77,13 @@ export interface DatosProducto {
   stock: number | null;
   destacado: boolean;
   /**
-   * Lo que el vecino elige (ver `src/lib/opciones-producto.ts`). Opcional por
-   * lo mismo que `tipo`: los cambios guardados antes del 2/12/2026 no lo
-   * tienen, y al aprobarlos las opciones quedan como estaban.
+   * Lo que el vecino elige (ver `src/lib/variantes-del-producto.ts`). Se lee
+   * con `variantesDelCambio`: opcional por lo mismo que `tipo`, y los cambios
+   * guardados entre el 2 y el 3/12/2026 traen en su lugar `opciones`, la
+   * lista suelta de antes.
    */
+  variantes?: VarianteDelProducto[];
+  /** La lista suelta de antes del 3/12/2026; ver `variantes`. */
   opciones?: string[];
 }
 
@@ -328,8 +335,7 @@ export async function descartarCambio(
 // ---------------------------------------------------------------------------
 
 export type ResultadoRevision =
-  | { ok: true; slugs: string[] }
-  | { ok: false; mensaje: string };
+  { ok: true; slugs: string[] } | { ok: false; mensaje: string };
 
 /**
  * Prisma no encontró la fila que tenía que actualizar (P2025): con las
@@ -355,10 +361,7 @@ function noEncontrada(error: unknown): boolean {
 export async function aprobarCambio(
   cambioId: string,
   revisadoPorId: string | null,
-  {
-    porMigue = false,
-    version,
-  }: { porMigue?: boolean; version?: Date } = {},
+  { porMigue = false, version }: { porMigue?: boolean; version?: Date } = {},
 ): Promise<ResultadoRevision> {
   const cambio = await prisma.cambioDelStand.findUnique({
     where: { id: cambioId },
@@ -496,11 +499,22 @@ async function aplicar(
         // La cantidad y el precio no se toman de la propuesta: se aplican en
         // el momento en que el feriante los cambia, y los de la propuesta
         // pueden estar viejos.
-        const { stock: _cantidad, precio: _precio, ...contenido } = datos;
+        const {
+          stock: _cantidad,
+          precio: _precio,
+          variantes: _variantes,
+          opciones: _lista,
+          ...contenido
+        } = datos;
+        const variantes = variantesDelCambio(datos);
         await prisma.$transaction([
           prisma.producto.update({
             where: { id: producto.id },
-            data: { ...contenido, publicado: true },
+            data: {
+              ...contenido,
+              ...(variantes === undefined ? {} : { variantes }),
+              publicado: true,
+            },
           }),
           marca,
         ]);
@@ -826,10 +840,17 @@ export function propuestaDelDueno<P extends { id: string } & DatosPropuesta>(
   return { propuesta: vista, revision: estadoDe(cambio), nueva };
 }
 
-/** Lo mismo, para un producto. */
+/**
+ * Lo mismo, para un producto. Las variantes, si hacen falta, llegan ya
+ * leídas (`leerVariantes`): en la base son JSON.
+ */
 export function productoDelDueno<
-  P extends { id: string; publicado: boolean } & Omit<DatosProducto, "precio"> & {
+  P extends { id: string; publicado: boolean } & Omit<
+    DatosProducto,
+    "precio" | "variantes" | "opciones"
+  > & {
       precio: unknown;
+      variantes?: VarianteDelProducto[];
     },
 >(producto: P, cambios: CambioAbierto[]) {
   const cambio = cambios.find(
@@ -839,8 +860,15 @@ export function productoDelDueno<
 
   const datos = leerDatos("PRODUCTO", cambio.datos);
   const nuevo = esProductoNuevo(datos);
-  const visto =
-    cambio.estado === "PENDIENTE" && !nuevo ? { ...producto, ...datos } : producto;
+  if (cambio.estado !== "PENDIENTE" || nuevo) {
+    return { producto, revision: estadoDe(cambio), nuevo };
+  }
+  const { variantes: _variantes, opciones: _lista, ...resto } = datos;
+  const visto = {
+    ...producto,
+    ...resto,
+    variantes: variantesDelCambio(datos) ?? producto.variantes,
+  };
   return { producto: visto, revision: estadoDe(cambio), nuevo };
 }
 

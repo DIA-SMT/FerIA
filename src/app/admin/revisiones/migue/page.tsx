@@ -102,7 +102,7 @@ export default async function PaginaPublicadosPorMigue() {
           nombre: true,
           descripcion: true,
           imagenes: true,
-          opciones: true,
+          variantes: true,
         },
       },
       propuesta: {

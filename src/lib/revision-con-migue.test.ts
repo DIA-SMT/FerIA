@@ -184,7 +184,8 @@ describe("qué mira de cada cambio", () => {
     nombre: "Moño liso",
     descripcion: "De raso",
     imagenes: ["productos/1.webp"],
-    opciones: ["Rosa", "Lila"],
+    // Como viene de la base: JSON.
+    variantes: [{ nombre: "Color", valores: ["Rosa", "Lila"] }],
   };
 
   it("de un producto nuevo, lo que tiene en su fila", () => {
@@ -197,8 +198,8 @@ describe("qué mira de cada cambio", () => {
     expect(mirar?.que).toBe("un producto nuevo para su catálogo");
     expect(mirar?.imagenes).toEqual(["productos/1.webp"]);
     expect(mirar?.textos).toContainEqual({
-      etiqueta: "Para elegir",
-      valor: "Rosa, Lila",
+      etiqueta: "Variantes",
+      valor: "Color: Rosa, Lila",
     });
   });
 
@@ -221,10 +222,44 @@ describe("qué mira de cada cambio", () => {
       etiqueta: "Nombre",
       valor: "Moño con brillos",
     });
-    // Un cambio viejo sin opciones: quedan las que tenía.
+    // Un cambio viejo sin variantes: quedan las que tenía.
     expect(mirar?.textos).toContainEqual({
-      etiqueta: "Para elegir",
-      valor: "Rosa, Lila",
+      etiqueta: "Variantes",
+      valor: "Color: Rosa, Lila",
+    });
+  });
+
+  it("de un cambio con variantes, las nuevas; y la lista suelta de antes, sin nombre", () => {
+    const base = {
+      nombre: "Moño liso",
+      descripcion: null,
+      imagenes: [],
+      stock: null,
+      destacado: false,
+    };
+    const conVariantes = loQueHayQueMirar({
+      seccion: "PRODUCTO",
+      datos: {
+        ...base,
+        variantes: [{ nombre: "Talle", valores: ["S", "M"] }],
+      },
+      producto,
+      propuesta: null,
+    });
+    expect(conVariantes?.textos).toContainEqual({
+      etiqueta: "Variantes",
+      valor: "Talle: S, M",
+    });
+
+    const conLaLista = loQueHayQueMirar({
+      seccion: "PRODUCTO",
+      datos: { ...base, opciones: ["Fucsia"] },
+      producto,
+      propuesta: null,
+    });
+    expect(conLaLista?.textos).toContainEqual({
+      etiqueta: "Variantes",
+      valor: "Fucsia",
     });
   });
 

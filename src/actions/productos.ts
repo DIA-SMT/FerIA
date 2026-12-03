@@ -29,6 +29,10 @@ import {
 import { requerirVendedorAprobado } from "@/lib/session";
 import { almacenamiento } from "@/lib/storage";
 import { productoSchema, type DatosProducto } from "@/lib/validations/producto";
+import {
+  leerVariantes,
+  variantesDelCambio,
+} from "@/lib/variantes-del-producto";
 
 /*
   Los productos pasan por la revisión de la administración (ver
@@ -206,7 +210,7 @@ export async function crearProducto(
       stock: entrada.stock,
       disponible: entrada.disponible,
       destacado: entrada.destacado,
-      opciones: entrada.opciones,
+      variantes: entrada.variantes,
       imagenes,
     };
 
@@ -273,7 +277,7 @@ export async function actualizarProducto(
         id: true,
         vendedorId: true,
         imagenes: true,
-        opciones: true,
+        variantes: true,
         publicado: true,
       },
     });
@@ -325,7 +329,7 @@ export async function actualizarProducto(
           precio: entrada.precio,
           disponible: entrada.disponible,
           destacado: entrada.destacado,
-          opciones: entrada.opciones,
+          variantes: entrada.variantes,
           imagenes,
         },
       );
@@ -368,7 +372,10 @@ export async function actualizarProducto(
           stock: entrada.stock ?? null,
           destacado: entrada.destacado,
           // Sin el campo en el formulario, las que tenía en pantalla.
-          opciones: entrada.opciones ?? enRevision?.opciones ?? actual.opciones,
+          variantes:
+            entrada.variantes ??
+            (enRevision ? variantesDelCambio(enRevision) : undefined) ??
+            leerVariantes(actual.variantes),
         },
       });
     }

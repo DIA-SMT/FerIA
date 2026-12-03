@@ -236,7 +236,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "producto-descripcion",
         titulo: "3. La descripción",
         texto:
-          "Materiales, medidas, sabores, variantes, cuánto tardás en hacerlo. Si te trabás, **pedile ayuda a la IA**.",
+          "Materiales, medidas, cuánto tardás en hacerlo. Si te trabás, **pedile ayuda a la IA**. Si viene en varios talles, colores o sabores, abajo está **Agregar variantes**.",
       },
       {
         objetivo: "producto-cantidad",

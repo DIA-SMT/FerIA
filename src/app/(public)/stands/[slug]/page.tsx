@@ -33,6 +33,7 @@ import { PARAMETRO_PRODUCTO } from "@/lib/ficha-de-producto";
 import { urlPublica } from "@/lib/media";
 import { hayUnidades } from "@/lib/pedidos";
 import { obtenerSesion } from "@/lib/session";
+import { leerVariantes } from "@/lib/variantes-del-producto";
 import { esVisitaDeUnaPersona } from "@/lib/visitas";
 
 /**
@@ -215,9 +216,11 @@ export default async function PaginaStand({
 
   // El `Decimal` de Prisma no se puede serializar hacia un Client Component,
   // y el botón de agregar al carrito lo es. Se convierte acá, una sola vez.
+  // Las variantes son JSON en la base: se leen acá también.
   const productos = vendedor.productos.map((producto) => ({
     ...producto,
     precio: producto.precio === null ? null : aNumero(producto.precio),
+    variantes: leerVariantes(producto.variantes),
   }));
 
   const disponibles = productos.filter(hayUnidades);
@@ -318,7 +321,7 @@ export default async function PaginaStand({
                   precio: producto.precio,
                   stock: producto.stock,
                   seccion: producto.seccion,
-                  opciones: producto.opciones,
+                  variantes: producto.variantes,
                 }))}
                 stand={stand}
                 whatsapp={vendedor.whatsapp}

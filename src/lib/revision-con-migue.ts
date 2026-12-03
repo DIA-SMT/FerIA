@@ -20,6 +20,11 @@ import {
 } from "@/lib/revision";
 import { MODALIDADES_SELLO_PROPIO } from "@/lib/sello-propio";
 import { almacenamiento } from "@/lib/storage";
+import {
+  leerVariantes,
+  variantesDelCambio,
+  variantesEnTexto,
+} from "@/lib/variantes-del-producto";
 
 /*
   Migue revisa primero (pedido del 2/12/2026).
@@ -218,7 +223,8 @@ interface CambioParaMigue {
     nombre: string;
     descripcion: string | null;
     imagenes: string[];
-    opciones: string[];
+    /** Como viene de la base; se lee con `leerVariantes`. */
+    variantes: unknown;
   } | null;
   propuesta: {
     modalidad: ModalidadSelloPropio;
@@ -284,8 +290,11 @@ export function loQueHayQueMirar(
           { etiqueta: "Nombre", valor: producto.nombre ?? "" },
           { etiqueta: "Descripción", valor: producto.descripcion ?? "" },
           {
-            etiqueta: "Para elegir",
-            valor: (producto.opciones ?? cambio.producto.opciones).join(", "),
+            etiqueta: "Variantes",
+            valor: variantesEnTexto(
+              (nuevo ? undefined : variantesDelCambio(datos)) ??
+                leerVariantes(cambio.producto.variantes),
+            ),
           },
         ],
         imagenes: producto.imagenes ?? [],
@@ -439,7 +448,7 @@ async function revisar(cambioId: string): Promise<ComoTermino> {
           nombre: true,
           descripcion: true,
           imagenes: true,
-          opciones: true,
+          variantes: true,
         },
       },
       propuesta: {

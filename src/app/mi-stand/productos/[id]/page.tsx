@@ -14,6 +14,7 @@ import { aNumero } from "@/lib/format";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { cambiosAbiertos, productoDelDueno } from "@/lib/revision";
 import { requerirVendedorAprobado } from "@/lib/session";
+import { leerVariantes } from "@/lib/variantes-del-producto";
 
 export const metadata = { title: "Editar producto" };
 
@@ -58,7 +59,11 @@ export default async function PaginaEditarProducto({
   // Si tiene un cambio en revisión, el formulario arranca desde esa versión: es
   // la que el feriante ve en su stand y la que va a seguir corrigiendo.
   const { producto, revision, nuevo } = productoDelDueno(
-    { ...publicado, precio: publicado.precio === null ? null : aNumero(publicado.precio) },
+    {
+      ...publicado,
+      precio: publicado.precio === null ? null : aNumero(publicado.precio),
+      variantes: leerVariantes(publicado.variantes),
+    },
     cambios,
   );
 
@@ -75,7 +80,7 @@ export default async function PaginaEditarProducto({
     precio: publicado.precio === null ? null : aNumero(publicado.precio),
     stock: publicado.stock,
     seccion: producto.seccion,
-    opciones: producto.opciones,
+    variantes: producto.variantes,
   };
   const carta = esCarta(vendedor.rubro)
     ? { conPrecios: vendedor.preciosEnLaCarta }
@@ -111,6 +116,7 @@ export default async function PaginaEditarProducto({
           accion={crearProducto}
           producto={valores}
           carta={carta}
+          rubro={vendedor.rubro}
           autoguardado
         />
       </div>
@@ -154,6 +160,7 @@ export default async function PaginaEditarProducto({
         accion={actualizarProducto}
         producto={valores}
         carta={carta}
+        rubro={vendedor.rubro}
       />
     </div>
   );

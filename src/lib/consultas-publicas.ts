@@ -17,6 +17,7 @@ import {
   tipoDeModalidad,
   type TipoSelloPropio,
 } from "@/lib/sello-propio";
+import { leerVariantes, variantesEnTexto } from "@/lib/variantes-del-producto";
 
 /*
   Lo que Migue consulta en el sitio público, en vez de recibir el padrón
@@ -323,7 +324,7 @@ export async function verFeriantePublico(slug: string) {
           descripcion: true,
           disponible: true,
           tipo: true,
-          opciones: true,
+          variantes: true,
         },
       },
       postulaciones: {
@@ -374,9 +375,14 @@ export async function verFeriantePublico(slug: string) {
             nombre: producto.nombre,
             ...(producto.tipo === "SERVICIO" ? { esUnServicio: true } : {}),
             descripcion: recortar(producto.descripcion, 200) || undefined,
-            // Colores, modelos o talles: «¿lo tienen en lila?» se contesta acá.
-            ...(producto.opciones.length > 0
-              ? { paraElegir: producto.opciones }
+            // Talles, colores, sabores: «¿lo tienen en lila?» se contesta
+            // acá. «Talle: S, M, L · Color: Negro, Blanco».
+            ...(variantesEnTexto(leerVariantes(producto.variantes))
+              ? {
+                  paraElegir: variantesEnTexto(
+                    leerVariantes(producto.variantes),
+                  ),
+                }
               : {}),
             ...(producto.disponible ? {} : { sinStock: true }),
           }))

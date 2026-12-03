@@ -6,8 +6,12 @@ import { BotonAgregar } from "@/components/carrito/boton-agregar";
 import { EnlaceConsulta } from "@/components/public/enlace-consulta";
 import { IconoWhatsapp } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
-import { OPCIONES_A_LA_VISTA } from "@/lib/opciones-producto";
 import { hayUnidades, sePuedePedir } from "@/lib/pedidos";
+import {
+  eleccionEnTexto,
+  VALORES_A_LA_VISTA,
+  type VarianteDelProducto,
+} from "@/lib/variantes-del-producto";
 import { linkWhatsapp, mensajeConsultaProducto } from "@/lib/whatsapp";
 
 /** Lo que hace falta del producto; sale tal cual de `ProductoPublico`. */
@@ -18,21 +22,23 @@ interface ProductoDeLaConsulta {
   disponible: boolean;
   precio: number | null;
   stock: number | null;
-  opciones?: string[];
+  variantes?: VarianteDelProducto[];
 }
 
 /**
  * El pie de la tarjeta de un producto: lo que se puede elegir, si hay algo, y
  * el botón de consultar por WhatsApp («Agregar al pedido» si hay pedidos).
  *
- * Las opciones (colores, modelos, talles: ver `src/lib/opciones-producto.ts`)
- * son botones. El vecino toca una y la consulta sale con ella («…quería
- * consultar por "Moño liso (Lila)"»); tocarla de nuevo la suelta. Si son
- * muchas se ven las primeras y «+N más» abre el resto, para que veinte colores
- * no estiren la tarjeta.
+ * Las variantes (talle, color, sabor: ver `src/lib/variantes-del-producto.ts`)
+ * son una fila de botones cada una. El vecino toca uno de cada una y la
+ * consulta sale con lo elegido («…quería consultar por "Remera (Talle M, Color
+ * Negro)"»); tocarlo de nuevo lo suelta. No hace falta elegir en todas: se
+ * consulta igual, con lo que haya. Si una tiene muchos valores se ven los
+ * primeros y «+N más» abre el resto, para que veinte colores no estiren la
+ * tarjeta.
  *
- * Con un producto que tiene opciones se consulta aunque haya pedidos: el
- * carrito todavía no lleva la elección, y un pedido sin el color sería un
+ * Con un producto que tiene variantes se consulta aunque haya pedidos: el
+ * carrito todavía no lleva la elección, y un pedido sin el talle sería un
  * pedido incompleto. Hoy los pedidos están apagados, así que no se nota.
  */
 export function ConsultaDelProducto({
@@ -55,18 +61,27 @@ export function ConsultaDelProducto({
   ancho?: boolean;
   className?: string;
 }) {
-  const [elegida, setElegida] = useState<string | null>(null);
-  const [todas, setTodas] = useState(false);
+  const variantes = producto.variantes ?? [];
+  // Lo elegido y si se abrió «+N más», por variante y en su orden.
+  const [elegidos, setElegidos] = useState<ReadonlyArray<string | null>>(() =>
+    variantes.map(() => null),
+  );
+  const [abiertas, setAbiertas] = useState<ReadonlyArray<boolean>>(() =>
+    variantes.map(() => false),
+  );
 
   // Agotado no hay nada que consultar ni que elegir.
   if (!hayUnidades(producto)) return null;
 
-  const opciones = producto.opciones ?? [];
-  const aLaVista = todas ? opciones : opciones.slice(0, OPCIONES_A_LA_VISTA);
-  const ocultas = opciones.length - aLaVista.length;
+  const eleccion = eleccionEnTexto(
+    variantes.flatMap(({ nombre }, indice) => {
+      const valor = elegidos[indice];
+      return valor ? [{ nombre, valor }] : [];
+    }),
+  );
 
   const accion =
-    pedidos && sePuedePedir(producto) && opciones.length === 0 ? (
+    pedidos && sePuedePedir(producto) && variantes.length === 0 ? (
       <BotonAgregar
         stand={stand}
         producto={{
@@ -84,7 +99,7 @@ export function ConsultaDelProducto({
           mensajeConsultaProducto(
             stand.emprendimiento,
             producto.nombre,
-            elegida,
+            eleccion,
           ),
         )}
         evento={{ producto: producto.id }}
@@ -95,53 +110,88 @@ export function ConsultaDelProducto({
       >
         <IconoWhatsapp className="size-4 shrink-0" />
         <span className="truncate">
-          {elegida ? `Consultar por ${elegida}` : texto}
+          {eleccion ? `Consultar por ${eleccion}` : texto}
         </span>
       </EnlaceConsulta>
     );
 
-  if (opciones.length === 0) {
+  if (variantes.length === 0) {
     return <div className={className}>{accion}</div>;
   }
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div role="group" aria-label="Elegí una opción">
-        <p className="text-xs font-medium text-slate-500">Para elegir</p>
-        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-          {aLaVista.map((opcion) => {
-            const activa = opcion === elegida;
-            return (
-              <li key={opcion}>
-                <button
-                  type="button"
-                  aria-pressed={activa}
-                  onClick={() => setElegida(activa ? null : opcion)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600",
-                    activa
-                      ? "border-municipal-500 bg-municipal-50 text-municipal-800 ring-1 ring-municipal-500"
-                      : "border-slate-300 bg-superficie text-slate-700 hover:border-slate-400",
-                  )}
-                >
-                  {opcion}
-                </button>
-              </li>
-            );
-          })}
-          {ocultas > 0 && (
-            <li>
-              <button
-                type="button"
-                onClick={() => setTodas(true)}
-                className="rounded-full px-2 py-1 text-xs font-medium text-municipal-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600"
-              >
-                +{ocultas} más
-              </button>
-            </li>
-          )}
-        </ul>
-      </div>
+      {variantes.map(({ nombre, valores }, indice) => {
+        const elegido = elegidos[indice] ?? null;
+        const aLaVista = abiertas[indice]
+          ? valores
+          : valores.slice(0, VALORES_A_LA_VISTA);
+        const ocultos = valores.length - aLaVista.length;
+        return (
+          <div
+            key={nombre || indice}
+            role="group"
+            aria-label={
+              nombre
+                ? `Elegí ${nombre.toLocaleLowerCase("es")}`
+                : "Elegí una opción"
+            }
+          >
+            <p className="text-xs font-medium text-slate-500">
+              {nombre || "Para elegir"}
+            </p>
+            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+              {aLaVista.map((valor) => {
+                const activo = valor === elegido;
+                return (
+                  <li key={valor}>
+                    <button
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() =>
+                        setElegidos((actuales) =>
+                          actuales.map((anterior, posicion) =>
+                            posicion === indice
+                              ? activo
+                                ? null
+                                : valor
+                              : anterior,
+                          ),
+                        )
+                      }
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600",
+                        activo
+                          ? "border-municipal-500 bg-municipal-50 text-municipal-800 ring-1 ring-municipal-500"
+                          : "border-slate-300 bg-superficie text-slate-700 hover:border-slate-400",
+                      )}
+                    >
+                      {valor}
+                    </button>
+                  </li>
+                );
+              })}
+              {ocultos > 0 && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAbiertas((actuales) =>
+                        actuales.map((abierta, posicion) =>
+                          posicion === indice ? true : abierta,
+                        ),
+                      )
+                    }
+                    className="rounded-full px-2 py-1 text-xs font-medium text-municipal-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-municipal-600"
+                  >
+                    +{ocultos} más
+                  </button>
+                </li>
+              )}
+            </ul>
+          </div>
+        );
+      })}
       {accion}
     </div>
   );

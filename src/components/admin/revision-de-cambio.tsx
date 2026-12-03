@@ -21,6 +21,11 @@ import {
   type DatosPropuesta,
 } from "@/lib/revision";
 import { MODALIDADES_SELLO_PROPIO, precioOrientativo } from "@/lib/sello-propio";
+import {
+  leerVariantes,
+  variantesDelCambio,
+  variantesEnTexto,
+} from "@/lib/variantes-del-producto";
 
 /** Lo publicado del feriante, para comparar. */
 export interface StandPublicado extends DatosContacto {
@@ -38,8 +43,11 @@ export interface ProductoPublicado {
   descripcion: string | null;
   imagenes: string[];
   destacado: boolean;
-  /** Colores, modelos o talles para elegir (ver `src/lib/opciones-producto.ts`). */
-  opciones: string[];
+  /**
+   * Talle, color, sabor… para elegir, tal como vienen de la base: se leen con
+   * `leerVariantes` (ver `src/lib/variantes-del-producto.ts`).
+   */
+  variantes: unknown;
 }
 
 /** Lo publicado de una propuesta de «Modo Feria», para comparar. */
@@ -267,10 +275,10 @@ function Detalle({
               )}
               <p className="font-semibold text-slate-900">{producto.nombre}</p>
               <Texto valor={producto.descripcion} />
-              {producto.opciones.length > 0 && (
+              {variantesEnTexto(leerVariantes(producto.variantes)) && (
                 <p className="mt-2 text-sm text-slate-700">
-                  <span className="font-medium text-slate-500">Para elegir: </span>
-                  {producto.opciones.join(", ")}
+                  <span className="font-medium text-slate-500">Variantes: </span>
+                  {variantesEnTexto(leerVariantes(producto.variantes))}
                 </p>
               )}
             </div>
@@ -291,10 +299,13 @@ function Detalle({
               { etiqueta: "Nombre", antes: producto.nombre, despues: datos.nombre },
               { etiqueta: "Descripción", antes: producto.descripcion, despues: datos.descripcion },
               {
-                etiqueta: "Para elegir",
-                antes: producto.opciones.join(", ") || null,
+                etiqueta: "Variantes",
+                antes: variantesEnTexto(leerVariantes(producto.variantes)) || null,
                 // Un cambio guardado antes de que existieran no las toca.
-                despues: (datos.opciones ?? producto.opciones).join(", ") || null,
+                despues:
+                  variantesEnTexto(
+                    variantesDelCambio(datos) ?? leerVariantes(producto.variantes),
+                  ) || null,
               },
               {
                 etiqueta: "Destacado",

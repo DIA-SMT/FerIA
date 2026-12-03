@@ -1,6 +1,6 @@
 "use client";
 
-import type { TipoDeOferta } from "@prisma/client";
+import type { Rubro, TipoDeOferta } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -19,7 +19,7 @@ import { estilosBoton } from "@/components/ui/boton";
 import { BotonEnvio } from "@/components/ui/boton-envio";
 import { AreaTexto, Campo, Casilla, Entrada } from "@/components/ui/campo";
 import { AsistenteDeDescripcion } from "@/components/vendedor/asistente-de-descripcion";
-import { CampoOpciones } from "@/components/vendedor/campo-opciones";
+import { CampoVariantes } from "@/components/vendedor/campo-variantes";
 import { SelectorDeFoto } from "@/components/vendedor/selector-de-foto";
 import { IconoCerrar } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo, TarjetaPie } from "@/components/ui/tarjeta";
@@ -28,6 +28,10 @@ import { SECCIONES_SUGERIDAS } from "@/lib/catalogo";
 import { cn } from "@/lib/cn";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
 import { urlPublica } from "@/lib/media";
+import {
+  sugerenciasDeVariantes,
+  type VarianteDelProducto,
+} from "@/lib/variantes-del-producto";
 
 export interface ValoresProducto {
   id: string;
@@ -41,7 +45,7 @@ export interface ValoresProducto {
   precio: number | null;
   stock: number | null;
   seccion: string | null;
-  opciones: string[];
+  variantes: VarianteDelProducto[];
 }
 
 interface PropsFormularioProducto {
@@ -50,6 +54,8 @@ interface PropsFormularioProducto {
     datos: FormData,
   ) => Promise<EstadoFormulario>;
   producto?: ValoresProducto;
+  /** El rubro del stand: de él salen las variantes que se le sugieren. */
+  rubro: Rubro;
   /**
    * Si la plataforma tiene la IA configurada. Viaja de parada en parada desde
    * la página hasta `SelectorDeFoto`, que es quien ofrece mejorar la foto:
@@ -109,7 +115,7 @@ const SEGUN_TIPO: Record<
     nombre: "Nombre del producto",
     ejemplo: "Ej. Poncho de lana de oveja",
     descripcion:
-      "Materiales, medidas y tiempo de elaboración. Los colores o modelos van abajo, para elegir.",
+      "Materiales, medidas y tiempo de elaboración. Los talles, colores o modelos van abajo, en las variantes.",
   },
   SERVICIO: {
     titulo: "Servicio",
@@ -132,6 +138,7 @@ type EstadoDelBorrador =
 export function FormularioProducto({
   accion,
   producto,
+  rubro,
   hayIA = true,
   conPrecios = false,
   restantesIA,
@@ -160,7 +167,10 @@ export function FormularioProducto({
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
   const [tipo, setTipo] = useState<TipoDeOferta>(producto?.tipo ?? "PRODUCTO");
-  const [opciones, setOpciones] = useState<string[]>(producto?.opciones ?? []);
+  // Las del producto, no las de una foto (ésas son `nuevas`, arriba).
+  const [variantes, setVariantes] = useState<VarianteDelProducto[]>(
+    producto?.variantes ?? [],
+  );
   const textos = carta ? PARA_LA_CARTA : SEGUN_TIPO[tipo];
   const pidePrecio = conPrecios || carta !== undefined;
 
@@ -271,8 +281,8 @@ export function FormularioProducto({
     }, ESPERA_AUTOGUARDADO_MS);
   }, [autoguardado]);
 
-  // Lo que cambia sin pasar por un campo: las fotos, las opciones y el texto
-  // de la IA.
+  // Lo que cambia sin pasar por un campo: las fotos, las variantes y el
+  // texto de la IA.
   const primeraVez = useRef(true);
   useEffect(() => {
     if (primeraVez.current) {
@@ -280,7 +290,7 @@ export function FormularioProducto({
       return;
     }
     programarGuardado();
-  }, [nombre, descripcion, nuevas, conservadas, opciones, programarGuardado]);
+  }, [nombre, descripcion, nuevas, conservadas, variantes, programarGuardado]);
 
   // Si se va con un guardado esperando, sale igual.
   useEffect(
@@ -553,10 +563,14 @@ export function FormularioProducto({
               )}
 
               <div className="pt-2">
-                <CampoOpciones
-                  opciones={opciones}
-                  onCambiar={setOpciones}
-                  errores={errores?.opciones}
+                <CampoVariantes
+                  variantes={producto?.variantes ?? []}
+                  sugerencias={sugerenciasDeVariantes(
+                    rubro,
+                    carta ? "PRODUCTO" : tipo,
+                  )}
+                  onCambiar={setVariantes}
+                  errores={errores?.variantes}
                 />
               </div>
             </div>
@@ -602,13 +616,18 @@ export function FormularioProducto({
                   <Campo
                     htmlFor="precio"
                     etiqueta="Precio (opcional)"
-                    ayuda={
+                    ayuda={`${
                       carta
                         ? carta.conPrecios
                           ? "Se muestra en tu carta. Si lo cambiás, se ve enseguida."
                           : "Se guarda, pero no se muestra hasta que actives «Mostrar precios» en tu carta."
                         : "Dejalo vacío si preferís acordarlo por WhatsApp."
-                    }
+                    }${
+                      // Sin precio por variante (pedido del 3/12/2026).
+                      variantes.length > 0
+                        ? " Si cambia según la variante, poné el más bajo."
+                        : ""
+                    }`}
                     errores={errores?.precio}
                   >
                     <Entrada
