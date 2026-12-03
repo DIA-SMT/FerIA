@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { NavegacionLibros } from "@/components/vendedor/libros/navegacion-libros";
 import { requerirVendedorAprobado } from "@/lib/session";
 
@@ -35,7 +36,7 @@ export default async function LayoutMisLibros({
         <NavegacionLibros />
       </div>
 
-      {children}
+      <TransicionDePagina interna>{children}</TransicionDePagina>
     </div>
   );
 }

@@ -96,7 +96,7 @@ export function MenuModoFeria({ opciones }: { opciones: OpcionModoFeria[] }) {
       <div
         id="menu-modo-feria"
         hidden={!abierto}
-        className="absolute top-full left-1/2 z-40 w-80 -translate-x-1/2 pt-2"
+        className="desplegable absolute top-full left-1/2 z-40 w-80 -translate-x-1/2 pt-2"
       >
         <ul className="rounded-xl border border-slate-200 bg-superficie p-2 shadow-lg">
           {opciones.map((opcion) => (

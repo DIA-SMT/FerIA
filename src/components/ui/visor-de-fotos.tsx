@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/iconos";
 import { urlPublica } from "@/lib/media";
 import { cn } from "@/lib/cn";
+import { usePresencia } from "@/lib/use-presencia";
 
 /**
  * Las fotos de un producto en grande, a pantalla completa.
@@ -25,6 +26,9 @@ import { cn } from "@/lib/cn";
  * tarjeta no lo recorta. Se pasa con las flechas de la pantalla, con las del
  * teclado o deslizando el dedo; tocar afuera de la foto lo cierra.
  */
+/** Lo que dura el cierre de `.dialogo-fundido` (ver globals.css). */
+const DURACION_CIERRE_MS = 150;
+
 export function VisorDeFotos({
   imagenes,
   alt,
@@ -48,6 +52,9 @@ export function VisorDeFotos({
   // cierra: sin esto, pasar de foto con el dedo cerraba el visor.
   const recienDeslizo = useRef(false);
   const varias = imagenes.length > 1;
+  // La foto sigue ahí mientras el visor se funde al cerrarse (ver
+  // `.dialogo-fundido`), en vez de dejar un fondo negro vacío.
+  const { montado } = usePresencia(abierto, DURACION_CIERRE_MS);
 
   useEffect(() => {
     const dialogo = referencia.current;
@@ -102,9 +109,9 @@ export function VisorDeFotos({
           onCerrar();
         }
       }}
-      className="paleta-original m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black/80"
+      className="dialogo-fundido paleta-original m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black/80"
     >
-      {abierto && (
+      {montado && (
         <div
           data-cierra="si"
           className="relative flex h-full w-full flex-col"

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { createPortal } from "react-dom";
 
 import {
   IconoAlerta,
@@ -9,6 +17,7 @@ import {
 } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
 import type { EstadoFormulario } from "@/lib/form";
+import { usePresencia } from "@/lib/use-presencia";
 
 /**
  * El resultado de guardar, a la vista aunque el botón haya quedado lejos.
@@ -31,39 +40,72 @@ const DURACION_EXITO_MS = 5000;
  */
 const DURACION_ERROR_CON_CAMPOS_MS = 8000;
 
+/** Lo que dura `.animar-aviso-sale` (ver globals.css). */
+const DURACION_SALIDA_MS = 150;
+
 type TipoAviso = "exito" | "error";
+
+const sinSuscripcion = () => () => {};
+
+/** Verdadero desde que la página está andando en el navegador. */
+function useEnElNavegador(): boolean {
+  return useSyncExternalStore(
+    sinSuscripcion,
+    () => true,
+    () => false,
+  );
+}
 
 /**
  * La región siempre está en el DOM, vacía o no: los lectores de pantalla
  * anuncian lo que cambia dentro de una región que ya existía, no una que
  * aparece de golpe con el texto adentro.
+ *
+ * Va directo en el `<body>`: la página entra animada (ver
+ * `transicion-de-pagina.tsx`), y mientras se mueve, lo que es `fixed`
+ * adentro de ella se ubica respecto de ella y no de la pantalla. El aviso que
+ * se muestra al llegar a una página aparecía más abajo y después saltaba.
+ * Como en el servidor no hay `<body>` al que mandarla, se dibuja recién en el
+ * navegador. `ancla` queda en el lugar del componente, para encontrar el
+ * formulario en el que está.
  */
 function Region({
   children,
-  ref,
+  ancla,
 }: {
   children: ReactNode;
-  ref?: Ref<HTMLDivElement>;
+  ancla?: Ref<HTMLSpanElement>;
 }) {
+  const enElNavegador = useEnElNavegador();
+
   return (
-    <div
-      ref={ref}
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4"
-    >
-      {children}
-    </div>
+    <>
+      {ancla && <span ref={ancla} hidden />}
+      {enElNavegador &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4"
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
 function Aviso({
   tipo,
   mensaje,
+  saliendo,
   onCerrar,
 }: {
   tipo: TipoAviso;
   mensaje: string;
+  /** Se está yendo: sube y se desvanece (ver `usePresencia`). */
+  saliendo: boolean;
   onCerrar: () => void;
 }) {
   const Icono = tipo === "exito" ? IconoTildeCirculo : IconoAlerta;
@@ -71,7 +113,8 @@ function Aviso({
   return (
     <div
       className={cn(
-        "animar-aviso pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg",
+        saliendo ? "animar-aviso-sale" : "animar-aviso pointer-events-auto",
+        "flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg",
         tipo === "exito"
           ? "border-emerald-200 bg-emerald-50 text-emerald-900"
           : "border-red-200 bg-red-50 text-red-900",
@@ -112,7 +155,7 @@ export function AvisoDelEnvio({
   /** Para los formularios que al salir bien redirigen y no tienen nada que decir. */
   soloErrores?: boolean;
 }) {
-  const region = useRef<HTMLDivElement>(null);
+  const ancla = useRef<HTMLSpanElement>(null);
 
   // El estado que la persona cerró, o que se venció. Se compara por identidad.
   const [cerrado, setCerrado] = useState<EstadoFormulario | null>(null);
@@ -122,6 +165,7 @@ export function AvisoDelEnvio({
     Boolean(estado.mensaje) &&
     !(soloErrores && estado.ok) &&
     estado !== cerrado;
+  const { montado, saliendo } = usePresencia(mostrar, DURACION_SALIDA_MS);
 
   useEffect(() => {
     if (!estado.mensaje || (soloErrores && estado.ok)) return;
@@ -133,7 +177,7 @@ export function AvisoDelEnvio({
     // lo que hay que corregir, casi siempre, arriba. El foco va sólo con mouse:
     // en el celular abriría el teclado y taparía el campo que se quiere ver.
     if (conCampos) {
-      const primero = region.current
+      const primero = ancla.current
         ?.closest("form")
         ?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (primero) {
@@ -162,11 +206,12 @@ export function AvisoDelEnvio({
   }, [estado, soloErrores]);
 
   return (
-    <Region ref={region}>
-      {mostrar && estado.mensaje && (
+    <Region ancla={ancla}>
+      {montado && estado.mensaje && (
         <Aviso
           tipo={tipo}
           mensaje={estado.mensaje}
+          saliendo={saliendo}
           onCerrar={() => setCerrado(estado)}
         />
       )}
@@ -189,6 +234,7 @@ export function AvisoDeLlegada({
   parametro: string;
 }) {
   const [visible, setVisible] = useState(true);
+  const { montado, saliendo } = usePresencia(visible, DURACION_SALIDA_MS);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -203,10 +249,11 @@ export function AvisoDeLlegada({
 
   return (
     <Region>
-      {visible && (
+      {montado && (
         <Aviso
           tipo="exito"
           mensaje={mensaje}
+          saliendo={saliendo}
           onCerrar={() => setVisible(false)}
         />
       )}

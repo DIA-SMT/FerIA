@@ -42,6 +42,9 @@ import {
 import { formatearMoneda } from "@/lib/format";
 import { hayUnidades } from "@/lib/pedidos";
 
+/** Lo que dura el cierre de `.dialogo-modal` (ver globals.css). */
+const DURACION_CIERRE_MS = 200;
+
 /**
  * La ficha de un producto del stand: la foto grande, todo lo que cargó el
  * feriante y el botón de consultar (pedido del 3/12/2026). Se abre tocando la
@@ -107,15 +110,26 @@ export function FichaDeProducto({
   // Esc cierra el `<dialog>` por su cuenta: se escucha el evento nativo para
   // sacar la ficha de la URL. Si lo cerró el «atrás», la URL ya no la tiene y
   // `cerrarFicha` no hace nada.
+  //
+  // El contenido se saca cuando la ficha terminó de irse (ver
+  // `.dialogo-modal`): sacarlo enseguida la cerraba vacía. Si en ese rato se
+  // volvió a abrir, queda.
   useEffect(() => {
     const dialogo = referencia.current;
     if (!dialogo) return;
+    let temporizador: number | undefined;
     const alCerrar = () => {
-      setProducto(null);
       cerrarFicha();
+      window.clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => {
+        if (!dialogo.open) setProducto(null);
+      }, DURACION_CIERRE_MS);
     };
     dialogo.addEventListener("close", alCerrar);
-    return () => dialogo.removeEventListener("close", alCerrar);
+    return () => {
+      dialogo.removeEventListener("close", alCerrar);
+      window.clearTimeout(temporizador);
+    };
   }, []);
 
   return (

@@ -14,7 +14,9 @@ import {
 import { preguntarAlAsistente } from "@/actions/asistente";
 import { IconoCerrar, IconoEnviar } from "@/components/ui/iconos";
 import { useAsistente } from "@/components/public/estado-asistente";
+import { cn } from "@/lib/cn";
 import type { AreaAsistente, TurnoAsistente } from "@/lib/ia-asistente";
+import { usePresencia } from "@/lib/use-presencia";
 
 /**
  * La cara de Migue, para la burbuja y el encabezado del chat.
@@ -30,6 +32,9 @@ import type { AreaAsistente, TurnoAsistente } from "@/lib/ia-asistente";
  * sobre el círculo azul.
  */
 const MIGUE_CARA = "/migue-cara.webp";
+
+/** Lo que dura `.animar-sale`, el cierre del panel (ver globals.css). */
+const DURACION_SALIDA_MS = 150;
 
 /**
  * La burbuja del asistente, presente en todas las pantallas: el sitio público,
@@ -155,6 +160,9 @@ export function AsistenteBurbuja({
     },
     [asistente],
   );
+
+  // Al cerrarse se achica hacia la burbuja, en vez de irse de golpe.
+  const { montado, saliendo } = usePresencia(abierto, DURACION_SALIDA_MS);
 
   const [mensajes, setMensajes] = useState<Mensaje[]>([saludo]);
   const [borrador, setBorrador] = useState("");
@@ -291,11 +299,16 @@ export function AsistenteBurbuja({
         )}
       </button>
 
-      {abierto && (
+      {montado && (
         <section
           role="dialog"
           aria-label="Migue, el asistente de ferias"
-          className="animar-aparecer fixed right-4 bottom-21 z-50 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-superficie shadow-xl"
+          // Mientras se va, ya no se puede tocar ni enfocar nada adentro.
+          inert={saliendo}
+          className={cn(
+            saliendo ? "animar-sale" : "animar-entra",
+            "fixed right-4 bottom-21 z-50 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-superficie shadow-xl [--origen:bottom_right]",
+          )}
         >
           {/* La cara va acá y no sólo en la portada: es lo que convierte una
               ventana de chat anónima en alguien con quien se habla. El recorte

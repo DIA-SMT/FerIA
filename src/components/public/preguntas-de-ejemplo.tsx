@@ -36,6 +36,9 @@ export function PreguntasDeEjemplo() {
         <li key={pregunta.texto}>
           <a
             href={pregunta.enlace}
+            // Con Migue, el click abre el chat y no navega (ver
+            // `barra-de-navegacion.tsx`).
+            data-sin-barra={asistente ? "" : undefined}
             onClick={(evento) => {
               if (!asistente) return; // Que siga el enlace.
               evento.preventDefault();

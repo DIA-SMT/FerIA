@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
+import { BarraDeNavegacion } from "@/components/ui/barra-de-navegacion";
+
 import "./globals.css";
 
 /*
@@ -167,7 +169,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA + SCRIPT_INSTALAR }}
         />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        <BarraDeNavegacion />
+        {children}
+      </body>
     </html>
   );
 }

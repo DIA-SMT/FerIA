@@ -13,6 +13,7 @@ import { IconoEnlaceExterno, IconoSalir } from "@/components/ui/iconos";
 import { LogoMunicipal } from "@/components/ui/logo-municipal";
 import { BotonAyuda, ProveedorRecorridos } from "@/components/ui/recorridos";
 import { SelectorTema } from "@/components/ui/selector-tema";
+import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { hayIAConfigurada } from "@/lib/ai";
 import { prisma } from "@/lib/db";
 import { ESTADOS_VENDEDOR, TONO_ESTADO_VENDEDOR } from "@/lib/labels";
@@ -156,7 +157,7 @@ export default async function LayoutMiStand({
           {/* El `pb-24` deja lugar para la burbuja de Migue al final de la página,
           donde suelen estar los botones de guardar. */}
           <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
-            {children}
+            <TransicionDePagina>{children}</TransicionDePagina>
           </main>
 
           {hayIAConfigurada() && (

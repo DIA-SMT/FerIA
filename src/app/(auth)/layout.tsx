@@ -5,6 +5,7 @@ import { AsistenteBurbuja } from "@/components/public/asistente-burbuja";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import { LogoMunicipal } from "@/components/ui/logo-municipal";
 import { SelectorTema } from "@/components/ui/selector-tema";
+import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { hayIAConfigurada } from "@/lib/ai";
 
 export default function LayoutAuth({ children }: { children: ReactNode }) {
@@ -29,7 +30,11 @@ export default function LayoutAuth({ children }: { children: ReactNode }) {
       {/* Sin márgenes propios: el ingreso es una escena de borde a borde
           (`EscenaIngreso`), y el registro y la encuesta ponen los suyos con
           `MarcoAuth`. */}
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="flex flex-1 flex-col">
+        <TransicionDePagina className="flex flex-1 flex-col">
+          {children}
+        </TransicionDePagina>
+      </main>
 
       <div className="flex h-1.5" aria-hidden="true">
         <div className="flex-1 bg-municipal-500" />

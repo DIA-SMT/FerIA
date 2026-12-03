@@ -4,6 +4,10 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { IconoCerrar } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
+import { usePresencia } from "@/lib/use-presencia";
+
+/** Lo que dura el cierre de `.dialogo-modal` (ver globals.css). */
+const DURACION_CIERRE_MS = 150;
 
 /**
  * Ventana modal controlada desde afuera, con `abierto` y `onCerrar`.
@@ -34,6 +38,7 @@ export function Dialogo({
 }) {
   const referencia = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
+  const { montado } = usePresencia(abierto, DURACION_CIERRE_MS);
 
   useEffect(() => {
     const dialogo = referencia.current;
@@ -98,8 +103,9 @@ export function Dialogo({
         </header>
 
         {/* Sólo se monta abierto: así cada vez arranca con los valores
-            guardados y no con lo que quedó escrito la vez anterior. */}
-        {abierto && (
+            guardados y no con lo que quedó escrito la vez anterior. Al
+            cerrarse sigue lo que dura la animación, para no irse vacío. */}
+        {montado && (
           <div className="overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
             {children}
           </div>

@@ -78,6 +78,12 @@
     0 1px 2px 0 rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
   --shadow-tarjeta-hover:
     0 2px 4px 0 rgb(15 23 42 / 0.06), 0 12px 32px -8px rgb(15 23 42 / 0.14);
+
+  /* Movimiento: las dos curvas de todo el sitio (ver «Movimiento», abajo).
+     `ease-aparecer` arranca rápido y frena al llegar, para lo que entra;
+     `ease-irse` arranca suave y se va rápido, para lo que se cierra. */
+  --ease-aparecer: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-irse: cubic-bezier(0.55, 0, 0.75, 0.2);
 }
 
 @layer base {
@@ -207,20 +213,203 @@
   }
 }
 
-/*
-  Diálogos modales nativos.
+/* ---------------------------------------------------------------------------
+   Movimiento (3/12/2026)
 
-  La animación reusa los keyframes `aparecer` del hero: `[open]` empieza a
-  coincidir recién cuando el diálogo se abre, así que corre en cada apertura.
-  Y con un modal abierto la página de atrás no scrollea: el `<dialog>` nativo
+   Todo lo que entra lo hace con `--ease-aparecer`, en 0,2 a 0,3 s; lo que se
+   va, con `--ease-irse` y un poco más rápido, que esperar a que algo se
+   cierre se siente lento. Sólo se anima opacidad y posición: no corre nada
+   de lugar ni le cuesta al celular.
+
+   Lo que se cierra usa `@starting-style` y `transition-behavior:
+   allow-discrete`, que dejan animar la entrada y la salida de algo que pasa
+   de `display: none` a visible. Un navegador que no los conoce no anima,
+   pero abre y cierra igual.
+
+   Con «reducir movimiento» activado en el teléfono no se anima nada (ver el
+   final del archivo).
+--------------------------------------------------------------------------- */
+
+/*
+  Diálogos modales nativos: se abren desde un poco más abajo, acercándose, y
+  se cierran al revés. El velo de atrás se funde.
+
+  Antes usaban unos keyframes `aparecer` que ya no existían, así que se
+  abrían y se cerraban de golpe.
+
+  Con un modal abierto la página de atrás no scrollea: el `<dialog>` nativo
   no lo trae de fábrica.
 */
+.dialogo-modal {
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.97);
+  transition:
+    opacity 0.15s var(--ease-irse),
+    transform 0.15s var(--ease-irse),
+    overlay 0.15s allow-discrete,
+    display 0.15s allow-discrete;
+}
+
 .dialogo-modal[open] {
-  animation: aparecer 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.25s;
+  transition-timing-function: var(--ease-aparecer);
+}
+
+@starting-style {
+  .dialogo-modal[open] {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.97);
+  }
+}
+
+/* El visor de fotos, que ocupa toda la pantalla, sólo se funde: acercarse
+   desde más chico, ahí, se veía como un salto. */
+.dialogo-fundido {
+  opacity: 0;
+  transition:
+    opacity 0.15s var(--ease-irse),
+    overlay 0.15s allow-discrete,
+    display 0.15s allow-discrete;
+}
+
+.dialogo-fundido[open] {
+  opacity: 1;
+  transition-duration: 0.2s;
+  transition-timing-function: var(--ease-aparecer);
+}
+
+@starting-style {
+  .dialogo-fundido[open] {
+    opacity: 0;
+  }
+}
+
+.dialogo-modal::backdrop,
+.dialogo-fundido::backdrop {
+  opacity: 0;
+  transition:
+    opacity 0.15s var(--ease-irse),
+    overlay 0.15s allow-discrete,
+    display 0.15s allow-discrete;
+}
+
+.dialogo-modal[open]::backdrop,
+.dialogo-fundido[open]::backdrop {
+  opacity: 1;
+  transition-duration: 0.25s;
+  transition-timing-function: var(--ease-aparecer);
+}
+
+@starting-style {
+  .dialogo-modal[open]::backdrop,
+  .dialogo-fundido[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 body:has(dialog[open]) {
   overflow: hidden;
+}
+
+/*
+  La página nueva, al navegar: aparece subiendo apenas. Sólo en las
+  navegaciones dentro del sitio, no en la primera carga (ver
+  `transicion-de-pagina.tsx`). `backwards` y no `both`: al terminar no queda
+  ningún `transform` puesto, que convertiría a la página en la referencia de
+  todo lo que va `fixed` adentro.
+*/
+.animar-pagina {
+  animation: pagina-entra 0.3s var(--ease-aparecer) backwards;
+}
+
+@keyframes pagina-entra {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/*
+  Lo que se despliega con `hidden`: los menús del encabezado. Baja apenas al
+  abrirse y sube al cerrarse. El `display` se anima «discreto»: al abrir
+  cambia al principio y al cerrar al final, así se llega a ver la salida.
+*/
+.desplegable {
+  transition:
+    opacity 0.2s var(--ease-aparecer),
+    transform 0.2s var(--ease-aparecer),
+    display 0.2s allow-discrete;
+}
+
+.desplegable[hidden] {
+  opacity: 0;
+  transform: translateY(-0.375rem);
+  transition-duration: 0.12s;
+  transition-timing-function: var(--ease-irse);
+}
+
+@starting-style {
+  .desplegable:not([hidden]) {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+
+/*
+  Lo que se arma y se desarma con React (el chat de Migue): la entrada es una
+  animación y la salida otra, mientras `usePresencia` lo deja montado.
+  `--origen` es desde dónde crece: el chat, desde la burbuja de abajo a la
+  derecha.
+*/
+.animar-entra {
+  transform-origin: var(--origen, center);
+  animation: entra 0.25s var(--ease-aparecer) backwards;
+}
+
+.animar-sale {
+  transform-origin: var(--origen, center);
+  animation: sale 0.15s var(--ease-irse) forwards;
+  pointer-events: none;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.96);
+  }
+}
+
+@keyframes sale {
+  to {
+    opacity: 0;
+    transform: translateY(0.375rem) scale(0.97);
+  }
+}
+
+/*
+  Los desplegables `<details>`: el contenido se abre deslizando. Hace falta
+  `::details-content` e `interpolate-size`, que por ahora tienen Chrome y
+  Edge; los demás lo abren de golpe, como siempre.
+*/
+details {
+  interpolate-size: allow-keywords;
+}
+
+details::details-content {
+  height: 0;
+  overflow: clip;
+  /* Lo justo para que no se recorten la sombra de una tarjeta ni el contorno
+     del campo con el foco. */
+  overflow-clip-margin: 0.25rem;
+  transition:
+    height 0.25s var(--ease-aparecer),
+    content-visibility 0.25s allow-discrete;
+}
+
+details[open]::details-content {
+  height: auto;
 }
 
 /* El velo de la feria en la pantalla de ingreso: casi blanco de día y azul
@@ -313,13 +502,25 @@ body:has(dialog[open]) {
   }
 }
 
-/* El aviso flotante del resultado de guardar: baja un poco y aparece. */
+/* El aviso flotante del resultado de guardar: baja un poco y aparece, y al
+   irse sube y se desvanece. */
 .animar-aviso {
-  animation: aviso-entra 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: aviso-entra 0.25s var(--ease-aparecer) backwards;
+}
+
+.animar-aviso-sale {
+  animation: aviso-sale 0.15s var(--ease-irse) forwards;
 }
 
 @keyframes aviso-entra {
   from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes aviso-sale {
+  to {
     opacity: 0;
     transform: translateY(-0.5rem);
   }
@@ -402,5 +603,15 @@ body:has(dialog[open]) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Aparte: un navegador que no conoce uno de estos seudoelementos descarta
+     la regla entera, y la de arriba tiene que valer siempre. */
+  ::backdrop {
+    transition-duration: 0.01ms !important;
+  }
+
+  ::details-content {
+    transition-duration: 0.01ms !important;
   }
 }

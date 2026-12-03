@@ -5,6 +5,7 @@ import { AsistenteBurbuja } from "@/components/public/asistente-burbuja";
 import { EncabezadoPublico } from "@/components/public/encabezado-publico";
 import { ProveedorAsistente } from "@/components/public/estado-asistente";
 import { PiePublico } from "@/components/public/pie-publico";
+import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { hayIAConfigurada } from "@/lib/ai";
 import { hayPedidos } from "@/lib/marketplace";
 
@@ -24,7 +25,7 @@ export default function LayoutPublico({ children }: { children: ReactNode }) {
       <EncabezadoPublico />
 
       <main id="contenido" className="flex-1">
-        {children}
+        <TransicionDePagina>{children}</TransicionDePagina>
       </main>
 
       <PiePublico />
