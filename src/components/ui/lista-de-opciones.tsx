@@ -4,17 +4,20 @@ import { OPCIONES_A_LA_VISTA } from "@/lib/opciones-producto";
 /**
  * Las opciones de un producto, para mirar (ver `src/lib/opciones-producto.ts`).
  * Es lo que ve el dueño en «Mi stand»: las mismas que el vecino elige, sin
- * botones, porque él no consulta. Pasadas las primeras, «+N».
+ * botones, porque él no consulta. Pasadas las primeras, «+N», salvo con
+ * `todas`: en la ficha, que es donde se ve el producto entero.
  */
 export function ListaDeOpciones({
   opciones,
+  todas = false,
   className,
 }: {
   opciones: string[];
+  todas?: boolean;
   className?: string;
 }) {
   if (opciones.length === 0) return null;
-  const aLaVista = opciones.slice(0, OPCIONES_A_LA_VISTA);
+  const aLaVista = todas ? opciones : opciones.slice(0, OPCIONES_A_LA_VISTA);
   const resto = opciones.length - aLaVista.length;
   return (
     <ul

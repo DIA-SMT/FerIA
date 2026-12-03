@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   useEffect,
@@ -24,9 +25,11 @@ import {
   IconoChevronIzquierda,
   IconoEtiqueta,
   IconoFlechaIzquierda,
+  IconoLapiz,
   IconoTilde,
 } from "@/components/ui/iconos";
 import { ImagenPortada } from "@/components/ui/imagen";
+import { ListaDeOpciones } from "@/components/ui/lista-de-opciones";
 import { VisorDeFotos } from "@/components/ui/visor-de-fotos";
 import { cn } from "@/lib/cn";
 import {
@@ -57,17 +60,28 @@ import { hayUnidades } from "@/lib/pedidos";
  *
  * Es un `<dialog>` nativo con `showModal()`, como `Dialogo`: Esc lo cierra, el
  * foco entra y vuelve, y la página de atrás queda quieta.
+ *
+ * En «Mi stand» se abre la misma, para que el feriante vea su producto como lo
+ * ve el vecino (pedido del 3/12/2026), con `dueno`: abajo va «Editar» en lugar
+ * de consultar —cada consulta cuenta en las estadísticas de la vidriera— y las
+ * opciones se ven sin botones, como en su tarjeta.
  */
 export function FichaDeProducto({
   productos,
   stand,
   whatsapp,
   marketplace,
+  dueno,
 }: {
   productos: readonly ProductoPublico[];
   stand: { slug: string; emprendimiento: string };
   whatsapp: string;
   marketplace: EstadoMarketplace;
+  /**
+   * Para «Mi stand». `compartibles`: los que ya ve el vecino. El link de uno
+   * que espera su alta todavía no abre nada, así que no se ofrece.
+   */
+  dueno?: { compartibles: readonly string[] };
 }) {
   const referencia = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
@@ -127,6 +141,7 @@ export function FichaDeProducto({
           whatsapp={whatsapp}
           marketplace={marketplace}
           idTitulo={idTitulo}
+          dueno={dueno}
         />
       )}
     </dialog>
@@ -139,12 +154,14 @@ function Contenido({
   whatsapp,
   marketplace,
   idTitulo,
+  dueno,
 }: {
   producto: ProductoPublico;
   stand: { slug: string; emprendimiento: string };
   whatsapp: string;
   marketplace: EstadoMarketplace;
   idTitulo: string;
+  dueno?: { compartibles: readonly string[] };
 }) {
   const quedan = hayUnidades(producto);
   const muestraPrecio = marketplace.precios && producto.precio !== null;
@@ -228,23 +245,39 @@ function Contenido({
                 {producto.descripcion}
               </p>
             )}
+
+            {dueno && (
+              <ListaDeOpciones opciones={producto.opciones ?? []} todas />
+            )}
           </div>
 
           {/* En el celular queda pegado abajo mientras se scrollea. */}
           <footer className="sticky bottom-0 space-y-2 border-t border-slate-200 bg-superficie px-4 py-3 md:static md:px-6 md:py-4">
-            <ConsultaDelProducto
-              producto={producto}
-              stand={stand}
-              whatsapp={whatsapp}
-              pedidos={marketplace.pedidos}
-              texto={
-                servicio
-                  ? "Consultar por este servicio"
-                  : "Consultar por este producto"
-              }
-              ancho
-            />
-            <Compartir producto={producto} stand={stand} />
+            {dueno ? (
+              <Link
+                href={`/mi-stand/productos/${producto.id}`}
+                className={estilosBoton("primario", "md", true)}
+              >
+                <IconoLapiz className="size-4" />
+                Editar
+              </Link>
+            ) : (
+              <ConsultaDelProducto
+                producto={producto}
+                stand={stand}
+                whatsapp={whatsapp}
+                pedidos={marketplace.pedidos}
+                texto={
+                  servicio
+                    ? "Consultar por este servicio"
+                    : "Consultar por este producto"
+                }
+                ancho
+              />
+            )}
+            {(!dueno || dueno.compartibles.includes(producto.id)) && (
+              <Compartir producto={producto} stand={stand} />
+            )}
           </footer>
         </div>
       </div>

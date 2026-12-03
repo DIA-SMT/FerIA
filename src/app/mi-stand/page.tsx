@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { alternarPreciosEnLaCarta } from "@/actions/productos";
 import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
+import { FichaDeProducto } from "@/components/public/ficha-de-producto";
 import {
   VistaStand,
   type ParticipacionVistaStand,
@@ -50,6 +52,7 @@ import { RUBROS } from "@/lib/labels";
 import { urlPublica } from "@/lib/media";
 import { feriasDelFeriante, proximasAsignaciones } from "@/lib/mis-ferias";
 import { podarPropuestasSinFrenar } from "@/lib/logos-del-emprendedor";
+import { hayPreciosPublicos } from "@/lib/marketplace";
 import { podarSinFrenar } from "@/lib/poda-de-borradores";
 import {
   cambiosAbiertos,
@@ -498,6 +501,43 @@ export default async function PaginaMiStand({
                 ),
               }))}
             />
+            {/* La ficha que abre tocar la foto o el nombre: la del vecino,
+                con «Editar» en lugar de consultar (pedido del 3/12/2026). Los
+                precios, como los ve el vecino. */}
+            <Suspense fallback={null}>
+              <FichaDeProducto
+                productos={productos.map(({ producto }) => ({
+                  id: producto.id,
+                  tipo: producto.tipo,
+                  nombre: producto.nombre,
+                  descripcion: producto.descripcion,
+                  imagenes: producto.imagenes,
+                  disponible: producto.disponible,
+                  precio:
+                    producto.precio === null || producto.precio === undefined
+                      ? null
+                      : aNumero(producto.precio),
+                  stock: producto.stock,
+                  seccion: producto.seccion,
+                  opciones: producto.opciones,
+                }))}
+                stand={{
+                  slug: vendedor.slug,
+                  emprendimiento: stand.emprendimiento,
+                }}
+                whatsapp={stand.whatsapp}
+                marketplace={{
+                  precios:
+                    hayPreciosPublicos() || (carta && stand.preciosEnLaCarta),
+                  pedidos: false,
+                }}
+                dueno={{
+                  compartibles: productos
+                    .filter(({ producto, nuevo }) => producto.publicado && !nuevo)
+                    .map(({ producto }) => producto.id),
+                }}
+              />
+            </Suspense>
           </>
         }
       />

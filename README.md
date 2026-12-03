@@ -41,8 +41,9 @@ La cara visible para los vecinos.
 - **Vidriera del feriante** (`/stands/[slug]`): portada, descripción, catálogo
   y **botón de contacto por WhatsApp** con el mensaje ya escrito. El catálogo
   va en el orden que eligió el emprendedor, con filtros arriba (productos o
-  servicios, sólo disponibles) que no recargan la página, y cada foto se abre
-  a pantalla completa. Los gastronómicos muestran **carta** en vez de
+  servicios, sólo disponibles) que no recargan la página. Tocar un producto
+  abre su ficha, con todas las fotos y su propio link para compartir; en Mi
+  stand se abre la misma, con «Editar». Los gastronómicos muestran **carta** en vez de
   catálogo: filas por sección, con precio si el emprendedor lo eligió.
 - **Modo Feria** (`/modo-feria`, `/modo-feria/regalos` y `/modo-feria/servicios`): la
   convocatoria de regalos y servicios con sello propio para empresas e

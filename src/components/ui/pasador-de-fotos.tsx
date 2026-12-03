@@ -47,7 +47,7 @@ export function PasadorDeFotos({
    */
   compacto?: boolean;
   /**
-   * En el stand público, el id del producto: tocar la foto abre su ficha
+   * El id del producto: tocar la foto abre su ficha
    * (`FichaDeProducto`) en la foto que se estaba mirando, en vez del visor.
    * Es un texto y no una función porque llega desde el servidor.
    */

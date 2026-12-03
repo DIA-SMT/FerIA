@@ -2,6 +2,7 @@ import type { TipoDeOferta } from "@prisma/client";
 import Link from "next/link";
 
 import { alternarDisponibilidad, eliminarProducto } from "@/actions/productos";
+import { EnlaceAFicha } from "@/components/public/ficha-de-producto";
 import { Badge } from "@/components/ui/badge";
 import { BotonConfirmar } from "@/components/ui/boton-confirmar";
 import { CarruselDeFotos } from "@/components/ui/carrusel-de-fotos";
@@ -45,7 +46,9 @@ interface PropsDelDueno {
  *
  * La foto y el texto son los de la tarjeta pública —cuadrada, el procesador de
  * fotos devuelve 1:1, así que el feriante ve exactamente lo que ve el vecino—,
- * pero abajo, en lugar del botón de consultar, van las acciones del dueño. El
+ * y tocar la foto o el nombre abre la misma ficha (`FichaDeProducto`, con
+ * `dueno`), pero abajo, en lugar del botón de consultar, van las acciones del
+ * dueño. El
  * de consultar no va a propósito: cada toque cuenta como una consulta en las
  * estadísticas de la vidriera, y las del dueño no son de nadie.
  */
@@ -65,6 +68,7 @@ export function TarjetaProductoPropio({
           icono={IconoEtiqueta}
           sizes="(max-width: 640px) 100vw, 33vw"
           ajuste="contain"
+          ficha={producto.id}
           className="aspect-square w-full"
         />
         <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1.5">
@@ -87,7 +91,9 @@ export function TarjetaProductoPropio({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-semibold text-slate-900">{producto.nombre}</h3>
+        <h3 className="font-semibold text-slate-900">
+          <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
+        </h3>
         {producto.descripcion && (
           <p className="lineas-2 mt-1 text-sm text-slate-600">
             {producto.descripcion}
@@ -134,12 +140,15 @@ export function FilaDeCartaPropia({
         sizes="112px"
         ajuste="contain"
         compacto
+        ficha={producto.id}
         className="aspect-square w-24 shrink-0 rounded-xl ring-1 ring-slate-200 sm:w-28"
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
-          <h4 className="font-semibold text-slate-900">{producto.nombre}</h4>
+          <h4 className="font-semibold text-slate-900">
+            <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
+          </h4>
           {precio !== null && (
             <p className="shrink-0 font-bold text-slate-900 tabular-nums">
               {formatearMoneda(precio)}
