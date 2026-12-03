@@ -192,18 +192,25 @@ export function Casilla({
   className,
   ...props
 }: PropsCasilla) {
+  // Varias casillas con el mismo nombre (los días de una fecha) necesitan un
+  // id cada una: con el nombre solo compartían id, y tocar el texto «Martes»
+  // marcaba Lunes (arreglado el 3/12/2026).
+  const id =
+    props.id ??
+    (props.value === undefined ? name : `${name}-${String(props.value)}`);
+
   return (
     <div className={cn("flex gap-2.5", className)}>
       <input
         type="checkbox"
-        id={name}
+        id={id}
         name={name}
         className="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-municipal-500 focus:ring-2 focus:ring-municipal-500/40"
         {...props}
       />
       <div className="min-w-0">
         <label
-          htmlFor={name}
+          htmlFor={id}
           className="block text-sm font-medium text-slate-700"
         >
           {etiqueta}
