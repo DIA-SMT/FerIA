@@ -222,7 +222,7 @@ export function VistaStand({
               className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-municipal-700"
             >
               <IconoFlechaIzquierda className="size-4" />
-              Volver al catálogo
+              Volver a emprendedores
             </Link>
           </div>
         )}
