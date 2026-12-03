@@ -46,6 +46,16 @@ interface PropsTarjetaProducto {
   marketplace: EstadoMarketplace;
 }
 
+/**
+ * Un producto del catálogo, como lo ve el vecino.
+ *
+ * En el celular van de a dos (pedido del 3/12/2026): de a uno, cada producto
+ * ocupaba la pantalla entera y para ver un catálogo de veinte había que
+ * scrollear veinte pantallas. De a dos la tarjeta lleva lo que sirve para
+ * elegir —la foto, el nombre y el precio— y el botón de consultar, más
+ * corto. La descripción y lo que se puede elegir están en la ficha, que se
+ * abre tocando la foto o el nombre. Desde la tablet, la tarjeta completa.
+ */
 export function TarjetaProducto({
   producto,
   stand,
@@ -57,13 +67,13 @@ export function TarjetaProducto({
   const servicio = producto.tipo === "SERVICIO";
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-sm transition-shadow hover:shadow-md">
+    <article className="@container flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-slate-300 hover:shadow-[var(--shadow-tarjeta-hover)]">
       <div className="relative">
         <CarruselDeFotos
           imagenes={producto.imagenes}
           alt={producto.nombre}
           icono={IconoEtiqueta}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          sizes="(max-width: 1024px) 50vw, 300px"
           ajuste="contain"
           ficha={producto.id}
           className="aspect-square w-full"
@@ -89,21 +99,23 @@ export function TarjetaProducto({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-semibold text-slate-900">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <h3 className="text-sm font-semibold text-slate-900 max-sm:line-clamp-2 sm:text-base">
           <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
         </h3>
 
         {muestraPrecio && (
-          <p className="mt-1 text-lg font-bold text-slate-900">
+          <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg">
             {formatearMoneda(producto.precio)}
           </p>
         )}
 
         {producto.descripcion && (
-          <p className="lineas-3 mt-1 text-sm text-slate-600">
-            {producto.descripcion}
-          </p>
+          <div className="hidden sm:block">
+            <p className="lineas-3 mt-1 text-sm text-slate-600">
+              {producto.descripcion}
+            </p>
+          </div>
         )}
 
         {/* Quedan pocas: sólo se avisa cuando el feriante lleva la cuenta y el
@@ -128,7 +140,8 @@ export function TarjetaProducto({
               : "Consultar por este producto"
           }
           ancho
-          className="mt-auto pt-4"
+          compacta
+          className="mt-auto pt-3 sm:pt-4"
         />
       </div>
     </article>

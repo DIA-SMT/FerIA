@@ -42,12 +42,19 @@ export function CatalogoFiltrable({
   items,
   primero,
   disposicion = "grilla",
+  dosEnElCelular = false,
 }: {
   grupos: readonly GrupoDeFiltro[];
   items: readonly ItemFiltrable[];
   /** Lo que va siempre primero y no se filtra, ya dentro de su `<li>`. */
   primero?: ReactNode;
   disposicion?: "grilla" | "carta";
+  /**
+   * La grilla de a dos también en el celular, para las tarjetas que lo
+   * aguantan: las del vecino sí (ver `TarjetaProducto`); las del dueño, con
+   * sus botones de editar, no.
+   */
+  dosEnElCelular?: boolean;
 }) {
   const [seleccion, setSeleccion] = useState<SeleccionDeFiltros>({});
 
@@ -159,7 +166,12 @@ export function CatalogoFiltrable({
           ))}
         </div>
       ) : (
-        <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul
+          className={cn(
+            "mt-4 grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3",
+            dosEnElCelular ? "grid-cols-2 gap-3" : "gap-5",
+          )}
+        >
           {primero}
           {visibles.map((item) => (
             <li key={item.id}>{item.contenido}</li>

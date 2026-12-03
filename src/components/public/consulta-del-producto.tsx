@@ -48,6 +48,7 @@ export function ConsultaDelProducto({
   pedidos,
   texto,
   ancho = false,
+  compacta = false,
   className,
 }: {
   producto: ProductoDeLaConsulta;
@@ -59,6 +60,14 @@ export function ConsultaDelProducto({
   texto: string;
   /** El botón a todo el ancho, como en la tarjeta; en la carta va justo. */
   ancho?: boolean;
+  /**
+   * Para la tarjeta del catálogo, que es un `@container`. Si es angosta para
+   * «Consultar por este producto» —en el celular, de a dos, y también en la
+   * compu, de a tres al lado de los datos del stand—, el botón dice sólo
+   * «Consultar»: antes el texto se cortaba con «…». En el celular, además, lo
+   * que se puede elegir queda para la ficha.
+   */
+  compacta?: boolean;
   className?: string;
 }) {
   const variantes = producto.variantes ?? [];
@@ -109,7 +118,18 @@ export function ConsultaDelProducto({
         )}
       >
         <IconoWhatsapp className="size-4 shrink-0" />
-        <span className="truncate">
+        {compacta && !eleccion && (
+          <span className="truncate @min-[17rem]:hidden">
+            Consultar
+            <span className="sr-only"> por {producto.nombre}</span>
+          </span>
+        )}
+        <span
+          className={cn(
+            "truncate",
+            compacta && !eleccion && "@max-[17rem]:hidden",
+          )}
+        >
           {eleccion ? `Consultar por ${eleccion}` : texto}
         </span>
       </EnlaceConsulta>
@@ -131,6 +151,7 @@ export function ConsultaDelProducto({
           <div
             key={nombre || indice}
             role="group"
+            className={cn(compacta && "max-sm:hidden")}
             aria-label={
               nombre
                 ? `Elegí ${nombre.toLocaleLowerCase("es")}`

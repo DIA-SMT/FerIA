@@ -275,6 +275,7 @@ export default async function PaginaStand({
           <>
             <CatalogoFiltrable
               disposicion={carta ? "carta" : "grilla"}
+              dosEnElCelular
               grupos={
                 carta
                   ? [filtroDeSecciones(productos), FILTRO_DISPONIBLES]
