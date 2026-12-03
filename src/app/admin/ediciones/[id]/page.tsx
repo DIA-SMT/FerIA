@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { eliminarEdicion } from "@/actions/ediciones";
 import { BotonConfirmar } from "@/components/ui/boton-confirmar";
+import { CopiarStands } from "@/components/admin/copiar-stands";
 import { EncabezadoPagina } from "@/components/admin/encabezado-pagina";
 import { GraficoDona, TarjetaMetrica } from "@/components/admin/graficos";
 import { GrillaStands } from "@/components/admin/grilla-stands";
@@ -60,7 +61,7 @@ export default async function PaginaEdicion({
 }) {
   const { id } = await params;
 
-  const [edicion, vendedores] = await Promise.all([
+  const [edicion, vendedores, otrasFechas] = await Promise.all([
     prisma.edicionFeria.findUnique({
       where: { id },
       include: {
@@ -102,6 +103,20 @@ export default async function PaginaEdicion({
       where: { estado: "APROBADO" },
       select: { id: true, emprendimiento: true, rubro: true },
       orderBy: { emprendimiento: "asc" },
+    }),
+    // Las demás fechas de la misma feria, para «Copiar de otra fecha».
+    prisma.edicionFeria.findMany({
+      where: { id: { not: id }, feria: { ediciones: { some: { id } } } },
+      select: {
+        id: true,
+        nombre: true,
+        fechaInicio: true,
+        fechaFin: true,
+        lugar: true,
+        _count: {
+          select: { stands: { where: { vendedorId: { not: null } } } },
+        },
+      },
     }),
   ]);
 
@@ -150,6 +165,27 @@ export default async function PaginaEdicion({
       ];
     },
   );
+
+  // De dónde se pueden copiar los stands: las fechas que tienen alguno
+  // asignado, la más cercana primero (a igual distancia, la anterior). Con el
+  // lugar, porque en Artesanos lo que distingue al sábado del domingo es dónde.
+  const cercania = (fecha: Date) =>
+    Math.abs(fecha.getTime() - edicion.fechaInicio.getTime());
+  const fechasParaCopiar = otrasFechas
+    .filter((otra) => otra._count.stands > 0)
+    .sort(
+      (a, b) =>
+        cercania(a.fechaInicio) - cercania(b.fechaInicio) ||
+        a.fechaInicio.getTime() - b.fechaInicio.getTime(),
+    )
+    .slice(0, 12)
+    .map((otra) => ({
+      id: otra.id,
+      nombre: [nombreDeFecha(otra), otra.lugar?.trim()]
+        .filter(Boolean)
+        .join(" · "),
+      asignados: otra._count.stands,
+    }));
 
   const titulo = nombreDeFecha(edicion);
   const situacion = situacionDeFecha(
@@ -309,6 +345,21 @@ export default async function PaginaEdicion({
               />
             </TarjetaCuerpo>
           </Tarjeta>
+
+          {fechasParaCopiar.length > 0 && edicion.stands.length > 0 && (
+            <Tarjeta recorrido="admin-copiar-stands">
+              <TarjetaEncabezado
+                titulo="Copiar de otra fecha"
+                descripcion="Los mismos feriantes en los mismos números de stand. Lo que ya está asignado acá no se toca."
+              />
+              <TarjetaCuerpo>
+                <CopiarStands
+                  edicionId={edicion.id}
+                  fechas={fechasParaCopiar}
+                />
+              </TarjetaCuerpo>
+            </Tarjeta>
+          )}
 
           {/* Los que tocaron «Anotarme» en «Mis ferias». Al asignar un stand,
               la grilla los ofrece primero. */}

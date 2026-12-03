@@ -23,3 +23,9 @@ export const notasStandSchema = z.object({
   standId: id,
   notas: textoOpcional(300, "Las notas"),
 });
+
+/** Copiar a una fecha los stands asignados de otra de la misma feria. */
+export const copiarStandsSchema = z.object({
+  edicionId: id,
+  origenId: id,
+});

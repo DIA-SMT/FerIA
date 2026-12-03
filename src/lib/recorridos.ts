@@ -529,6 +529,12 @@ export const RECORRIDOS: readonly Recorrido[] = [
         texto: "Cuántos stands quedan libres en esta fecha.",
       },
       {
+        objetivo: "admin-copiar-stands",
+        titulo: "Copiar de otra fecha",
+        texto:
+          "Si van los mismos feriantes que otra fecha de la feria, **copiá sus stands** en vez de asignarlos de nuevo. Sólo ocupa los stands libres.",
+      },
+      {
         objetivo: "admin-anotados",
         titulo: "Anotados",
         texto:
