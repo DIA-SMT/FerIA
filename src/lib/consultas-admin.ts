@@ -1,7 +1,9 @@
 import type { Prisma, Rubro } from "@prisma/client";
 
 import { buscarFeriantes, normalizar, puntuar } from "@/lib/busqueda-feriantes";
+import { etapaDeEdicion } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
+import { situacionDeFecha } from "@/lib/fechas-de-feria";
 import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
 import {
   ZONA,
@@ -12,7 +14,6 @@ import {
 import { resumenHorario } from "@/lib/horarios";
 import {
   CATEGORIAS_FERIA,
-  ESTADOS_EDICION,
   ESTADOS_POSTULACION,
   ESTADOS_VENDEDOR,
   RUBROS,
@@ -326,12 +327,15 @@ export async function fichaFerianteAdmin(id: string) {
       motivoDelRechazo:
         postulacion.estado === "RECHAZADA" ? postulacion.motivoRechazo : null,
     })),
-    standsEnProximasEdiciones: vendedor.stands.map((stand) => ({
+    standsEnProximasFechas: vendedor.stands.map((stand) => ({
       feria: stand.edicion.feria.nombre,
-      edicion: stand.edicion.nombre,
+      nombreDeLaFecha: stand.edicion.nombre,
       desde: fecha(stand.edicion.fechaInicio),
       hasta: fecha(stand.edicion.fechaFin),
-      estadoDeLaEdicion: ESTADOS_EDICION[stand.edicion.estado],
+      situacion: situacionDeFecha(
+        etapaDeEdicion(stand.edicion, hoy),
+        stand.edicion.estado,
+      ).texto,
       numeroDeStand: stand.numero,
       enlace: `/admin/ediciones/${stand.edicion.id}`,
     })),
@@ -711,11 +715,14 @@ export async function feriasAdmin(argumentos: { feria?: string }) {
         direccion: feria.direccion || null,
         feriantesHabilitados: feria._count.postulaciones,
         pedidosParaSumarsePendientes: pendientesPorFeria.get(feria.id) ?? 0,
-        proximaEdicion: feria.ediciones[0]
+        proximaFecha: feria.ediciones[0]
           ? {
               desde: fecha(feria.ediciones[0].fechaInicio),
               hasta: fecha(feria.ediciones[0].fechaFin),
-              estado: ESTADOS_EDICION[feria.ediciones[0].estado],
+              situacion: situacionDeFecha(
+                etapaDeEdicion(feria.ediciones[0], hoy),
+                feria.ediciones[0].estado,
+              ).texto,
               // Sólo si esa fecha es en otro lado que `direccion`.
               lugar: feria.ediciones[0].lugar?.trim() || null,
             }
@@ -789,13 +796,14 @@ export async function feriasAdmin(argumentos: { feria?: string }) {
     feriantesHabilitados: habilitados,
     habilitadosPorRubro,
     pedidosParaSumarsePendientes: pedidos,
-    edicionesQueVienen: feria.ediciones.map((edicion) => ({
+    fechasQueVienen: feria.ediciones.map((edicion) => ({
       nombre: edicion.nombre,
       desde: fecha(edicion.fechaInicio),
       hasta: fecha(edicion.fechaFin),
       horario: resumenHorario(edicion),
       lugar: edicion.lugar?.trim() || null,
-      estado: ESTADOS_EDICION[edicion.estado],
+      situacion: situacionDeFecha(etapaDeEdicion(edicion, hoy), edicion.estado)
+        .texto,
       stands: edicion.cantidadStands,
       standsAsignados: edicion._count.stands,
       standsLibres: Math.max(0, edicion.cantidadStands - edicion._count.stands),
@@ -919,8 +927,8 @@ export async function estadisticasAdmin() {
       "Cuenta productos publicados (ya aprobados por la Dirección): los que esperan revisión no cuentan.",
     productosPublicados: productos,
     feriasActivas: ferias,
-    edicionesPublicadasQueNoTerminaron: ediciones,
-    standsAsignadosEnEsasEdiciones: standsAsignados,
+    fechasQueSeVenYNoTerminaron: ediciones,
+    standsAsignadosEnFechasQueNoTerminaron: standsAsignados,
     enlace: "/admin",
   };
 }

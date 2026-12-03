@@ -7,17 +7,17 @@ import type { DiaSemana, EstadoEdicion } from "@prisma/client";
 import { AvisoDelEnvio } from "@/components/ui/aviso-flotante";
 import { estilosBoton } from "@/components/ui/boton";
 import { BotonEnvio } from "@/components/ui/boton-envio";
-import { Campo, Casilla, Entrada, Seleccion } from "@/components/ui/campo";
-import { DIAS_SEMANA } from "@/lib/labels";
-import { DIAS_EN_ORDEN } from "@/lib/horarios";
+import { Campo, Casilla, Entrada } from "@/components/ui/campo";
+import { IconoChevronAbajo } from "@/components/ui/iconos";
 import {
   Tarjeta,
   TarjetaCuerpo,
   TarjetaEncabezado,
-  TarjetaPie,
 } from "@/components/ui/tarjeta";
+import { estadoSegunVisibilidad, fechaVisible } from "@/lib/fechas-de-feria";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
-import { aOpciones, ESTADOS_EDICION } from "@/lib/labels";
+import { DIAS_EN_ORDEN } from "@/lib/horarios";
+import { DIAS_SEMANA } from "@/lib/labels";
 
 export interface ValoresEdicion {
   id: string;
@@ -50,6 +50,13 @@ interface PropsFormularioEdicion {
   mostrarCanon: boolean;
 }
 
+/**
+ * Cargar o editar una fecha de una feria.
+ *
+ * Arriba lo de siempre —días, horario, stands y si se ve— y lo que se usa de
+ * vez en cuando (un nombre, otro lugar, una aclaración) plegado en «Más
+ * opciones», que se abre solo si ya tiene algo cargado o un error.
+ */
 export function FormularioEdicion({
   accion,
   feriaId,
@@ -59,6 +66,19 @@ export function FormularioEdicion({
   const [estado, enviar] = useActionState(accion, ESTADO_INICIAL);
   const errores = estado.errores;
 
+  // Una fecha nueva se muestra: cargarla es casi siempre para eso.
+  const seVe = edicion ? fechaVisible(edicion.estado) : true;
+  const masOpcionesAbierto = Boolean(
+    edicion?.nombre ||
+    edicion?.lugar ||
+    edicion?.horario ||
+    errores?.nombre ||
+    errores?.lugar ||
+    errores?.horario ||
+    errores?.montoCanon ||
+    errores?.vencimientoCanon,
+  );
+
   return (
     <form action={enviar} className="space-y-5" noValidate>
       <input type="hidden" name="feriaId" value={feriaId} />
@@ -67,47 +87,12 @@ export function FormularioEdicion({
       <AvisoDelEnvio estado={estado} />
 
       <Tarjeta>
-        <TarjetaEncabezado
-          titulo="Fechas y horarios"
-          descripcion="Cuándo se realiza esta edición de la feria."
-        />
+        <TarjetaEncabezado titulo="Cuándo es" />
         <TarjetaCuerpo className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
-              htmlFor="nombre"
-              etiqueta="Nombre de la edición"
-              ayuda="Opcional. Ej. «Edición Aniversario»."
-              errores={errores?.nombre}
-            >
-              <Entrada
-                name="nombre"
-                defaultValue={edicion?.nombre ?? ""}
-                placeholder="Ej. Edición Primavera"
-                errores={errores?.nombre}
-              />
-            </Campo>
-
-            <Campo
-              htmlFor="estado"
-              etiqueta="Estado"
-              ayuda="Sólo las publicadas y en curso se ven en el market."
-              errores={errores?.estado}
-              requerido
-            >
-              <Seleccion
-                name="estado"
-                defaultValue={edicion?.estado ?? "BORRADOR"}
-                opciones={aOpciones(ESTADOS_EDICION)}
-                errores={errores?.estado}
-                required
-              />
-            </Campo>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo
               htmlFor="fechaInicio"
-              etiqueta="Fecha de inicio"
+              etiqueta="Desde el"
               errores={errores?.fechaInicio}
               requerido
             >
@@ -122,7 +107,8 @@ export function FormularioEdicion({
 
             <Campo
               htmlFor="fechaFin"
-              etiqueta="Fecha de fin"
+              etiqueta="Hasta el"
+              ayuda="Si es un solo día, la misma fecha."
               errores={errores?.fechaFin}
               requerido
             >
@@ -138,8 +124,8 @@ export function FormularioEdicion({
 
           {/* Días y horas son lo que la portada imprime en la tarjeta de cada
               feria de la semana («Sáb · 8:00 a 14:00»). Mientras estén vacíos
-              la pantalla cae al texto libre de más abajo, así que se pueden
-              completar de a poco sin que nada deje de mostrarse. */}
+              la pantalla cae al texto libre de «Más opciones», así que se
+              pueden completar de a poco sin que nada deje de mostrarse. */}
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-slate-700">
               Días que abre
@@ -191,47 +177,15 @@ export function FormularioEdicion({
             </Campo>
           </div>
 
-          <Campo
-            htmlFor="horario"
-            etiqueta="Aclaración de horario"
-            ayuda="Opcional, para lo que no entra arriba: «se suspende por lluvia», «el último domingo no abre»."
-            errores={errores?.horario}
-          >
-            <Entrada
-              name="horario"
-              defaultValue={edicion?.horario ?? ""}
-              placeholder="Ej. Se suspende por lluvia"
-              errores={errores?.horario}
-            />
-          </Campo>
-
-          <Campo
-            htmlFor="lugar"
-            etiqueta="Lugar de esta edición"
-            ayuda="Sólo si no es el de siempre de la feria. Vacío, se muestra la dirección de la feria."
-            errores={errores?.lugar}
-          >
-            <Entrada
-              name="lugar"
-              defaultValue={edicion?.lugar ?? ""}
-              placeholder="Ej. Plaza Independencia, 24 de Septiembre al 400"
-              errores={errores?.lugar}
-            />
-          </Campo>
-        </TarjetaCuerpo>
-      </Tarjeta>
-
-      <Tarjeta>
-        <TarjetaEncabezado
-          titulo={mostrarCanon ? "Stands y canon" : "Stands"}
-          descripcion="La grilla de stands se genera automáticamente con la numeración 1 a N."
-        />
-        <TarjetaCuerpo className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Campo
               htmlFor="cantidadStands"
               etiqueta="Cantidad de stands"
-              ayuda="Al reducirla, sólo se eliminan los que estén libres."
+              ayuda={
+                edicion
+                  ? "Si la bajás, sólo se borran los stands libres."
+                  : "Se numeran del 1 en adelante."
+              }
               errores={errores?.cantidadStands}
               requerido
             >
@@ -247,64 +201,176 @@ export function FormularioEdicion({
                 required
               />
             </Campo>
-
-            {/* Sin campos ocultos a propósito: lo que no se manda no se
-                escribe, y la edición conserva el canon que tenga cargado. */}
-            {mostrarCanon && (
-              <>
-                <Campo
-                  htmlFor="montoCanon"
-                  etiqueta="Canon por feriante"
-                  ayuda="En pesos. Poné 0 si esta edición no cobra canon."
-                  errores={errores?.montoCanon}
-                  requerido
-                >
-                  <Entrada
-                    name="montoCanon"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    inputMode="decimal"
-                    defaultValue={edicion?.montoCanon ?? 0}
-                    errores={errores?.montoCanon}
-                    required
-                  />
-                </Campo>
-
-                <Campo
-                  htmlFor="vencimientoCanon"
-                  etiqueta="Vence el"
-                  ayuda="Pasada esta fecha, lo impago figura como vencido."
-                  errores={errores?.vencimientoCanon}
-                >
-                  <Entrada
-                    name="vencimientoCanon"
-                    type="date"
-                    defaultValue={edicion?.vencimientoCanon ?? ""}
-                    errores={errores?.vencimientoCanon}
-                  />
-                </Campo>
-              </>
-            )}
           </div>
-        </TarjetaCuerpo>
 
-        <TarjetaPie>
-          <Link
-            href={
-              edicion
-                ? `/admin/ediciones/${edicion.id}`
-                : `/admin/ferias/${feriaId}`
-            }
-            className={estilosBoton("contorno")}
-          >
-            Cancelar
-          </Link>
-          <BotonEnvio>
-            {edicion ? "Guardar cambios" : "Crear edición"}
-          </BotonEnvio>
-        </TarjetaPie>
+          {/* Sí y No se traducen al estado guardado acá mismo: si la
+              respuesta no cambia, se manda el que ya tenía (ver
+              `estadoSegunVisibilidad`). */}
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-700">
+              ¿Se ve en el sitio?
+            </legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {[
+                {
+                  valor: true,
+                  titulo: "Sí",
+                  ayuda: "Aparece en el inicio y en la página de la feria.",
+                },
+                {
+                  valor: false,
+                  titulo: "No, todavía no",
+                  ayuda: "Queda guardada acá. Sirve si falta confirmarla.",
+                },
+              ].map((opcion) => (
+                <label
+                  key={opcion.titulo}
+                  className="flex cursor-pointer gap-2.5 rounded-lg border border-slate-300 bg-superficie px-3 py-2.5 transition-colors hover:border-slate-400 has-[:checked]:border-municipal-500 has-[:checked]:bg-municipal-50 has-[:checked]:ring-1 has-[:checked]:ring-municipal-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-municipal-600"
+                >
+                  <input
+                    type="radio"
+                    name="estado"
+                    value={estadoSegunVisibilidad(
+                      opcion.valor,
+                      edicion?.estado,
+                    )}
+                    defaultChecked={seVe === opcion.valor}
+                    className="mt-0.5 size-4 shrink-0 border-slate-300 text-municipal-500"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900">
+                      {opcion.titulo}
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      {opcion.ayuda}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errores?.estado && (
+              <p className="mt-1.5 text-xs font-medium text-red-600">
+                {errores.estado.join(" ")}
+              </p>
+            )}
+          </fieldset>
+        </TarjetaCuerpo>
       </Tarjeta>
+
+      <details
+        open={masOpcionesAbierto}
+        className="group rounded-xl border border-slate-200 bg-superficie shadow-sm"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="block text-sm font-semibold text-slate-900">
+              Más opciones
+            </span>
+            <span className="block text-xs text-slate-500">
+              Un nombre, otro lugar, una aclaración del horario
+              {mostrarCanon ? " o el canon" : ""}.
+            </span>
+          </span>
+          <IconoChevronAbajo className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+        </summary>
+
+        <div className="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
+          <Campo
+            htmlFor="nombre"
+            etiqueta="Nombre de esta fecha"
+            ayuda="Opcional. Si no tiene, se la nombra por sus días."
+            errores={errores?.nombre}
+          >
+            <Entrada
+              name="nombre"
+              defaultValue={edicion?.nombre ?? ""}
+              placeholder="Ej. Edición Aniversario"
+              errores={errores?.nombre}
+            />
+          </Campo>
+
+          <Campo
+            htmlFor="lugar"
+            etiqueta="Otro lugar"
+            ayuda="Sólo si esta vez no es en la dirección de siempre de la feria."
+            errores={errores?.lugar}
+          >
+            <Entrada
+              name="lugar"
+              defaultValue={edicion?.lugar ?? ""}
+              placeholder="Ej. Plaza Independencia, 24 de Septiembre al 400"
+              errores={errores?.lugar}
+            />
+          </Campo>
+
+          <Campo
+            htmlFor="horario"
+            etiqueta="Aclaración del horario"
+            ayuda="Para lo que no entra arriba: «se suspende por lluvia», «el último domingo no abre»."
+            errores={errores?.horario}
+          >
+            <Entrada
+              name="horario"
+              defaultValue={edicion?.horario ?? ""}
+              placeholder="Ej. Se suspende por lluvia"
+              errores={errores?.horario}
+            />
+          </Campo>
+
+          {/* Sin campos ocultos a propósito: lo que no se manda no se
+              escribe, y la fecha conserva el canon que tenga cargado. */}
+          {mostrarCanon && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo
+                htmlFor="montoCanon"
+                etiqueta="Canon por feriante"
+                ayuda="En pesos. Poné 0 si esta fecha no cobra canon."
+                errores={errores?.montoCanon}
+                requerido
+              >
+                <Entrada
+                  name="montoCanon"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  defaultValue={edicion?.montoCanon ?? 0}
+                  errores={errores?.montoCanon}
+                  required
+                />
+              </Campo>
+
+              <Campo
+                htmlFor="vencimientoCanon"
+                etiqueta="Vence el"
+                ayuda="Pasada esta fecha, lo impago figura como vencido."
+                errores={errores?.vencimientoCanon}
+              >
+                <Entrada
+                  name="vencimientoCanon"
+                  type="date"
+                  defaultValue={edicion?.vencimientoCanon ?? ""}
+                  errores={errores?.vencimientoCanon}
+                />
+              </Campo>
+            </div>
+          )}
+        </div>
+      </details>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link
+          href={
+            edicion
+              ? `/admin/ediciones/${edicion.id}`
+              : `/admin/ferias/${feriaId}`
+          }
+          className={estilosBoton("contorno")}
+        >
+          Cancelar
+        </Link>
+        <BotonEnvio>{edicion ? "Guardar cambios" : "Cargar fecha"}</BotonEnvio>
+      </div>
     </form>
   );
 }

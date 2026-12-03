@@ -50,7 +50,7 @@ export function AccionesPostulacion({
             name="motivoRechazo"
             rows={2}
             maxLength={300}
-            placeholder="Ej. El rubro no corresponde a esta feria; los cupos de la edición están completos."
+            placeholder="Ej. El rubro no corresponde a esta feria; los cupos de esta fecha están completos."
             errores={resultado.errores?.motivoRechazo}
           />
         </Campo>

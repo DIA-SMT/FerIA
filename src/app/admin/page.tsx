@@ -97,8 +97,8 @@ export default async function PaginaAdmin() {
             valor={datos.feriasActivas}
             detalle={`${datos.edicionesVigentes} ${
               datos.edicionesVigentes === 1
-                ? "edición vigente"
-                : "ediciones vigentes"
+                ? "fecha próxima"
+                : "fechas próximas"
             }`}
             icono={IconoTienda}
             tono="azul"
@@ -150,14 +150,14 @@ export default async function PaginaAdmin() {
         <Tarjeta className="lg:col-span-1">
           <TarjetaEncabezado
             titulo="Ocupación de stands"
-            descripcion="En las ediciones vigentes"
+            descripcion="En las fechas que vienen"
           />
           <TarjetaCuerpo>
             {datos.standsTotales === 0 ? (
               <EstadoVacio
                 icono={IconoGrilla}
                 titulo="Sin stands"
-                descripcion="No hay ediciones vigentes con stands definidos."
+                descripcion="No hay fechas próximas con stands."
               />
             ) : (
               <GraficoDona
@@ -172,15 +172,15 @@ export default async function PaginaAdmin() {
 
         <Tarjeta className="lg:col-span-2">
           <TarjetaEncabezado
-            titulo="Ocupación por edición"
+            titulo="Ocupación por fecha"
             descripcion={`${datos.standsOcupados} ocupados · ${librados} libres`}
           />
           <TarjetaCuerpo>
             {datos.ocupacionPorEdicion.length === 0 ? (
               <EstadoVacio
                 icono={IconoCalendario}
-                titulo="Sin ediciones vigentes"
-                descripcion="Publicá una edición para empezar a asignar stands."
+                titulo="Sin fechas próximas"
+                descripcion="Cargá una fecha en Ferias para empezar a asignar stands."
               />
             ) : (
               <ul className="space-y-3">
@@ -228,7 +228,7 @@ export default async function PaginaAdmin() {
         {datos.canon && (
           <Tarjeta>
             <TarjetaEncabezado
-              titulo="Recaudación por edición"
+              titulo="Recaudación por fecha"
               descripcion="Canon cobrado, histórico"
               accion={
                 <Link

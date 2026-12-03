@@ -51,7 +51,7 @@ export type DatosFeria = z.infer<typeof feriaSchema>;
 export const edicionSchema = z
   .object({
     feriaId: id,
-    nombre: textoOpcional(140, "El nombre de la edición"),
+    nombre: textoOpcional(140, "El nombre de la fecha"),
     fechaInicio: fecha("La fecha de inicio"),
     fechaFin: fecha("La fecha de fin"),
     /**
@@ -71,9 +71,9 @@ export const edicionSchema = z
     /** Pasó a opcional: ahora es la aclaración, no el dato principal. */
     horario: textoOpcional(160, "La aclaración de horario"),
     /** Vacío = en la dirección de siempre de la feria. Ver `EdicionFeria.lugar`. */
-    lugar: textoOpcional(160, "El lugar de esta edición"),
+    lugar: textoOpcional(160, "El lugar de esta fecha"),
     estado: z.nativeEnum(EstadoEdicion, {
-      errorMap: () => ({ message: "Elegí un estado." }),
+      errorMap: () => ({ message: "Elegí si se ve en el sitio." }),
     }),
     cantidadStands: entero(0, 500, "La cantidad de stands"),
     montoCanon: importe("El canon"),

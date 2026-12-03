@@ -472,35 +472,36 @@ export const RECORRIDOS: readonly Recorrido[] = [
     ],
   },
   {
-    id: "admin-ferias",
+    // Cambió de nombre con el panel nuevo de ferias (pedido del 3/12/2026),
+    // para que quien ya vio el anterior vea éste una vez.
+    id: "admin-ferias-fechas",
     rol: "admin",
     ruta: "/admin/ferias",
-    titulo: "Ferias y ediciones",
-    descripcion: "Cargar ferias, sus fechas y asignar stands.",
+    titulo: "Ferias",
+    descripcion: "Las ferias, sus fechas y lo que falta hacer.",
     pasos: [
       {
-        objetivo: "admin-nueva-feria",
-        titulo: "Nueva feria",
+        objetivo: "admin-para-hacer",
+        titulo: "Para hacer",
         texto:
-          "Cargás una feria con su nombre, categoría, dirección y foto. Las que ya existen están abajo.",
+          "Lo que está esperando: **anotados sin stand** y fechas que **no se ven en el sitio**. Cada cosa tiene su botón.",
       },
       {
         objetivo: "admin-feria",
         titulo: "Cada feria",
         texto:
-          "Con su categoría y su dirección. Cada fecha en que se hace es una **edición**.",
+          "Dice cuándo es la **próxima fecha** y cuántos stands hay asignados. Tocala para ver sus fechas y **asignar los stands**.",
       },
       {
-        objetivo: "admin-nueva-edicion",
-        titulo: "Una fecha nueva",
+        objetivo: "admin-cargar-fecha",
+        titulo: "Cargar fecha",
         texto:
-          "Con **Edición** cargás los días, el horario y el lugar. **Así aparece en la portada** y en la agenda del sitio.",
+          "Los días, el horario y la cantidad de stands. **Así aparece en el inicio** y en la página de la feria.",
       },
       {
-        objetivo: "admin-gestionar",
-        titulo: "Gestionar",
-        texto:
-          "Entrás a la feria para editarla, ver todas sus ediciones y **asignar los stands** de cada una.",
+        objetivo: "admin-nueva-feria",
+        titulo: "Nueva feria",
+        texto: "Para sumar una feria que todavía no está en la lista.",
       },
     ],
   },
@@ -508,7 +509,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
     id: "admin-edicion",
     rol: "admin",
     ruta: "/admin/ediciones/*",
-    titulo: "Una edición",
+    titulo: "Una fecha",
     descripcion: "La grilla de stands de una fecha.",
     pasos: [
       {
@@ -530,8 +531,9 @@ export const RECORRIDOS: readonly Recorrido[] = [
       },
       {
         objetivo: "admin-editar-edicion",
-        titulo: "Editar la edición",
-        texto: "Para cambiar los días, el horario o el lugar de esta fecha.",
+        titulo: "Editar la fecha",
+        texto:
+          "Para cambiar los días, el horario, los stands o si se ve en el sitio.",
       },
     ],
   },
@@ -558,7 +560,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "admin-pedidos-feria",
         titulo: "Pedidos de feria",
         texto:
-          "Feriantes ya aprobados que quieren estar en una feria. Aceptarlos los habilita; **el número de stand se asigna después**, en cada edición.",
+          "Feriantes ya aprobados que quieren estar en una feria. Aceptarlos los habilita; **el número de stand se asigna después**, en cada fecha.",
       },
     ],
   },

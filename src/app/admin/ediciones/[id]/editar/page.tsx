@@ -5,11 +5,12 @@ import { EncabezadoPagina } from "@/components/admin/encabezado-pagina";
 import { FormularioEdicion } from "@/components/admin/formulario-edicion";
 import { prisma } from "@/lib/db";
 import { aNumero, aValorInputFecha } from "@/lib/format";
+import { nombreDeFecha } from "@/lib/fechas-de-feria";
 import { hayCanon } from "@/lib/modulo-canon";
 
-export const metadata = { title: "Editar edición" };
+export const metadata = { title: "Editar fecha" };
 
-export default async function PaginaEditarEdicion({
+export default async function PaginaEditarFecha({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -23,13 +24,13 @@ export default async function PaginaEditarEdicion({
 
   if (!edicion) notFound();
 
-  const titulo = edicion.nombre ?? "Edición sin nombre";
+  const titulo = nombreDeFecha(edicion);
 
   return (
     <div className="max-w-3xl">
       <EncabezadoPagina
-        titulo="Editar edición"
-        descripcion={`${edicion.feria.nombre} — ${titulo}`}
+        titulo="Editar fecha"
+        descripcion={`${edicion.feria.nombre} · ${titulo}`}
         migas={[
           { href: "/admin/ferias", texto: "Ferias" },
           {

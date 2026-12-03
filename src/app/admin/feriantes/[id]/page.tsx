@@ -12,7 +12,9 @@ import {
   TarjetaCuerpo,
   TarjetaEncabezado,
 } from "@/components/ui/tarjeta";
+import { etapaDeEdicion } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
+import { situacionDeFecha } from "@/lib/fechas-de-feria";
 import {
   diasDeDiferencia,
   formatearFecha,
@@ -21,7 +23,6 @@ import {
   hoyEnZona,
 } from "@/lib/format";
 import {
-  ESTADOS_EDICION,
   ESTADOS_POSTULACION,
   ESTADOS_VENDEDOR,
   RUBROS,
@@ -227,13 +228,13 @@ export default async function PaginaFichaFeriante({
 
           <Tarjeta>
             <TarjetaEncabezado
-              titulo="Stands en las próximas ediciones"
-              descripcion="Los que tiene asignados en ediciones que todavía no terminaron."
+              titulo="Stands en las próximas fechas"
+              descripcion="Los que tiene asignados en fechas que todavía no terminaron."
             />
             <TarjetaCuerpo>
               {feriante.stands.length === 0 ? (
                 <p className="text-sm text-slate-500">
-                  No tiene stands asignados en las próximas ediciones.
+                  No tiene stands asignados en las próximas fechas.
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
@@ -255,7 +256,13 @@ export default async function PaginaFichaFeriante({
                             stand.edicion.fechaInicio,
                             stand.edicion.fechaFin,
                           )}{" "}
-                          · {ESTADOS_EDICION[stand.edicion.estado]}
+                          ·{" "}
+                          {
+                            situacionDeFecha(
+                              etapaDeEdicion(stand.edicion, hoy),
+                              stand.edicion.estado,
+                            ).texto
+                          }
                         </p>
                       </div>
                       <Badge tono="azul" tamanio="sm">

@@ -62,7 +62,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   ),
   funcion(
     "ficha_feriante",
-    "Todo sobre UN feriante: estado de la solicitud y motivo si se rechazó, ferias que pidió y en cuáles está habilitado, número de stand en las próximas ediciones, cambios esperando revisión, productos, e interés de los vecinos en los últimos 30 días. Se le pasa el nombre del emprendimiento o de quien lo lleva (o el id de una búsqueda): si el nombre coincide con más de uno, devuelve las opciones para preguntar cuál.",
+    "Todo sobre UN feriante: estado de la solicitud y motivo si se rechazó, ferias que pidió y en cuáles está habilitado, número de stand en las próximas fechas, cambios esperando revisión, productos, e interés de los vecinos en los últimos 30 días. Se le pasa el nombre del emprendimiento o de quien lo lleva (o el id de una búsqueda): si el nombre coincide con más de uno, devuelve las opciones para preguntar cuál.",
     {
       feriante: {
         type: "string",
@@ -103,7 +103,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   ),
   funcion(
     "ferias",
-    "Sin feria: todas las ferias con su próxima edición, cuántos feriantes tienen habilitados y cuántos pedidos para sumarse esperan. Con feria: el detalle de esa feria, con las ediciones que vienen (fechas, horario, estado, stands asignados y libres) y los habilitados por rubro.",
+    "Sin feria: todas las ferias con su próxima fecha, cuántos feriantes tienen habilitados y cuántos pedidos para sumarse esperan. Con feria: el detalle de esa feria, con las fechas que vienen (días, horario, si se ve en el sitio, stands asignados y libres) y los habilitados por rubro.",
     { feria: TEXTO_FERIA },
   ),
   funcion(
@@ -121,7 +121,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   ),
   funcion(
     "estadisticas",
-    "Los números generales de la plataforma: feriantes por estado y aprobados por rubro, fichas del padrón sin reclamar, feriantes con cuenta, aprobados sin productos, productos publicados, ferias activas, ediciones que no terminaron y stands asignados.",
+    "Los números generales de la plataforma: feriantes por estado y aprobados por rubro, fichas del padrón sin reclamar, feriantes con cuenta, aprobados sin productos, productos publicados, ferias activas, fechas que se ven y no terminaron, y stands asignados.",
   ),
   funcion(
     "buscar_productos",
@@ -233,7 +233,7 @@ const RUTAS_FIJAS = new Set([
 const REGLAS = `REGLAS DEL PANEL:
 
 · Respondé únicamente con lo que devuelven las consultas que hiciste en esta conversación y con la guía del panel.
-· Ante cualquier pregunta sobre feriantes, ferias, ediciones, pendientes, productos o números, hacé la consulta antes de responder, aunque creas saber la respuesta por lo que se habló antes: los datos cambian.
+· Ante cualquier pregunta sobre feriantes, ferias, fechas, pendientes, productos o números, hacé la consulta antes de responder, aunque creas saber la respuesta por lo que se habló antes: los datos cambian.
 · Los números (totales, cantidades, días de espera, stands) se repiten tal como vienen. No sumes, no restes ni redondees por tu cuenta. Si la pregunta pide una cuenta que ninguna consulta trae, decí qué datos tenés.
 · Si una búsqueda devuelve varias coincidencias y no está claro cuál es, listalas en una línea cada una y preguntá cuál. Si hay una sola, o una coincide exacta con lo que se escribió, seguí con su ficha sin preguntar.
 · Si dos coincidencias tienen «fichaRepetida», son la misma persona con el mismo emprendimiento cargado dos veces en el padrón: no preguntes cuál, decí que figura dos veces y da los dos enlaces.
@@ -260,7 +260,7 @@ function mensajeDeSistema(): string {
 
 ${REGLAS}
 
-Sos el asistente del panel de administración de las Ferias Municipales de San Miguel de Tucumán. Contestás consultas sobre feriantes, ferias, ediciones, postulaciones y revisiones con los datos reales del panel, y explicás cómo se usa.
+Sos el asistente del panel de administración de las Ferias Municipales de San Miguel de Tucumán. Contestás consultas sobre feriantes, ferias, fechas, postulaciones y revisiones con los datos reales del panel, y explicás cómo se usa.
 
 ${guiaDelArea("administracion")}
 

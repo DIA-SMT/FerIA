@@ -43,12 +43,15 @@ import {
   formatearFecha,
   formatearMoneda,
   formatearRangoFechas,
+  hoyEnZona,
 } from "@/lib/format";
 import { resumenHorario } from "@/lib/horarios";
 import { hayCanon } from "@/lib/modulo-canon";
-import { ESTADOS_EDICION, RUBROS, TONO_ESTADO_EDICION } from "@/lib/labels";
+import { etapaDeEdicion } from "@/lib/consultas";
+import { nombreDeFecha, situacionDeFecha } from "@/lib/fechas-de-feria";
+import { RUBROS } from "@/lib/labels";
 
-export const metadata = { title: "Stands de la edición" };
+export const metadata = { title: "Stands de la fecha" };
 
 export default async function PaginaEdicion({
   params,
@@ -148,7 +151,11 @@ export default async function PaginaEdicion({
     },
   );
 
-  const titulo = edicion.nombre ?? "Edición sin nombre";
+  const titulo = nombreDeFecha(edicion);
+  const situacion = situacionDeFecha(
+    etapaDeEdicion(edicion, hoyEnZona()),
+    edicion.estado,
+  );
 
   return (
     <>
@@ -156,10 +163,13 @@ export default async function PaginaEdicion({
         titulo={titulo}
         descripcion={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="inline-flex items-center gap-1.5">
-              <IconoCalendario className="size-4 text-slate-400" />
-              {formatearRangoFechas(edicion.fechaInicio, edicion.fechaFin)}
-            </span>
+            {/* Sin nombre propio, el título ya son los días. */}
+            {edicion.nombre && (
+              <span className="inline-flex items-center gap-1.5">
+                <IconoCalendario className="size-4 text-slate-400" />
+                {formatearRangoFechas(edicion.fechaInicio, edicion.fechaFin)}
+              </span>
+            )}
             {resumenHorario(edicion) && (
               <span className="inline-flex items-center gap-1.5">
                 <IconoReloj className="size-4 text-slate-400" />
@@ -173,11 +183,11 @@ export default async function PaginaEdicion({
               </span>
             )}
             <Badge
-              tono={TONO_ESTADO_EDICION[edicion.estado]}
+              tono={situacion.tono}
               tamanio="sm"
-              conPunto={edicion.estado === "EN_CURSO"}
+              conPunto={situacion.conPunto}
             >
-              {ESTADOS_EDICION[edicion.estado]}
+              {situacion.texto}
             </Badge>
           </span>
         }
@@ -208,7 +218,7 @@ export default async function PaginaEdicion({
               data-recorrido="admin-editar-edicion"
             >
               <IconoLapiz className="size-4" />
-              Editar edición
+              Editar fecha
             </BotonLink>
           </>
         }
@@ -244,7 +254,7 @@ export default async function PaginaEdicion({
               detalle={
                 generaCanon
                   ? "Canon × feriantes asignados"
-                  : "La edición está en borrador: todavía no se cobra"
+                  : "La fecha no se ve en el sitio: todavía no se cobra"
               }
             />
             <TarjetaMetrica
@@ -253,7 +263,7 @@ export default async function PaginaEdicion({
               detalle={
                 canonEsperado > 0
                   ? `${Math.round((canonRecaudado / canonEsperado) * 100)}% del esperado`
-                  : "Esta edición no cobra canon"
+                  : "Esta fecha no cobra canon"
               }
               tono={
                 canonEsperado > 0 && canonRecaudado >= canonEsperado
@@ -348,7 +358,7 @@ export default async function PaginaEdicion({
 
           <Tarjeta className="border-red-200">
             <TarjetaEncabezado
-              titulo="Eliminar edición"
+              titulo="Eliminar fecha"
               descripcion={
                 mostrarCanon
                   ? "Se borran sus stands y los pagos de canon asociados."
@@ -360,18 +370,18 @@ export default async function PaginaEdicion({
               <BotonConfirmar
                 accion={eliminarEdicion}
                 campos={{ edicionId: edicion.id }}
-                confirmacion={`¿Eliminar la edición "${titulo}"? Se van a borrar sus ${edicion.stands.length} stands${mostrarCanon ? " y los pagos de canon registrados" : ""}. Esta acción no se puede deshacer.`}
+                confirmacion={`¿Eliminar la fecha "${titulo}"? Se van a borrar sus ${edicion.stands.length} stands${mostrarCanon ? " y los pagos de canon registrados" : ""}. Esta acción no se puede deshacer.`}
                 tamanio="md"
               >
                 <IconoTacho className="size-4" />
-                Eliminar edición
+                Eliminar fecha
               </BotonConfirmar>
             </TarjetaCuerpo>
           </Tarjeta>
         </div>
       </div>
 
-      {/* -------------------------- Canon de la edición --------------------- */}
+      {/* -------------------------- Canon de la fecha --------------------- */}
       {mostrarCanon && (
         <Tarjeta className="mt-6">
           <TarjetaEncabezado
@@ -391,8 +401,8 @@ export default async function PaginaEdicion({
             <TarjetaCuerpo>
               <p className="py-6 text-center text-sm text-slate-500">
                 {!generaCanon && ocupados.length > 0
-                  ? "La edición está en borrador, así que todavía no genera permisos. Publicala para empezar a controlar el canon."
-                  : "Todavía no hay feriantes asignados a esta edición."}
+                  ? "La fecha no se ve en el sitio, así que todavía no genera permisos. Mostrala para empezar a controlar el canon."
+                  : "Todavía no hay feriantes asignados a esta fecha."}
               </p>
             </TarjetaCuerpo>
           ) : (

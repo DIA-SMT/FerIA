@@ -6,9 +6,9 @@ import { FormularioEdicion } from "@/components/admin/formulario-edicion";
 import { prisma } from "@/lib/db";
 import { hayCanon } from "@/lib/modulo-canon";
 
-export const metadata = { title: "Nueva edición" };
+export const metadata = { title: "Cargar fecha" };
 
-export default async function PaginaNuevaEdicion({
+export default async function PaginaCargarFecha({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -25,12 +25,12 @@ export default async function PaginaNuevaEdicion({
   return (
     <div className="max-w-3xl">
       <EncabezadoPagina
-        titulo="Nueva edición"
-        descripcion={feria.nombre}
+        titulo="Cargar fecha"
+        descripcion={`Una fecha nueva de ${feria.nombre}.`}
         migas={[
           { href: "/admin/ferias", texto: "Ferias" },
           { href: `/admin/ferias/${feria.id}`, texto: feria.nombre },
-          { texto: "Nueva edición" },
+          { texto: "Cargar fecha" },
         ]}
       />
       <FormularioEdicion

@@ -9,11 +9,8 @@ export default function PaginaNuevaFeria() {
     <div className="max-w-3xl">
       <EncabezadoPagina
         titulo="Nueva feria"
-        descripcion="Cargá los datos generales. Las fechas se definen después, en cada edición."
-        migas={[
-          { href: "/admin/ferias", texto: "Ferias" },
-          { texto: "Nueva" },
-        ]}
+        descripcion="Cargá los datos de la feria. Las fechas se cargan después."
+        migas={[{ href: "/admin/ferias", texto: "Ferias" }, { texto: "Nueva" }]}
       />
       <FormularioFeria accion={crearFeria} />
     </div>

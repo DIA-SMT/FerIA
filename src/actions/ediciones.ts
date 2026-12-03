@@ -162,8 +162,7 @@ export async function actualizarEdicion(
     await requerirAdmin();
 
     const edicionId = String(datos.get("edicionId") ?? "");
-    if (!edicionId)
-      return estadoDeError("Falta el identificador de la edición.");
+    if (!edicionId) return estadoDeError("Falta el identificador de la fecha.");
 
     const validacion = edicionSchema.safeParse(camposDeEdicion(datos));
     if (!validacion.success) return estadoDesdeZod(validacion.error);
@@ -198,12 +197,12 @@ export async function actualizarEdicion(
       return {
         ok: true,
         mensaje:
-          `Edición actualizada, pero los stands ${numeros} siguen existiendo porque ` +
+          `Fecha actualizada, pero los stands ${numeros} siguen existiendo porque ` +
           "tienen un feriante asignado. Liberalos primero si querés reducir la grilla.",
       };
     }
 
-    return estadoDeExito("Edición actualizada.");
+    return estadoDeExito("Fecha actualizada.");
   });
 }
 

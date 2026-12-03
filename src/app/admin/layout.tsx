@@ -64,7 +64,7 @@ export default async function LayoutAdmin({
 
   const entradas: EntradaMenu[] = [
     { href: "/admin", texto: "Estadísticas", icono: "panel" },
-    { href: "/admin/ferias", texto: "Ferias y ediciones", icono: "ferias" },
+    { href: "/admin/ferias", texto: "Ferias", icono: "ferias" },
     {
       href: "/admin/postulaciones",
       texto: "Postulaciones",

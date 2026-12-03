@@ -17,7 +17,11 @@ import {
 import { cn } from "@/lib/cn";
 import { edicionesVigentes } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
-import { formatearFecha, formatearFechaHora } from "@/lib/format";
+import {
+  formatearFecha,
+  formatearFechaHora,
+  formatearRangoFechas,
+} from "@/lib/format";
 import {
   ESTADOS_POSTULACION,
   RUBROS,
@@ -184,7 +188,12 @@ export default async function PaginaPostulaciones({
                 where: edicionesVigentes(hoy),
                 orderBy: { fechaInicio: "asc" },
                 take: 1,
-                select: { id: true, nombre: true },
+                select: {
+                  id: true,
+                  nombre: true,
+                  fechaInicio: true,
+                  fechaFin: true,
+                },
               },
             },
           },
@@ -279,7 +288,7 @@ export default async function PaginaPostulaciones({
             existe /admin/ediciones/[id]— así que el enlace daba 404. Venía así
             de la bandeja vieja. */}
         <Link href="/admin/ferias" className="font-medium underline">
-          las ediciones de cada feria
+          las fechas de cada feria
         </Link>
         , al armar el mapa de cada una.
       </Alerta>
@@ -449,7 +458,7 @@ export default async function PaginaPostulaciones({
           <Tarjeta>
             <TarjetaEncabezado
               titulo="Hay puestos para liberar"
-              descripcion="Bajarse no libera el stand: el mapa de una edición publicada no cambia por un click. Liberalos al revisar la edición."
+              descripcion="Bajarse no libera el stand: el mapa de una fecha publicada no cambia por un click. Liberalos al revisar la fecha."
             />
             <TarjetaCuerpo>
               <ul className="divide-y divide-slate-100">
@@ -563,7 +572,15 @@ export default async function PaginaPostulaciones({
                               href={`/admin/ediciones/${proxima.id}`}
                               className="text-sm font-medium text-municipal-600 transition-colors hover:text-municipal-700"
                             >
-                              Asignar stand en {proxima.nombre}
+                              {/* Sin nombre propio, «en » quedaba colgando:
+                                  se nombra por los días. */}
+                              Asignar stand{" "}
+                              {proxima.nombre
+                                ? `en ${proxima.nombre}`
+                                : formatearRangoFechas(
+                                    proxima.fechaInicio,
+                                    proxima.fechaFin,
+                                  )}
                             </Link>
                           ) : (
                             // Sin edición publicada no hay mapa adónde ir, así
@@ -572,7 +589,7 @@ export default async function PaginaPostulaciones({
                               href={`/admin/ferias/${postulacion.feria.id}/ediciones/nueva`}
                               className="text-sm font-medium text-municipal-600 transition-colors hover:text-municipal-700"
                             >
-                              Crear una edición
+                              Cargar una fecha
                             </Link>
                           ))}
 
