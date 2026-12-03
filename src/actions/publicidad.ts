@@ -115,14 +115,20 @@ export async function generarPublicidad(pedido: {
       return { ok: false, mensaje: "Esos productos no tienen foto." };
     }
 
-    const fotos = (
+    // Cada foto con su producto: si una no se puede leer, sale el par entero
+    // y los nombres no se corren (la escena le dice al modelo «Foto 2: …»).
+    const conFoto = (
       await Promise.all(
-        elegidos.map(
-          async (producto) =>
-            (await almacenamiento.abrir(producto!.imagenes[0]!))?.contenido,
-        ),
+        elegidos.map(async (producto) => ({
+          producto: producto!,
+          foto: (await almacenamiento.abrir(producto!.imagenes[0]!))?.contenido,
+        })),
       )
-    ).filter((foto): foto is Buffer => Boolean(foto));
+    ).filter(
+      (par): par is { producto: (typeof par)["producto"]; foto: Buffer } =>
+        Boolean(par.foto),
+    );
+    const fotos = conFoto.map((par) => par.foto);
     if (fotos.length === 0) {
       return { ok: false, mensaje: "No se pudieron leer las fotos." };
     }
@@ -154,7 +160,7 @@ export async function generarPublicidad(pedido: {
     try {
       const [escena, propuesto] = await Promise.all([
         generarEscenaPublicitaria(fotos, {
-          productos: elegidos.map((p) => p!.nombre),
+          productos: conFoto.map((par) => par.producto.nombre),
           rubro,
           ocasion,
           estilo,
@@ -163,9 +169,9 @@ export async function generarPublicidad(pedido: {
         titularPublicitario({
           emprendimiento: vendedor.emprendimiento,
           rubro,
-          productos: elegidos.map((p) => ({
-            nombre: p!.nombre,
-            descripcion: p!.descripcion,
+          productos: conFoto.map(({ producto: p }) => ({
+            nombre: p.nombre,
+            descripcion: p.descripcion,
           })),
           ocasion,
         }).catch(() => ""),

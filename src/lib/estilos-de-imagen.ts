@@ -28,7 +28,7 @@ export interface DatosDelEstilo {
   descripcion: string;
   /** Dos colores para la muestra del selector. */
   muestra: readonly [string, string];
-  /** La luz y los colores de la escena publicitaria, en la regla 2. */
+  /** La luz y los colores de la escena publicitaria, en la regla 3. */
   climaDeLaEscena: string;
   /** Lo que se suma al prompt de la publicidad. Vacío en el de siempre. */
   publicidad: string;
@@ -111,7 +111,7 @@ export function estiloONormal(valor: unknown): EstiloDeImagen {
  * Cierra nombrando qué no puede tocar: en un prompt largo lo último que se lee
  * pesa, y el estilo no puede ganarle a la fidelidad de los productos ni a las
  * zonas libres para el texto. No dice «mandan las reglas de arriba» a secas:
- * la regla 2 pide «uno o dos elementos de ambientación» y el minimalista pide
+ * la regla 3 pide «uno o dos elementos de ambientación» y el minimalista pide
  * a lo sumo uno, y ahí tiene que ganar el estilo.
  */
 export function bloqueDeEstiloParaPublicidad(estilo: EstiloDeImagen): string {

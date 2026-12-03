@@ -16,6 +16,7 @@ import OpenAI from "openai";
  * Configuración en `.env`:
  *   OPENROUTER_API_KEY          — obligatoria para poder usarlo
  *   OPENROUTER_MODELO_IMAGEN    — modelo de imagen (opcional, ver ia-imagenes.ts)
+ *   OPENROUTER_MODELO_PUBLICIDAD — modelo de la imagen publicitaria (opcional, ver ia-publicidad.ts)
  *   OPENROUTER_MODELO_TEXTO     — modelo de texto  (opcional, ver ia-texto.ts)
  *   OPENROUTER_MODELO_ASISTENTE — modelo del asistente (opcional, ver ia-asistente.ts)
  *   OPENROUTER_SITE_URL         — cabecera de atribución de OpenRouter (opcional)

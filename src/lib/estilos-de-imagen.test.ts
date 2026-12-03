@@ -142,10 +142,10 @@ describe("los otros estilos en la publicidad", () => {
 
       // Las prohibiciones siguen primero y la regla 1 no se toca.
       expect(prompt.startsWith("PROHIBICIONES ABSOLUTAS")).toBe(true);
-      expect(prompt).toContain("que verse IGUAL a la foto");
+      expect(prompt).toContain("que verse IGUAL a su foto");
       expect(prompt).toContain("Dejá libre, sin elementos importantes, el cuarto superior");
 
-      // El clima va en la regla 2, en lugar del de siempre.
+      // El clima va en la regla 3, en lugar del de siempre.
       expect(prompt).toContain(
         `como la foto de campaña de una marca: ${datos.climaDeLaEscena}, profundidad de campo`,
       );

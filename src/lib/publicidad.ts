@@ -12,7 +12,7 @@ export const MAXIMO_PRODUCTOS_PUBLICIDAD = 3;
 
 /**
  * Tres imágenes cada tres días por feriante: cada escena es una llamada paga
- * al modelo de imagen (unos 4 centavos de dólar). La ventana corre: cada
+ * al modelo de imagen (unos 4,5 centavos de dólar). La ventana corre: cada
  * imagen deja lugar para otra tres días después de generada.
  */
 export const PUBLICIDADES_POR_PERIODO = 3;
