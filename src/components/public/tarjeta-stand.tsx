@@ -28,7 +28,7 @@ export function TarjetaStand({
   return (
     <Link
       href={`/stands/${stand.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-[var(--shadow-tarjeta)] transition-all hover:-translate-y-0.5 hover:border-celeste-300 hover:shadow-[var(--shadow-tarjeta-hover)]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-[var(--shadow-tarjeta)] transition-[translate,box-shadow,border-color] duration-200 ease-aparecer hover:-translate-y-0.5 hover:border-celeste-300 hover:shadow-[var(--shadow-tarjeta-hover)]"
     >
       {/* Sin foto, el color y el ícono de su rubro: con casi mil fichas del
           padrón sin foto, una portada igual para todas hacía la grilla ilegible. */}

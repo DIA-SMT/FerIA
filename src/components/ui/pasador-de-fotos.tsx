@@ -91,7 +91,12 @@ export function PasadorDeFotos({
             ajuste={ajuste}
             // `invisible` y no `hidden`: con `display: none` el navegador puede
             // soltar la imagen decodificada y el cambio vuelve a parpadear.
-            className={cn("absolute inset-0", !actual && "invisible")}
+            // Una se funde en la otra: `visibility` cambia al final del
+            // fundido al irse y al principio al llegar.
+            className={cn(
+              "absolute inset-0 transition-[opacity,visibility] duration-200 ease-aparecer",
+              !actual && "invisible opacity-0",
+            )}
           />
         );
       })}

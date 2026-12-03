@@ -15,7 +15,10 @@ export type VarianteBoton =
 export type TamanioBoton = "sm" | "md" | "lg";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors " +
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium " +
+  // Al apretarlo se hunde apenas: en el celular, donde no hay «hover», es lo
+  // que dice que el toque llegó.
+  "transition-[color,background-color,border-color,box-shadow,scale] active:scale-[0.98] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-60";
 
 const VARIANTES: Record<VarianteBoton, string> = {

@@ -3,6 +3,7 @@ import type { ComponentType, SVGProps } from "react";
 
 import { cn } from "@/lib/cn";
 import type { Degrade } from "@/components/ui/degrades-por-rubro";
+import { FotoQueAparece } from "@/components/ui/foto-que-aparece";
 import { IconoImagen } from "@/components/ui/iconos";
 import { urlPublica } from "@/lib/media";
 
@@ -107,7 +108,7 @@ export function ImagenPortada({
         {/* Sin `fill`, que la estira a la caja y no deja cambiarle el alto.
             Las medidas son sólo la proporción mientras carga: con `h-auto`,
             apenas llega manda la de la imagen. */}
-        <Image
+        <FotoQueAparece
           src={url}
           alt={alt}
           width={1600}
@@ -132,7 +133,7 @@ export function ImagenPortada({
         className,
       )}
     >
-      <Image
+      <FotoQueAparece
         src={url}
         alt={alt}
         fill
