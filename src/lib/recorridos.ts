@@ -263,7 +263,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
         objetivo: "borradores-subir",
         titulo: "Todas las fotos juntas",
         texto:
-          "Elegí varias fotos a la vez: **cada una se vuelve un producto en borrador**. Sirve para cargar todo el catálogo de una sentada.",
+          "Elegí varias fotos a la vez, o sacalas de a una con el celular: **cada una se vuelve un producto en borrador**. Sirve para cargar todo el catálogo de una sentada.",
       },
       {
         objetivo: "borradores-lista",

@@ -17,7 +17,7 @@ import {
 } from "@/lib/fotos-producto";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { Campo, CampoArchivo } from "@/components/ui/campo";
+import { ElegirFoto } from "@/components/ui/elegir-foto";
 import { IconoTildeCirculo } from "@/components/ui/iconos";
 import { achicarFoto, MAXIMO_AL_SUBIR_BYTES } from "@/lib/achicar-foto";
 import { useVistaPreviaLocal } from "@/lib/vista-previa";
@@ -25,11 +25,11 @@ import { useVistaPreviaLocal } from "@/lib/vista-previa";
 /**
  * Agregar una foto a un producto.
  *
- * 1. Se elige la foto y **se agrega sola**: se encuadra en cuadrado, se le
- *    levanta la luz y se empareja el fondo, y aparece en las fotos del
- *    producto. Antes había que confirmarla dos veces más —«Usar esta foto» y
- *    después «Agregar al producto»—, y eso era pedir permiso para algo que el
- *    feriante ya había decidido al elegir el archivo.
+ * 1. Se saca o se elige la foto y **se agrega sola**: se encuadra en
+ *    cuadrado, se le levanta la luz y se empareja el fondo, y aparece en las
+ *    fotos del producto. Antes había que confirmarla dos veces más —«Usar esta
+ *    foto» y después «Agregar al producto»—, y eso era pedir permiso para algo
+ *    que el feriante ya había decidido al elegir el archivo.
  * 2. Queda a mano un solo botón, «Mejorar imagen con IA», para esa última foto.
  * 3. Si lo usa, ve la de antes y la de después lado a lado y elige con un
  *    toque con cuál se queda. Si elige la de la IA, reemplaza a la que ya
@@ -99,7 +99,6 @@ export function SelectorDeFoto({
     ESTADO_VARIANTES_INICIAL,
   );
 
-  const archivoRef = useRef<HTMLInputElement>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
   const previa = useVistaPreviaLocal(archivo);
 
@@ -175,10 +174,9 @@ export function SelectorDeFoto({
     setAgregada(null);
     setComparacion(null);
     setArchivo(null);
-    if (archivoRef.current) archivoRef.current.value = "";
   }
 
-  async function alElegirArchivo(elegida: File | null): Promise<void> {
+  async function alElegirArchivo(elegida: File): Promise<void> {
     // Una comparación a medio decidir es de la foto anterior: la de la IA se
     // descarta y queda la que ya estaba agregada.
     if (comparacion) onConfirmar(null, [comparacion.despues.ruta]);
@@ -186,7 +184,6 @@ export function SelectorDeFoto({
     setAgregada(null);
     setErrorArchivo(null);
     setArchivo(elegida);
-    if (!elegida) return;
 
     // Achicada en el celular (ver `src/lib/achicar-foto.ts`): la del archivo
     // queda también para «Mejorar imagen con IA».
@@ -198,7 +195,6 @@ export function SelectorDeFoto({
         "La foto pesa más de 5 MB y no se pudo achicar. Probá con otra, o sacale una captura de pantalla y subí esa.",
       );
       setArchivo(null);
-      if (archivoRef.current) archivoRef.current.value = "";
       return;
     }
     setArchivo(foto);
@@ -224,21 +220,20 @@ export function SelectorDeFoto({
   return (
     <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
       {disponibles > 0 ? (
-        <Campo
-          htmlFor="fotoNueva"
-          etiqueta="Agregar una foto"
-          ayuda={`Podés agregar ${disponibles} más. JPG, PNG, WEBP o AVIF. Se encuadra en cuadrado, con la luz levantada y el fondo emparejado.`}
-        >
-          <CampoArchivo
-            name="fotoNueva"
-            ref={archivoRef}
+        <div className="space-y-1.5">
+          <ElegirFoto
+            variante="secundario"
             form={SIN_FORMULARIO}
             disabled={generando || achicando}
-            onChange={(evento) =>
-              void alElegirArchivo(evento.target.files?.[0] ?? null)
-            }
+            onElegir={([elegida]) => {
+              if (elegida) void alElegirArchivo(elegida);
+            }}
           />
-        </Campo>
+          <p className="text-xs text-slate-500">
+            Podés agregar {disponibles} más. JPG, PNG, WEBP o AVIF. Se encuadra
+            en cuadrado, con la luz levantada y el fondo emparejado.
+          </p>
+        </div>
       ) : (
         !ofreceIA &&
         !comparacion && (
@@ -257,7 +252,7 @@ export function SelectorDeFoto({
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={previa}
-                alt={`Vista previa de ${archivo.name}`}
+                alt="Vista previa de la foto"
                 className="size-full object-contain"
               />
             )}
@@ -279,7 +274,7 @@ export function SelectorDeFoto({
         <div className="space-y-2 border-t border-slate-200 pt-4">
           <p className="flex items-center gap-1.5 text-sm text-emerald-700">
             <IconoTildeCirculo className="size-4 shrink-0" />
-            Se agregó <span className="truncate font-medium">{archivo?.name}</span>
+            Se agregó la foto
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Boton

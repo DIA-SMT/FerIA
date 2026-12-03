@@ -11,13 +11,17 @@ import {
 } from "@/actions/borradores";
 import { eliminarProducto } from "@/actions/productos";
 import { Alerta } from "@/components/ui/alerta";
-import { Boton, estilosBoton } from "@/components/ui/boton";
+import { Boton } from "@/components/ui/boton";
 import { BotonConfirmar } from "@/components/ui/boton-confirmar";
 import { AreaTexto, Entrada } from "@/components/ui/campo";
+import { ElegirFoto } from "@/components/ui/elegir-foto";
 import { IconoEtiqueta } from "@/components/ui/iconos";
 import { achicarFoto, MAXIMO_AL_SUBIR_BYTES } from "@/lib/achicar-foto";
-import { borradorCompleto, MAXIMO_BORRADORES } from "@/lib/borradores";
-import { cn } from "@/lib/cn";
+import {
+  borradorCompleto,
+  MAXIMO_BORRADORES,
+  nombreDelArchivo,
+} from "@/lib/borradores";
 
 /*
   La pantalla de borradores: subir varias fotos de una vez —cada una se
@@ -72,7 +76,6 @@ export function SubirVariasFotos({
   conMigue: boolean;
 }) {
   const router = useRouter();
-  const entrada = useRef<HTMLInputElement>(null);
   const [progreso, setProgreso] = useState<{
     hechas: number;
     total: number;
@@ -98,11 +101,18 @@ export function SubirVariasFotos({
     // que ya subieron aparecen abajo mientras siguen las demás.
     setProgreso({ hechas: 0, total: tanda.length });
     for (const [indice, elegida] of tanda.entries()) {
+      // Cuál falló: por el nombre del archivo si dice algo, y si no
+      // («image.jpg» de la cámara, «IMG_2041.jpg»), por el orden.
+      const cual = nombreDelArchivo(elegida.name)
+        ? elegida.name
+        : tanda.length > 1
+          ? `La foto ${indice + 1}`
+          : "La foto";
       const archivo = await achicarFoto(elegida);
       if (archivo.size > MAXIMO_AL_SUBIR_BYTES) {
         setAvisos((actuales) => [
           ...actuales,
-          `${elegida.name}: pesa más de 5 MB y no se pudo achicar, no se subió.`,
+          `${cual}: pesa más de 5 MB y no se pudo achicar, no se subió.`,
         ]);
         setProgreso({ hechas: indice + 1, total: tanda.length });
         continue;
@@ -114,16 +124,12 @@ export function SubirVariasFotos({
         mensaje: "No se pudo subir.",
       }));
       if (!resultado.ok) {
-        setAvisos((actuales) => [
-          ...actuales,
-          `${elegida.name}: ${resultado.mensaje}`,
-        ]);
+        setAvisos((actuales) => [...actuales, `${cual}: ${resultado.mensaje}`]);
       }
       setProgreso({ hechas: indice + 1, total: tanda.length });
       router.refresh();
     }
     setProgreso(null);
-    if (entrada.current) entrada.current.value = "";
   }
 
   const subiendo = progreso !== null;
@@ -144,29 +150,18 @@ export function SubirVariasFotos({
       </p>
 
       {lugares > 0 && (
-        <label
-          className={cn(
-            estilosBoton("primario"),
-            "mt-4 cursor-pointer",
-            subiendo && "pointer-events-none opacity-60",
-          )}
-        >
-          {subiendo
-            ? `Subiendo ${Math.min(progreso.hechas + 1, progreso.total)} de ${progreso.total}…`
-            : "Elegir fotos"}
-          <input
-            ref={entrada}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
-            multiple
-            disabled={subiendo}
-            className="sr-only"
-            onChange={(evento) =>
-              void subir(Array.from(evento.target.files ?? []))
-            }
-          />
-        </label>
+        <ElegirFoto
+          varias
+          disabled={subiendo}
+          onElegir={(archivos) => void subir(archivos)}
+          className="mt-4"
+        />
       )}
+
+      <p role="status" className="empty:hidden mt-3 text-sm text-slate-600">
+        {subiendo &&
+          `Subiendo ${Math.min(progreso.hechas + 1, progreso.total)} de ${progreso.total}…`}
+      </p>
 
       {avisos.length > 0 && (
         <Alerta tipo="advertencia" className="mt-4">
