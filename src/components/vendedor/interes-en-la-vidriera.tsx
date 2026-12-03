@@ -1,13 +1,12 @@
+import { IconoChevronAbajo, IconoGrafico } from "@/components/ui/iconos";
 import {
   Tarjeta,
   TarjetaCuerpo,
   TarjetaEncabezado,
 } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
 import { formatearFecha } from "@/lib/format";
-import {
-  DIAS_PARA_LA_DEVOLUCION,
-  type ResumenDeInteres,
-} from "@/lib/interes";
+import { DIAS_PARA_LA_DEVOLUCION, type ResumenDeInteres } from "@/lib/interes";
 
 /** Cuántos productos consultados se listan antes de cortar. */
 const PRODUCTOS_EN_LA_LISTA = 8;
@@ -24,57 +23,76 @@ const PRODUCTOS_EN_LA_LISTA = 8;
  *   · Pasado el mes, los números del último mes y nada más que los suyos.
  */
 /**
+ * La pastilla gris de arriba de «Mi stand»: chica y sin borde. `rounded-2xl`
+ * y no `rounded-full`: en un renglón se ve igual de redonda, y si en el
+ * celular el texto baja a dos, queda prolija en vez de un óvalo.
+ */
+const PASTILLA =
+  "inline-flex max-w-full items-center gap-1.5 rounded-2xl bg-slate-100 px-3 py-1 text-xs text-slate-600";
+
+/**
  * La versión de una línea, para arriba de «Mi stand».
  *
- * Ahí el protagonista es el stand, así que el contador no puede ocupar una
- * tarjeta entera: antes del mes es un renglón, y después un renglón con los
- * dos números que se despliega para mostrar el detalle completo.
+ * Ahí el protagonista es el stand, así que el contador es una pastilla
+ * (pedido del 3/12/2026: el renglón con recuadro pesaba demasiado). Antes del
+ * mes dice cuándo llega el primer resumen, y que no se guarda quién entra;
+ * después, los dos números, y al tocarla se despliega el detalle.
  */
 export function LineaDeInteres({ resumen }: { resumen: ResumenDeInteres }) {
   if (resumen.diasQueFaltan > 0) {
     return (
-      <p className="rounded-xl bg-superficie px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
-        <span className="font-medium text-slate-900">
-          Estamos contando cuánto miran tu vidriera.
-        </span>{" "}
-        {resumen.fechaDeLaDevolucion
-          ? `Tu primer resumen: ${formatearFecha(resumen.fechaDeLaDevolucion)}.`
-          : `Faltan ${resumen.diasQueFaltan} días para el primer resumen.`}{" "}
-        No guardamos quién entra.
+      <p className={PASTILLA}>
+        <IconoGrafico className="size-3.5 shrink-0 text-slate-400" />
+        <span>
+          {resumen.fechaDeLaDevolucion
+            ? `Primer resumen de visitas: ${formatearFecha(resumen.fechaDeLaDevolucion)}`
+            : `Primer resumen de visitas en ${resumen.diasQueFaltan} días`}
+          <span className="text-slate-400"> · sin guardar quién entra</span>
+        </span>
       </p>
     );
   }
 
   const consultas =
     resumen.consultasDelStand +
-    resumen.productos.reduce((total, producto) => total + producto.consultas, 0);
+    resumen.productos.reduce(
+      (total, producto) => total + producto.consultas,
+      0,
+    );
 
   return (
-    <details className="group rounded-xl bg-superficie text-sm ring-1 ring-slate-200">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-slate-600 [&::-webkit-details-marker]:hidden">
+    <details className="group">
+      <summary
+        className={cn(
+          PASTILLA,
+          "cursor-pointer list-none transition-colors hover:bg-slate-200/70 [&::-webkit-details-marker]:hidden",
+        )}
+      >
+        <IconoGrafico className="size-3.5 shrink-0 text-slate-400" />
         <span>
+          Últimos {DIAS_PARA_LA_DEVOLUCION} días:{" "}
           <span className="font-medium text-slate-900">
-            Últimos {DIAS_PARA_LA_DEVOLUCION} días:
+            {resumen.aperturas} {resumen.aperturas === 1 ? "visita" : "visitas"}
           </span>{" "}
-          {resumen.aperturas} {resumen.aperturas === 1 ? "visita" : "visitas"}{" "}
-          · {consultas} {consultas === 1 ? "consulta" : "consultas"} por
-          WhatsApp
+          ·{" "}
+          <span className="font-medium text-slate-900">
+            {consultas} {consultas === 1 ? "consulta" : "consultas"}
+          </span>
         </span>
-        <span className="font-medium text-municipal-600 group-open:hidden">
-          Ver detalle
-        </span>
-        <span className="hidden font-medium text-municipal-600 group-open:inline">
-          Ocultar
-        </span>
+        <IconoChevronAbajo className="size-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t border-slate-100 p-1">
+      <div className="mt-2">
         <InteresEnLaVidriera resumen={resumen} />
       </div>
     </details>
   );
 }
 
-export function InteresEnLaVidriera({ resumen }: { resumen: ResumenDeInteres }) {
+export function InteresEnLaVidriera({
+  resumen,
+}: {
+  resumen: ResumenDeInteres;
+}) {
   if (resumen.diasQueFaltan > 0) {
     return (
       <Tarjeta>
@@ -177,8 +195,8 @@ export function InteresEnLaVidriera({ resumen }: { resumen: ResumenDeInteres }) 
             {sinConsultas === 1
               ? "Hay 1 producto que no recibió ninguna consulta en el mes."
               : `Hay ${sinConsultas} productos que no recibieron ninguna consulta en el mes.`}{" "}
-            Puede ser que no interesen, o que estén al final de la vidriera:
-            los podés subir con «Ordenar catálogo», en tu stand.
+            Puede ser que no interesen, o que estén al final de la vidriera: los
+            podés subir con «Ordenar catálogo», en tu stand.
           </p>
         )}
 

@@ -345,25 +345,10 @@ export default async function PaginaMiStand({
         />
       )}
 
+      {/* Sin un texto de presentación arriba (pedido del 3/12/2026): el lápiz
+          y la cámara de cada parte se explican solos, y la recorrida lo
+          cuenta. «Ver mi stand» está en el encabezado. */}
       <div className="mb-5 space-y-3">
-        <p className="text-sm text-slate-600" data-recorrido="mi-stand-intro">
-          <span className="font-medium text-slate-900">
-            {pendientes > 0
-              ? "Así va a quedar tu stand."
-              : "Así te ven los vecinos."}
-          </span>{" "}
-          Tocá el lápiz o la cámara para cambiar cualquier parte.{" "}
-          {/* En pantallas anchas el enlace está arriba, en el encabezado. */}
-          <Link
-            href={`/stands/${vendedor.slug}`}
-            target="_blank"
-            data-recorrido="ver-mi-stand-movil"
-            className="font-medium text-municipal-600 hover:text-municipal-700 sm:hidden"
-          >
-            Ver mi stand público
-          </Link>
-        </p>
-
         {(pendientes > 0 || rechazados > 0) && (
           <Alerta tipo={rechazados > 0 ? "advertencia" : "info"}>
             {pendientes > 0 &&

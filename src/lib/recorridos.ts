@@ -123,7 +123,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
           "Este cartel te dice si tu alta está **pendiente**, **aprobada** —tu stand está publicado— o **rechazada**.",
       },
       {
-        objetivo: ["ver-mi-stand", "ver-mi-stand-movil"],
+        objetivo: "ver-mi-stand",
         alta: "con",
         titulo: "Ver mi stand",
         texto:
@@ -153,7 +153,6 @@ export const RECORRIDOS: readonly Recorrido[] = [
     final: { texto: "Cargar un producto", href: "/mi-stand/productos/nuevo" },
     pasos: [
       {
-        objetivo: "mi-stand-intro",
         titulo: "Tu stand, como lo ven los vecinos",
         texto:
           "Esta es tu vidriera. Cada parte tiene un **lápiz** o una **cámara** para cambiarla ahí mismo.",

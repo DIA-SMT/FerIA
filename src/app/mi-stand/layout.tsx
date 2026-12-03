@@ -128,9 +128,10 @@ export default async function LayoutMiStand({
                     href={`/stands/${vendedor.slug}`}
                     target="_blank"
                     data-recorrido="ver-mi-stand"
-                    className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:inline-flex"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                   >
-                    Ver mi stand
+                    {/* En el celular, sólo el ícono, como «Salir». */}
+                    <span className="sr-only sm:not-sr-only">Ver mi stand</span>
                     <IconoEnlaceExterno className="size-4" />
                   </Link>
                 )}
