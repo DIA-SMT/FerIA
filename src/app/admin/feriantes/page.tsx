@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/tabla";
 import { buscarFeriantes } from "@/lib/busqueda-feriantes";
 import { cn } from "@/lib/cn";
+import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { PADRON_SIN_RECLAMAR, SOLICITUD_PENDIENTE } from "@/lib/feriantes";
 import { formatearFecha, formatearNumero } from "@/lib/format";
@@ -100,18 +101,23 @@ export default async function PaginaFeriantes({
   /*
     Cada filtro cuenta lo mismo que el número que lo resume en el tablero.
 
-    «Aprobados» son todos los aprobados, padrón incluido: son fichas publicadas
-    y el tablero las cuenta. «Pendientes» son las solicitudes, con la misma
-    definición que el tablero y el contador del menú. El padrón sin reclamar
-    tiene su propio filtro porque «sin titular» es otra cosa que el estado.
+    «Aprobados» son los activos: aprobados que ya entraron con su cuenta, los
+    mismos que se ven en el sitio (`FERIANTES_VISIBLES`) y que el tablero
+    cuenta como «Feriantes activos». Antes entraba el padrón entero y los
+    pocos que de verdad usan la plataforma quedaban perdidos entre cientos de
+    fichas sin dueño (pedido del 3/12/2026). «Pendientes» son las solicitudes,
+    con la misma definición que el tablero y el contador del menú. El padrón
+    sin reclamar tiene su propio filtro, y «Todos» sigue mostrando todo.
   */
   const porEstado: Prisma.VendedorWhereInput = verPadron
     ? PADRON_SIN_RECLAMAR
     : estado === "PENDIENTE"
       ? SOLICITUD_PENDIENTE
-      : estado
-        ? { estado }
-        : {};
+      : estado === "APROBADO"
+        ? FERIANTES_VISIBLES
+        : estado
+          ? { estado }
+          : {};
   const where: Prisma.VendedorWhereInput = {
     AND: [
       porEstado,
@@ -259,9 +265,11 @@ export default async function PaginaFeriantes({
                   ? "No hay fichas del padrón esperando que las reclamen."
                   : estado === "PENDIENTE"
                     ? "No hay solicitudes esperando revisión."
-                    : estado
-                      ? "No hay feriantes con ese estado."
-                      : "Todavía no se registró ningún emprendimiento."
+                    : estado === "APROBADO"
+                      ? "Todavía no entró ningún feriante aprobado con su cuenta."
+                      : estado
+                        ? "No hay feriantes con ese estado."
+                        : "Todavía no se registró ningún emprendimiento."
           }
         />
       ) : (

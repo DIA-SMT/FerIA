@@ -121,7 +121,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   ),
   funcion(
     "estadisticas",
-    "Los números generales de la plataforma: feriantes por estado y aprobados por rubro, fichas del padrón sin reclamar, feriantes con cuenta, aprobados sin productos, productos publicados, ferias activas, fechas que se ven y no terminaron, y stands asignados.",
+    "Los números generales de la plataforma: feriantes por estado y aprobados por rubro, feriantes activos (aprobados que ya entraron), fichas del padrón sin reclamar, feriantes con cuenta, aprobados sin productos, productos publicados, ferias activas, fechas que se ven y no terminaron, y stands asignados.",
   ),
   funcion(
     "buscar_productos",

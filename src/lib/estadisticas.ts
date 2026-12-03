@@ -1,5 +1,5 @@
 import { calcularPermisos, EDICIONES_CON_OBLIGACION } from "@/lib/canon";
-import { edicionesVigentes } from "@/lib/consultas";
+import { edicionesVigentes, FERIANTES_VISIBLES } from "@/lib/consultas";
 import { sumarImportes } from "@/lib/dinero";
 import { prisma } from "@/lib/db";
 import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
@@ -26,7 +26,9 @@ export async function obtenerEstadisticas() {
     prisma.feria.count({ where: { activa: true } }),
     // Sólo las que presentó alguien: el padrón importado no son solicitudes.
     prisma.vendedor.count({ where: SOLICITUD_PENDIENTE }),
-    prisma.vendedor.count({ where: { estado: "APROBADO" } }),
+    // Los activos: aprobados que ya entraron. El padrón sin reclamar no se
+    // ve en el sitio, así que no es «publicado en el market».
+    prisma.vendedor.count({ where: FERIANTES_VISIBLES }),
     prisma.vendedor.groupBy({
       by: ["rubro"],
       where: { estado: "APROBADO" },

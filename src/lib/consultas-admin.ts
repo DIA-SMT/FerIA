@@ -1,7 +1,7 @@
 import type { Prisma, Rubro } from "@prisma/client";
 
 import { buscarFeriantes, normalizar, puntuar } from "@/lib/busqueda-feriantes";
-import { etapaDeEdicion } from "@/lib/consultas";
+import { etapaDeEdicion, FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { situacionDeFecha } from "@/lib/fechas-de-feria";
 import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
@@ -879,6 +879,7 @@ export async function estadisticasAdmin() {
     porRubro,
     padron,
     conCuenta,
+    activos,
     sinProductos,
     productos,
     ferias,
@@ -895,6 +896,7 @@ export async function estadisticasAdmin() {
       where: { origen: "FERIA_DIGITAL", usuarioId: null },
     }),
     prisma.vendedor.count({ where: { usuarioId: { not: null } } }),
+    prisma.vendedor.count({ where: FERIANTES_VISIBLES }),
     prisma.vendedor.count({
       where: { estado: "APROBADO", productos: { none: { publicado: true } } },
     }),
@@ -922,6 +924,10 @@ export async function estadisticasAdmin() {
     ),
     fichasDelPadronSinReclamar: padron,
     feriantesConCuenta: conCuenta,
+    // El número de «Feriantes activos» del tablero y del filtro «Aprobados».
+    feriantesActivos: activos,
+    notaActivos:
+      "Activos: aprobados que ya entraron con su cuenta; son los que se ven en el sitio y los que muestra el filtro «Aprobados» de Feriantes. En «feriantesPorEstado», Aprobado incluye además el padrón sin reclamar.",
     aprobadosSinProductosPublicados: sinProductos,
     notaProductos:
       "Cuenta productos publicados (ya aprobados por la Dirección): los que esperan revisión no cuentan.",
