@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
+import { after } from "next/server";
 
 import { EncabezadoPagina } from "@/components/admin/encabezado-pagina";
 import { FiltrosRevisiones } from "@/components/admin/filtros-revisiones";
@@ -8,8 +9,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoEnlaceExterno, IconoTildeCirculo } from "@/components/ui/iconos";
+import { hayIAConfigurada } from "@/lib/ai";
 import { prisma } from "@/lib/db";
 import { tipoDelCambio } from "@/lib/revision";
+import { modoDeRevision, revisarLosQueFaltan } from "@/lib/revision-con-migue";
 import { requerirAdmin } from "@/lib/session";
 import {
   esTipoDeCambio,
@@ -23,10 +26,12 @@ export const metadata = { title: "Revisiones" };
 /**
  * Todo lo que los feriantes cambiaron en su stand y espera aprobación.
  *
- * Nada se publica sin pasar por acá (ver `src/lib/revision.ts`): la portada,
- * el logo, el nombre, la descripción, el contacto y cada producto. Los cambios
- * van agrupados por feriante, del que espera hace más tiempo al más nuevo, y
- * cada uno muestra lo que se ve hoy al lado de lo propuesto.
+ * Antes lo mira Migue (ver `src/lib/revision-con-migue.ts`): lo que tiene que
+ * ver con el emprendimiento lo publica él y va a «Publicados por Migue»; acá
+ * queda lo que pidió que mire una persona, con su motivo, y lo que nunca mira
+ * él: el nombre y el contacto. Los cambios van agrupados por feriante, del que
+ * espera hace más tiempo al más nuevo, y cada uno muestra lo que se ve hoy al
+ * lado de lo propuesto.
  *
  * Se filtra por tipo de cambio y por feria. La feria es la de las
  * postulaciones aceptadas del feriante —donde está habilitado—, así cada
@@ -39,6 +44,21 @@ export default async function PaginaRevisiones({
 }) {
   await requerirAdmin();
   const parametros = await searchParams;
+
+  // Lo que quedó sin mirar (de antes, o porque falló) lo mira ahora, después
+  // de mostrar la página.
+  const conMigue = modoDeRevision() !== "apagada" && hayIAConfigurada();
+  if (conMigue) after(() => revisarLosQueFaltan());
+  const publicaMigue = conMigue && modoDeRevision() === "publicar";
+  const publicadosPorMigue = publicaMigue
+    ? await prisma.cambioDelStand.count({
+        where: {
+          aprobadoPorMigue: true,
+          estado: "APROBADO",
+          revisadoEn: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+        },
+      })
+    : 0;
 
   const ferias = await prisma.feria.findMany({
     where: { activa: true },
@@ -71,6 +91,8 @@ export default async function PaginaRevisiones({
       seccion: true,
       datos: true,
       actualizadoEn: true,
+      veredictoMigue: true,
+      motivoMigue: true,
       producto: {
         select: {
           tipo: true,
@@ -147,7 +169,24 @@ export default async function PaginaRevisiones({
     <>
       <EncabezadoPagina
         titulo="Revisiones"
-        descripcion="Lo que los feriantes cambiaron en su stand. Nada se publica hasta que lo aprobás; si lo rechazás, el feriante ve el motivo y lo puede corregir."
+        descripcion={
+          publicaMigue
+            ? "Lo que los feriantes cambiaron en su stand y Migue no publicó solo: lo que pidió que mires y lo que revisa siempre una persona (el nombre y el contacto). Si lo rechazás, el feriante ve el motivo y lo puede corregir."
+            : "Lo que los feriantes cambiaron en su stand. Nada se publica hasta que lo aprobás; si lo rechazás, el feriante ve el motivo y lo puede corregir."
+        }
+        acciones={
+          publicaMigue ? (
+            <Link
+              href="/admin/revisiones/migue"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-superficie px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-municipal-300 hover:text-municipal-700"
+            >
+              Publicados por Migue
+              <Badge tono="verde" tamanio="sm">
+                {publicadosPorMigue} en 7 días
+              </Badge>
+            </Link>
+          ) : undefined
+        }
       />
 
       <div data-recorrido="admin-revisiones-filtros">

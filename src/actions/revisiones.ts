@@ -10,7 +10,8 @@ import {
   estadoDesdeZod,
   type EstadoFormulario,
 } from "@/lib/form";
-import { aprobarCambio, rechazarCambio } from "@/lib/revision";
+import { refrescarLoRevisado as refrescar } from "@/lib/refrescar-revision";
+import { aprobarCambio, bajarCambio, rechazarCambio } from "@/lib/revision";
 import { requerirAdmin } from "@/lib/session";
 
 /*
@@ -18,17 +19,6 @@ import { requerirAdmin } from "@/lib/session";
   La lógica vive en `src/lib/revision.ts`; acá sólo se exige el rol, se valida
   la entrada y se refresca lo que cambió.
 */
-
-function refrescar(slugs: string[]): void {
-  revalidatePath("/admin/revisiones");
-  revalidatePath("/admin", "layout");
-  revalidatePath("/mi-stand");
-  revalidatePath("/stands");
-  revalidatePath("/");
-  // Una propuesta de Modo Feria aprobada aparece en sus páginas.
-  revalidatePath("/modo-feria", "layout");
-  for (const slug of slugs) revalidatePath(`/stands/${slug}`);
-}
 
 const aprobarSchema = z.object({ cambioId: z.string().min(1) });
 
@@ -76,5 +66,33 @@ export async function rechazarCambioDelStand(
 
     refrescar(resultado.slugs);
     return estadoDeExito("Rechazado: el feriante va a ver el motivo.");
+  });
+}
+
+/** Bajar algo que publicó Migue: lleva motivo, como un rechazo. */
+const bajarSchema = z.object({
+  cambioId: z.string().min(1),
+  motivoRechazo: rechazarSchema.shape.motivoRechazo,
+});
+
+export async function bajarCambioDeMigue(
+  _estado: EstadoFormulario,
+  datos: FormData,
+): Promise<EstadoFormulario> {
+  return ejecutarAccion(async () => {
+    const sesion = await requerirAdmin();
+    const entrada = bajarSchema.safeParse(Object.fromEntries(datos));
+    if (!entrada.success) return estadoDesdeZod(entrada.error);
+
+    const resultado = await bajarCambio(
+      entrada.data.cambioId,
+      sesion.id,
+      entrada.data.motivoRechazo,
+    );
+    if (!resultado.ok) return estadoDeError(resultado.mensaje);
+
+    refrescar(resultado.slugs);
+    revalidatePath("/admin/revisiones/migue");
+    return estadoDeExito("Bajado: el feriante va a ver el motivo.");
   });
 }

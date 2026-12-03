@@ -328,6 +328,12 @@ model Vendedor {
   motivoRechazo String?
   revisadoEn    DateTime?
 
+  /// Hasta cuándo lo que cambia en su stand lo aprueba una persona aunque
+  /// Migue lo vea bien. Se pone cuando la Dirección le baja algo que Migue
+  /// había publicado solo (`bajarCambio` en `src/lib/revision.ts`), para que
+  /// no vuelva a salir solo.
+  revisionPorPersonaHasta DateTime?
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
@@ -562,10 +568,10 @@ model Producto {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  items          ItemPedido[]
-  interes        InteresProducto[]
-  cambios        CambioDelStand[]
-  fichasDeCostos FichaDeCostos[]
+  items              ItemPedido[]
+  interes            InteresProducto[]
+  cambios            CambioDelStand[]
+  fichasDeCostos     FichaDeCostos[]
   ventas             Venta[]
   movimientosDeStock MovimientoStock[]
 
@@ -869,13 +875,27 @@ enum EstadoRevision {
   RECHAZADO
 }
 
+/// Lo que dijo Migue al mirar un cambio antes que la Dirección.
+enum VeredictoMigue {
+  /// Tiene que ver con el emprendimiento: se publica solo (salvo que la
+  /// revisión con Migue esté en modo «marcar»).
+  BIEN
+  /// Queda para que lo mire una persona, con el motivo.
+  MIRAR
+}
+
 /// Un cambio que un feriante propuso para su stand y espera la revisión de la
 /// administración.
 ///
-/// Nada de lo que el feriante cambia se publica solo: mientras el cambio está
-/// pendiente, el vecino sigue viendo la última versión aprobada, y el feriante
-/// ve la suya con el cartel «En revisión». Al aprobarse se copia a `Vendedor` o
-/// a `Producto`; al rechazarse queda con el motivo para que lo corrija.
+/// Mientras el cambio está pendiente, el vecino sigue viendo la última versión
+/// aprobada, y el feriante ve la suya con el cartel «En revisión». Al aprobarse
+/// se copia a `Vendedor` o a `Producto`; al rechazarse queda con el motivo
+/// para que lo corrija.
+///
+/// Primero lo mira Migue (`src/lib/revision-con-migue.ts`): lo que tiene que
+/// ver con el emprendimiento lo aprueba él y queda en «Publicados por Migue»,
+/// donde la Dirección lo puede bajar; lo demás queda pendiente con su motivo.
+/// El nombre y el contacto los revisa siempre una persona.
 ///
 /// Hay a lo sumo uno PENDIENTE por sección (y por producto): volver a editar
 /// la misma parte reemplaza la propuesta en vez de apilar otra. La forma de
@@ -903,10 +923,20 @@ model CambioDelStand {
   revisadoPorId String?        @db.Uuid
   revisadoPor   Usuario?       @relation(fields: [revisadoPorId], references: [id], onDelete: SetNull)
 
+  /// Lo que dijo Migue de esta versión del cambio. Vuelve a null cuando el
+  /// feriante lo edita, para que lo mire de nuevo.
+  veredictoMigue     VeredictoMigue?
+  motivoMigue        String?
+  revisadoPorMigueEn DateTime?
+  /// Lo aprobó Migue solo, sin una persona: es lo que lista «Publicados por
+  /// Migue».
+  aprobadoPorMigue   Boolean         @default(false)
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
   @@index([estado, creadoEn])
+  @@index([aprobadoPorMigue, revisadoEn])
   @@index([vendedorId])
   @@index([productoId])
   @@index([propuestaId])

@@ -1,4 +1,9 @@
-import type { Rubro, SeccionDelStand, TipoDeOferta } from "@prisma/client";
+import type {
+  Rubro,
+  SeccionDelStand,
+  TipoDeOferta,
+  VeredictoMigue,
+} from "@prisma/client";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
@@ -45,6 +50,9 @@ export interface CambioParaRevisar {
   seccion: SeccionDelStand;
   datos: unknown;
   actualizadoEn: Date;
+  /** Lo que dijo Migue, si ya lo miró (ver `src/lib/revision-con-migue.ts`). */
+  veredictoMigue?: VeredictoMigue | null;
+  motivoMigue?: string | null;
 }
 
 const TITULOS: Record<SeccionDelStand, string> = {
@@ -350,6 +358,44 @@ function Detalle({
   }
 }
 
+/**
+ * Lo que dijo Migue de un cambio que quedó para una persona: por qué pide que
+ * lo miren, o que lo ve bien (pasa cuando no publica solo: a ese feriante le
+ * bajaron algo hace poco, o la revisión con Migue está en «marcar»). Sin
+ * veredicto no dice nada: o no lo mira Migue, o todavía no lo miró.
+ */
+export function NotaDeMigue({
+  veredicto,
+  motivo,
+}: {
+  veredicto: VeredictoMigue;
+  motivo: string | null;
+}) {
+  const bien = veredicto === "BIEN";
+  return (
+    <p
+      className={cn(
+        "flex items-start gap-2.5 rounded-lg px-3 py-2 text-sm",
+        bien ? "bg-emerald-50 text-emerald-900" : "bg-acento-50 text-acento-900",
+      )}
+    >
+      <Image
+        src="/migue-cara.webp"
+        alt=""
+        width={24}
+        height={24}
+        className="mt-px size-6 shrink-0 rounded-full"
+      />
+      <span>
+        <span className="font-semibold">
+          {bien ? "Migue lo ve bien" : "Migue pide que lo mires"}
+        </span>
+        {motivo && <>: {motivo}</>}
+      </span>
+    </p>
+  );
+}
+
 /** Un cambio pendiente, con lo que hay, lo propuesto y los botones. */
 export function RevisionDeCambio({
   cambio,
@@ -389,6 +435,9 @@ export function RevisionDeCambio({
           </span>
         </div>
       </header>
+      {cambio.veredictoMigue && (
+        <NotaDeMigue veredicto={cambio.veredictoMigue} motivo={cambio.motivoMigue ?? null} />
+      )}
       <Detalle cambio={cambio} stand={stand} producto={producto} propuesta={propuesta} />
       <div className="border-t border-slate-100 pt-3">
         <AccionesRevision cambioId={cambio.id} emprendimiento={stand.emprendimiento} />

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 */
 type Fila = Record<string, unknown>;
 
-const { base, tabla, eliminar } = vi.hoisted(() => {
+const { base, tabla, eliminar, pedirRevisionDeMigue } = vi.hoisted(() => {
   const base = {
     cambios: [] as Fila[],
     vendedores: [] as Fila[],
@@ -39,8 +39,20 @@ const { base, tabla, eliminar } = vi.hoisted(() => {
     };
   }
 
+  // Las fechas pueden venir como Date o, después de una copia, como texto.
+  const instante = (valor: unknown) => new Date(valor as string).getTime();
+
   function coincide(fila: Fila, where: Fila): boolean {
     return Object.entries(where).every(([campo, valor]) => {
+      if (valor instanceof Date) {
+        return fila[campo] != null && instante(fila[campo]) === valor.getTime();
+      }
+      if (valor && typeof valor === "object" && "gt" in (valor as Fila)) {
+        return (
+          fila[campo] != null &&
+          instante(fila[campo]) > instante((valor as { gt: unknown }).gt)
+        );
+      }
       if (valor && typeof valor === "object" && "in" in (valor as Fila)) {
         return (valor as { in: unknown[] }).in.includes(fila[campo]);
       }
@@ -87,7 +99,12 @@ const { base, tabla, eliminar } = vi.hoisted(() => {
       update: ({ where, data }: { where: Fila; data: Fila }) =>
         perezosa(() => {
           const fila = base[nombre].find((f) => coincide(f, where));
-          if (!fila) throw new Error(`no existe en ${nombre}`);
+          // Como Prisma: P2025 si no hay fila con esas condiciones.
+          if (!fila) {
+            throw Object.assign(new Error(`no existe en ${nombre}`), {
+              code: "P2025",
+            });
+          }
           Object.assign(fila, data);
           return fila;
         }),
@@ -102,7 +119,9 @@ const { base, tabla, eliminar } = vi.hoisted(() => {
 
   const eliminar = vi.fn(async (_ruta: string) => undefined);
 
-  return { base, tabla, eliminar };
+  const pedirRevisionDeMigue = vi.fn((_cambioId: string) => undefined);
+
+  return { base, tabla, eliminar, pedirRevisionDeMigue };
 });
 
 vi.mock("@/lib/db", () => ({
@@ -111,20 +130,32 @@ vi.mock("@/lib/db", () => ({
     vendedor: tabla("vendedores"),
     producto: tabla("productos"),
     propuestaSelloPropio: tabla("propuestas"),
-    $transaction: (operaciones: PromiseLike<unknown>[]) =>
-      Promise.all(operaciones),
+    // Todo o nada, como la base: si una falla, se deshacen las otras.
+    $transaction: async (operaciones: PromiseLike<unknown>[]) => {
+      const antes = structuredClone(base);
+      try {
+        return await Promise.all(operaciones);
+      } catch (error) {
+        Object.assign(base, antes);
+        throw error;
+      }
+    },
   },
 }));
 
 vi.mock("@/lib/storage", () => ({ almacenamiento: { eliminar } }));
+vi.mock("@/lib/revision-con-migue", () => ({ pedirRevisionDeMigue }));
 
 import {
   aprobarCambio,
+  bajarCambio,
+  DIAS_CON_REVISION_POR_PERSONA,
   descartarCambio,
   productoDelDueno,
   proponerCambio,
   propuestaDelDueno,
   rechazarCambio,
+  sigueALaVista,
   standDelDueno,
   tipoDelCambio,
 } from "@/lib/revision";
@@ -156,6 +187,7 @@ beforeEach(() => {
   base.productos = [];
   base.propuestas = [];
   eliminar.mockClear();
+  pedirRevisionDeMigue.mockClear();
 });
 
 describe("proponer un cambio", () => {
@@ -210,6 +242,35 @@ describe("proponer un cambio", () => {
       motivoRechazo: null,
       datos: { descripcion: "Bien." },
     });
+  });
+
+  it("le pide a Migue que lo mire, y otra versión borra lo que dijo de la anterior", async () => {
+    await proponerCambio({
+      vendedorId: "v1",
+      seccion: "DESCRIPCION",
+      datos: { descripcion: "Una." },
+    });
+    const id = base.cambios[0]!.id as string;
+    expect(pedirRevisionDeMigue).toHaveBeenLastCalledWith(id);
+
+    Object.assign(base.cambios[0]!, {
+      veredictoMigue: "MIRAR",
+      motivoMigue: "Tiene un teléfono.",
+      revisadoPorMigueEn: new Date(),
+    });
+    await proponerCambio({
+      vendedorId: "v1",
+      seccion: "DESCRIPCION",
+      datos: { descripcion: "Otra." },
+    });
+    expect(base.cambios[0]).toMatchObject({
+      veredictoMigue: null,
+      motivoMigue: null,
+      revisadoPorMigueEn: null,
+      aprobadoPorMigue: false,
+    });
+    expect(pedirRevisionDeMigue).toHaveBeenCalledTimes(2);
+    expect(pedirRevisionDeMigue).toHaveBeenLastCalledWith(id);
   });
 });
 
@@ -662,5 +723,262 @@ describe("las propuestas de Modo Feria", () => {
       "propuesta-nueva",
     );
     expect(tipoDelCambio("SELLO_PROPIO", EDITADA)).toBe("propuesta");
+  });
+});
+
+describe("lo que aprueba Migue", () => {
+  const VERSION = new Date("2026-12-02T18:00:00.000Z");
+
+  function productoNuevo() {
+    base.productos.push({
+      id: "p1",
+      vendedorId: "v1",
+      nombre: "Alfajores",
+      imagenes: ["productos/a.webp"],
+      publicado: false,
+    });
+    base.cambios.push({
+      id: "c-p1",
+      vendedorId: "v1",
+      seccion: "PRODUCTO",
+      productoId: "p1",
+      propuestaId: null,
+      datos: { nuevo: true },
+      estado: "PENDIENTE",
+      actualizadoEn: VERSION,
+    });
+  }
+
+  it("lo publica sin una persona, y queda marcado como suyo", async () => {
+    productoNuevo();
+    const resultado = await aprobarCambio("c-p1", null, {
+      porMigue: true,
+      version: VERSION,
+    });
+    expect(resultado.ok).toBe(true);
+    expect(base.productos[0]!.publicado).toBe(true);
+    expect(base.cambios[0]).toMatchObject({
+      estado: "APROBADO",
+      aprobadoPorMigue: true,
+      revisadoPorId: null,
+    });
+  });
+
+  it("si el feriante lo cambió mientras Migue lo miraba, no publica nada", async () => {
+    base.cambios.push({
+      id: "c-portada",
+      vendedorId: "v1",
+      seccion: "PORTADA",
+      productoId: null,
+      propuestaId: null,
+      datos: { imagenPortada: "vendedores/nueva.webp" },
+      estado: "PENDIENTE",
+      actualizadoEn: new Date("2026-12-02T18:00:05.000Z"),
+    });
+    const resultado = await aprobarCambio("c-portada", null, {
+      porMigue: true,
+      version: VERSION,
+    });
+    expect(resultado.ok).toBe(false);
+    expect(base.vendedores[0]!.imagenPortada).toBe(
+      "vendedores/portada-vieja.webp",
+    );
+    expect(base.cambios[0]!.estado).toBe("PENDIENTE");
+    expect(borradas()).toEqual([]);
+  });
+
+  it("una persona lo aprueba como siempre, sin la marca de Migue", async () => {
+    productoNuevo();
+    await aprobarCambio("c-p1", "admin");
+    expect(base.cambios[0]).toMatchObject({
+      estado: "APROBADO",
+      aprobadoPorMigue: false,
+      revisadoPorId: "admin",
+    });
+  });
+});
+
+describe("bajar lo que publicó Migue", () => {
+  const PUBLICADO = new Date("2026-12-02T18:00:00.000Z");
+  const AHORA = new Date("2026-12-03T12:00:00.000Z");
+
+  function productoDeMigue() {
+    base.productos.push({
+      id: "p1",
+      vendedorId: "v1",
+      nombre: "Selfie",
+      imagenes: ["productos/a.webp"],
+      publicado: true,
+    });
+    base.cambios.push({
+      id: "c1",
+      vendedorId: "v1",
+      seccion: "PRODUCTO",
+      productoId: "p1",
+      propuestaId: null,
+      datos: {
+        nombre: "Selfie",
+        descripcion: null,
+        imagenes: ["productos/a.webp"],
+        stock: null,
+        destacado: false,
+      },
+      estado: "APROBADO",
+      aprobadoPorMigue: true,
+      revisadoEn: PUBLICADO,
+    });
+  }
+
+  it("el producto deja de verse y el feriante lo ve rechazado, para corregirlo", async () => {
+    productoDeMigue();
+    const resultado = await bajarCambio(
+      "c1",
+      "admin",
+      "La foto no muestra un producto.",
+      AHORA,
+    );
+    expect(resultado).toEqual({ ok: true, slugs: ["dulces-de-la-abuela"] });
+    expect(base.productos[0]!.publicado).toBe(false);
+    // Queda como un alta rechazada: lo corrige en su fila y lo vuelve a mandar.
+    expect(base.cambios[0]).toMatchObject({
+      estado: "RECHAZADO",
+      motivoRechazo: "La foto no muestra un producto.",
+      revisadoPorId: "admin",
+      datos: { nuevo: true },
+    });
+    // Sus fotos quedan: son las del producto.
+    expect(borradas()).toEqual([]);
+  });
+
+  it("y por un tiempo lo suyo lo aprueba una persona", async () => {
+    productoDeMigue();
+    await bajarCambio("c1", "admin", "La foto no muestra un producto.", AHORA);
+    expect(base.vendedores[0]!.revisionPorPersonaHasta).toEqual(
+      new Date(
+        AHORA.getTime() + DIAS_CON_REVISION_POR_PERSONA * 24 * 60 * 60 * 1000,
+      ),
+    );
+  });
+
+  it("la portada se saca y se borra la foto", async () => {
+    base.vendedores[0]!.imagenPortada = "vendedores/meme.webp";
+    base.cambios.push({
+      id: "c2",
+      vendedorId: "v1",
+      seccion: "PORTADA",
+      productoId: null,
+      propuestaId: null,
+      datos: { imagenPortada: "vendedores/meme.webp" },
+      estado: "APROBADO",
+      aprobadoPorMigue: true,
+      revisadoEn: PUBLICADO,
+    });
+    const resultado = await bajarCambio("c2", "admin", "Es un meme.", AHORA);
+    expect(resultado.ok).toBe(true);
+    expect(base.vendedores[0]!.imagenPortada).toBeNull();
+    expect(borradas()).toEqual(["vendedores/meme.webp"]);
+  });
+
+  it("no baja lo que aprobó una persona", async () => {
+    base.cambios.push({
+      id: "h1",
+      vendedorId: "v1",
+      seccion: "DESCRIPCION",
+      productoId: null,
+      propuestaId: null,
+      datos: { descripcion: "La de antes." },
+      estado: "APROBADO",
+      aprobadoPorMigue: false,
+      revisadoEn: PUBLICADO,
+    });
+    expect((await bajarCambio("h1", "admin", "No va.", AHORA)).ok).toBe(false);
+    expect(base.vendedores[0]!.descripcion).toBe("La de antes.");
+  });
+
+  it("ni lo que ya no se ve porque el feriante lo cambió después", async () => {
+    // La portada de Migue era otra: hoy se ve la vieja.
+    base.cambios.push({
+      id: "c3",
+      vendedorId: "v1",
+      seccion: "PORTADA",
+      productoId: null,
+      propuestaId: null,
+      datos: { imagenPortada: "vendedores/otra.webp" },
+      estado: "APROBADO",
+      aprobadoPorMigue: true,
+      revisadoEn: PUBLICADO,
+    });
+    expect((await bajarCambio("c3", "admin", "No va.", AHORA)).ok).toBe(false);
+    expect(base.vendedores[0]!.imagenPortada).toBe(
+      "vendedores/portada-vieja.webp",
+    );
+
+    // Del producto se aprobó otra versión después de la de Migue.
+    productoDeMigue();
+    base.cambios.push({
+      id: "c4",
+      vendedorId: "v1",
+      seccion: "PRODUCTO",
+      productoId: "p1",
+      propuestaId: null,
+      datos: {
+        nombre: "Alfajores",
+        imagenes: [],
+        stock: null,
+        destacado: false,
+      },
+      estado: "APROBADO",
+      aprobadoPorMigue: false,
+      revisadoEn: new Date("2026-12-02T20:00:00.000Z"),
+    });
+    expect((await bajarCambio("c1", "admin", "No va.", AHORA)).ok).toBe(false);
+    expect(base.productos[0]!.publicado).toBe(true);
+    expect(base.vendedores[0]!.revisionPorPersonaHasta).toBeUndefined();
+  });
+});
+
+describe("si lo que aprobó un cambio sigue a la vista", () => {
+  const publicado = {
+    imagenPortada: "vendedores/p.webp",
+    logo: null,
+    descripcion: "Hola.",
+  };
+
+  it("la portada, el logo y la descripción, si son los mismos", () => {
+    const cambio = (seccion: "PORTADA" | "DESCRIPCION", datos: unknown) => ({
+      seccion,
+      datos,
+      vendedor: publicado,
+      producto: null,
+      propuesta: null,
+    });
+    expect(
+      sigueALaVista(
+        cambio("PORTADA", { imagenPortada: "vendedores/p.webp" }),
+        false,
+      ),
+    ).toBe(true);
+    expect(
+      sigueALaVista(
+        cambio("PORTADA", { imagenPortada: "vendedores/q.webp" }),
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      sigueALaVista(cambio("DESCRIPCION", { descripcion: "Hola." }), false),
+    ).toBe(true);
+  });
+
+  it("un producto, si está publicado y no se aprobó otra versión", () => {
+    const cambio = (publicadoAhora: boolean) => ({
+      seccion: "PRODUCTO" as const,
+      datos: { nuevo: true },
+      vendedor: publicado,
+      producto: { publicado: publicadoAhora },
+      propuesta: null,
+    });
+    expect(sigueALaVista(cambio(true), false)).toBe(true);
+    expect(sigueALaVista(cambio(true), true)).toBe(false);
+    expect(sigueALaVista(cambio(false), false)).toBe(false);
   });
 });

@@ -139,8 +139,9 @@ export default async function PaginaEditarProducto({
           />
         )}
         <p className="mt-3 text-sm text-slate-600">
-          Lo que cambies pasa por la revisión de la Dirección de Relaciones
-          Institucionales antes de publicarse. La cantidad, el precio
+          Lo que cambies se revisa antes de publicarse: si tiene que ver con
+          tu emprendimiento, en general sale en unos minutos. La cantidad, el
+          precio
           {carta ? ", la sección" : ""} y «Marcar sin stock» se aplican en el
           momento.
         </p>

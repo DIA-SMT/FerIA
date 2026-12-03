@@ -8,6 +8,7 @@ import type {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { pedirRevisionDeMigue } from "@/lib/revision-con-migue";
 import { generarSlugUnico } from "@/lib/slug";
 import { almacenamiento } from "@/lib/storage";
 import type { TipoDeCambio } from "@/lib/tipos-de-cambio";
@@ -15,10 +16,15 @@ import type { TipoDeCambio } from "@/lib/tipos-de-cambio";
 /*
   Revisión de los cambios del stand.
 
-  Todo lo que el feriante cambia en su stand pasa por la administración antes
-  de publicarse: la portada, el logo, el nombre y el rubro, la descripción, el
-  contacto y cada producto. Mientras tanto el vecino ve la última versión
-  aprobada y el feriante ve la suya con el cartel «En revisión».
+  Todo lo que el feriante cambia en su stand se revisa antes de publicarse: la
+  portada, el logo, el nombre y el rubro, la descripción, el contacto y cada
+  producto. Mientras tanto el vecino ve la última versión aprobada y el
+  feriante ve la suya con el cartel «En revisión».
+
+  Primero lo mira Migue (`revision-con-migue.ts`, pedido del 2/12/2026): lo
+  que tiene que ver con el emprendimiento lo aprueba él, y la Dirección lo ve
+  en «Publicados por Migue», donde lo puede bajar (`bajarCambio`). Lo demás
+  espera a una persona, con lo que Migue vio.
 
   Lo propuesto vive en `CambioDelStand.datos` y recién al aprobarse se copia a
   `Vendedor` o a `Producto`. Un producto nuevo es la excepción: nace como fila
@@ -245,12 +251,14 @@ export async function proponerCambio<S extends SeccionDelStand>({
   });
 
   if (!anterior) {
-    await prisma.cambioDelStand.create({
+    const nuevo = await prisma.cambioDelStand.create({
       data: { vendedorId, seccion, productoId, propuestaId, datos: json },
     });
+    pedirRevisionDeMigue(nuevo.id);
     return;
   }
 
+  // Es otra versión: lo que Migue dijo de la anterior ya no vale.
   await prisma.cambioDelStand.update({
     where: { id: anterior.id },
     data: {
@@ -259,6 +267,10 @@ export async function proponerCambio<S extends SeccionDelStand>({
       motivoRechazo: null,
       revisadoEn: null,
       revisadoPorId: null,
+      veredictoMigue: null,
+      motivoMigue: null,
+      revisadoPorMigueEn: null,
+      aprobadoPorMigue: false,
     },
   });
 
@@ -268,6 +280,7 @@ export async function proponerCambio<S extends SeccionDelStand>({
     ...imagenesDelCambio(seccion, json),
     ...(await imagenesPublicadas(anterior)),
   ]);
+  pedirRevisionDeMigue(anterior.id);
 }
 
 /**
@@ -319,12 +332,33 @@ export type ResultadoRevision =
   | { ok: false; mensaje: string };
 
 /**
+ * Prisma no encontró la fila que tenía que actualizar (P2025): con las
+ * condiciones de `where`, alguien la cambió antes.
+ */
+function noEncontrada(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2025"
+  );
+}
+
+/**
  * Aprueba un cambio: lo copia a lo publicado y lo marca como aprobado. Devuelve
  * las direcciones de stand que hay que refrescar (dos si cambió el nombre).
+ *
+ * Lo aprueba una persona (`revisadoPorId`) o Migue (`porMigue`, sin persona).
+ * Migue pasa `version`, el `actualizadoEn` de lo que miró: si el feriante lo
+ * cambió mientras tanto, no se aprueba nada y se vuelve a mirar.
  */
 export async function aprobarCambio(
   cambioId: string,
-  revisadoPorId: string,
+  revisadoPorId: string | null,
+  {
+    porMigue = false,
+    version,
+  }: { porMigue?: boolean; version?: Date } = {},
 ): Promise<ResultadoRevision> {
   const cambio = await prisma.cambioDelStand.findUnique({
     where: { id: cambioId },
@@ -334,17 +368,46 @@ export async function aprobarCambio(
     return { ok: false, mensaje: "Ese cambio ya fue revisado o no existe." };
   }
 
-  const vendedor = cambio.vendedor;
+  // Con la condición de que siga pendiente (y en la versión que se miró), dos
+  // aprobaciones a la vez no se pisan: la segunda no encuentra la fila.
   const marca = prisma.cambioDelStand.update({
-    where: { id: cambio.id },
+    where: {
+      id: cambio.id,
+      estado: "PENDIENTE",
+      ...(version ? { actualizadoEn: version } : {}),
+    },
     data: {
       estado: "APROBADO",
       revisadoEn: new Date(),
       revisadoPorId,
       motivoRechazo: null,
+      aprobadoPorMigue: porMigue,
     },
   });
 
+  try {
+    return await aplicar(cambio, marca);
+  } catch (error) {
+    if (noEncontrada(error)) {
+      return {
+        ok: false,
+        mensaje: "Ese cambio cambió mientras se revisaba. Volvé a mirarlo.",
+      };
+    }
+    throw error;
+  }
+}
+
+/** Copia el cambio a lo publicado, en la misma transacción que la marca. */
+async function aplicar(
+  cambio: CambioDelStand & {
+    vendedor: Prisma.VendedorGetPayload<object>;
+    producto: Prisma.ProductoGetPayload<object> | null;
+    propuesta: Prisma.PropuestaSelloPropioGetPayload<object> | null;
+  },
+  marca: Prisma.PrismaPromise<unknown>,
+): Promise<ResultadoRevision> {
+  const vendedor = cambio.vendedor;
   let aBorrar: string[] = [];
   let slug = vendedor.slug;
 
@@ -510,6 +573,174 @@ export async function rechazarCambio(
     await imagenesPublicadas(cambio),
   );
   return { ok: true, slugs: [cambio.vendedor.slug] };
+}
+
+/** Lo que hace falta de lo publicado para saber si un cambio sigue a la vista. */
+export interface CambioConLoPublicado {
+  seccion: SeccionDelStand;
+  datos: unknown;
+  vendedor: {
+    imagenPortada: string | null;
+    logo: string | null;
+    descripcion: string | null;
+  };
+  producto: { publicado: boolean } | null;
+  propuesta: { publicada: boolean } | null;
+}
+
+/**
+ * Si lo que aprobó este cambio es lo que se ve hoy. `hayUnoPosterior`: se
+ * aprobó otro cambio del mismo producto o propuesta después de este, así que
+ * lo que se ve ya es ese.
+ */
+export function sigueALaVista(
+  cambio: CambioConLoPublicado,
+  hayUnoPosterior: boolean,
+): boolean {
+  switch (cambio.seccion) {
+    case "PORTADA":
+      return (
+        cambio.vendedor.imagenPortada ===
+        leerDatos("PORTADA", cambio.datos).imagenPortada
+      );
+    case "LOGO":
+      return cambio.vendedor.logo === leerDatos("LOGO", cambio.datos).logo;
+    case "DESCRIPCION":
+      return (
+        cambio.vendedor.descripcion ===
+        leerDatos("DESCRIPCION", cambio.datos).descripcion
+      );
+    case "PRODUCTO":
+      return Boolean(cambio.producto?.publicado) && !hayUnoPosterior;
+    case "SELLO_PROPIO":
+      return Boolean(cambio.propuesta?.publicada) && !hayUnoPosterior;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Cuántos días lo del feriante pasa por una persona después de que le bajan
+ * algo que Migue había publicado.
+ */
+export const DIAS_CON_REVISION_POR_PERSONA = 30;
+
+/**
+ * Baja algo que Migue publicó solo y no tenía que salir.
+ *
+ * Lo de antes no vuelve —sus fotos se borraron al aprobar—, así que el
+ * producto o la propuesta quedan sin publicar, como un alta rechazada que el
+ * feriante corrige y vuelve a mandar; la portada, el logo o la descripción
+ * quedan vacíos, y la foto bajada se borra. El feriante ve el motivo como el
+ * de cualquier rechazo. Y por un tiempo lo suyo lo aprueba una persona aunque
+ * Migue lo vea bien (`Vendedor.revisionPorPersonaHasta`): si no, volvería a
+ * mandarlo igual y Migue lo volvería a publicar.
+ */
+export async function bajarCambio(
+  cambioId: string,
+  revisadoPorId: string,
+  motivoRechazo: string,
+  ahora = new Date(),
+): Promise<ResultadoRevision> {
+  const cambio = await prisma.cambioDelStand.findUnique({
+    where: { id: cambioId },
+    include: { vendedor: true, producto: true, propuesta: true },
+  });
+  if (!cambio || cambio.estado !== "APROBADO" || !cambio.aprobadoPorMigue) {
+    return {
+      ok: false,
+      mensaje: "Eso ya no está entre lo que publicó Migue.",
+    };
+  }
+
+  const hayUnoPosterior =
+    (cambio.seccion === "PRODUCTO" || cambio.seccion === "SELLO_PROPIO") &&
+    (await prisma.cambioDelStand.count({
+      where: {
+        seccion: cambio.seccion,
+        productoId: cambio.productoId,
+        propuestaId: cambio.propuestaId,
+        estado: "APROBADO",
+        revisadoEn: { gt: cambio.revisadoEn ?? ahora },
+      },
+    })) > 0;
+  if (!sigueALaVista(cambio, hayUnoPosterior)) {
+    return {
+      ok: false,
+      mensaje: "Eso ya no se ve: el feriante lo cambió después.",
+    };
+  }
+
+  const vendedor = cambio.vendedor;
+  const delVendedor: Prisma.VendedorUpdateInput = {
+    revisionPorPersonaHasta: new Date(
+      ahora.getTime() + DIAS_CON_REVISION_POR_PERSONA * 24 * 60 * 60 * 1000,
+    ),
+  };
+  const operaciones: Prisma.PrismaPromise<unknown>[] = [];
+  // Un producto o una propuesta bajados quedan como un alta: sin publicar,
+  // con lo que tienen en su fila, para que el feriante lo corrija ahí.
+  let datos: Prisma.InputJsonValue | undefined;
+  let aBorrar: string[] = [];
+
+  switch (cambio.seccion) {
+    case "PORTADA":
+      delVendedor.imagenPortada = null;
+      aBorrar = [vendedor.imagenPortada ?? ""];
+      break;
+    case "LOGO":
+      delVendedor.logo = null;
+      aBorrar = [vendedor.logo ?? ""];
+      break;
+    case "DESCRIPCION":
+      delVendedor.descripcion = null;
+      break;
+    case "PRODUCTO":
+      operaciones.push(
+        prisma.producto.update({
+          where: { id: cambio.productoId ?? "" },
+          data: { publicado: false },
+        }),
+      );
+      datos = { nuevo: true };
+      break;
+    case "SELLO_PROPIO":
+      operaciones.push(
+        prisma.propuestaSelloPropio.update({
+          where: { id: cambio.propuestaId ?? "" },
+          data: { publicada: false },
+        }),
+      );
+      datos = { nueva: true };
+      break;
+    default:
+      return { ok: false, mensaje: "Eso no lo publica Migue." };
+  }
+
+  try {
+    await prisma.$transaction([
+      prisma.cambioDelStand.update({
+        where: { id: cambio.id, estado: "APROBADO" },
+        data: {
+          estado: "RECHAZADO",
+          motivoRechazo,
+          revisadoEn: ahora,
+          revisadoPorId,
+          ...(datos ? { datos } : {}),
+        },
+      }),
+      prisma.vendedor.update({ where: { id: vendedor.id }, data: delVendedor }),
+      ...operaciones,
+    ]);
+  } catch (error) {
+    if (noEncontrada(error)) {
+      return { ok: false, mensaje: "Eso ya lo bajó otra persona." };
+    }
+    throw error;
+  }
+
+  await borrar(aBorrar);
+  return { ok: true, slugs: [vendedor.slug] };
 }
 
 // ---------------------------------------------------------------------------
