@@ -133,14 +133,34 @@ export const viewport: Viewport = {
  * no, se sigue el del teléfono o la computadora, también cuando lo cambia con
  * la página abierta. Va en línea y sin dependencias porque tiene que correr
  * antes que cualquier script de la página.
+ *
+ * El tema elegido viaja en los enlaces del sitio que abren otra pestaña
+ * (pedido del 4/12/2026): «Ver mi stand» desde Mi stand, los stands desde el
+ * panel. La pestaña nueva no siempre comparte el `localStorage` —el sitio
+ * agregado al inicio del iPhone abre esos enlaces en Safari, que guarda
+ * aparte—, y sin esto el feriante que estaba de noche caía en una página
+ * blanca. Al tocar el enlace se le suma `?tema=`, sólo si hay uno elegido con
+ * el botón (si no, las dos pestañas siguen al teléfono y ya coinciden); el
+ * enlace queda como estaba, así que «copiar enlace» no lo lleva. La página que
+ * lo recibe lo guarda y lo saca de la dirección, para que no viaje si se
+ * comparte.
  */
 const SCRIPT_TEMA = `(function(){try{
-var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)");
-function elegido(){try{return localStorage.getItem("tema")}catch(e){return null}}
+var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),traido=null;
+function valido(t){return t==="oscuro"||t==="claro"}
+function elegido(){var t=null;try{t=localStorage.getItem("tema")}catch(e){}return valido(t)?t:traido}
 function aplicar(){var t=elegido(),o=t?t==="oscuro":m.matches;
 d.classList.toggle("dark",o);d.style.colorScheme=o?"dark":"light";}
+try{var u=new URL(location.href),q=u.searchParams.get("tema");
+if(q!==null){if(valido(q)){traido=q;try{localStorage.setItem("tema",q)}catch(e){}}
+u.searchParams.delete("tema");history.replaceState(history.state,"",u.pathname+u.search+u.hash);}}catch(e){}
 aplicar();
 m.addEventListener("change",function(){if(!elegido())aplicar();});
+function llevar(e){var a=e.target&&e.target.closest&&e.target.closest("a[target=_blank][href]");if(!a)return;
+var t=elegido();if(!t)return;var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;
+var antes=a.getAttribute("href");u.searchParams.set("tema",t);a.href=u.href;
+setTimeout(function(){a.setAttribute("href",antes)},0);}
+document.addEventListener("click",llevar,true);document.addEventListener("auxclick",llevar,true);
 }catch(e){}})();`;
 
 /**
