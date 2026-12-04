@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
-  El tope de «Mejorar imagen con IA»: 5 por día, y el día es el de Tucumán.
+  El tope de «Mejorar imagen con IA»: 10 por día, y el día es el de Tucumán.
   A las 22:00 de allá ya es el día siguiente en UTC, y no por eso se renueva.
 */
 
@@ -44,7 +44,7 @@ describe("cuántas fotos le quedan por mejorar", () => {
 
   it("cuenta sólo las de hoy y del feriante", async () => {
     prisma.fotoMejorada.count.mockResolvedValueOnce(2);
-    expect(await fotosIARestantes("v1", ahora)).toBe(3);
+    expect(await fotosIARestantes("v1", ahora)).toBe(8);
     expect(prisma.fotoMejorada.count).toHaveBeenCalledWith({
       where: {
         vendedorId: "v1",
@@ -54,7 +54,7 @@ describe("cuántas fotos le quedan por mejorar", () => {
   });
 
   it("nunca da menos de cero", async () => {
-    prisma.fotoMejorada.count.mockResolvedValueOnce(7);
+    prisma.fotoMejorada.count.mockResolvedValueOnce(12);
     expect(await fotosIARestantes("v1", ahora)).toBe(0);
   });
 });

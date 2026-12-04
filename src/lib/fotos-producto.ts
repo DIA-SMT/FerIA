@@ -48,8 +48,14 @@ export const ESTADO_VARIANTES_INICIAL: EstadoVariantes = {};
  * las que salieron bien. Era 15 y se bajó a 5 el 25/11/2026: las fotos son
  * más de la mitad del gasto de IA, y con 15 un feriante podía gastar hasta
  * US$ 18 por mes sólo en esto.
+ *
+ * Se subió a 10 el 3/12/2026: con 5, quien cargaba el catálogo de una vez se
+ * quedaba a mitad de camino. En las dos semanas anteriores hubo 32 mejoras
+ * entre 11 feriantes (unos US$ 1,30), y 3 llegaron al tope. El techo por
+ * feriante queda en US$ 0,40 por día; el uso real es una tanda al cargar el
+ * catálogo y después alguna suelta.
  */
-export const FOTOS_IA_POR_DIA = 5;
+export const FOTOS_IA_POR_DIA = 10;
 
 /**
  * Carpeta donde van las fotos de un feriante.
