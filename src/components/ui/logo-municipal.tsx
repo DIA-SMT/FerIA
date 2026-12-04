@@ -54,7 +54,10 @@ export function LogoMunicipal({
     </>
   );
 
-  const clases = cn("flex items-center gap-2.5", className);
+  // `min-w-0`: en un encabezado angosto el nombre se acorta con «…» en vez
+  // de meterse debajo de los botones de al lado (pasaba en «Mi stand» con
+  // la luna del tema, pedido del 3/12/2026).
+  const clases = cn("flex min-w-0 items-center gap-2.5", className);
 
   if (!comoEnlace) {
     return <div className={clases}>{contenido}</div>;

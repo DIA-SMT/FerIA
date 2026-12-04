@@ -94,8 +94,8 @@ export default async function LayoutAdmin({
     >
       <div className="min-h-dvh bg-slate-50">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-superficie">
-          <div className="relative flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-            <div className="flex items-center gap-3">
+          <div className="relative flex h-16 items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
               <MenuAdminMovil entradas={entradas} />
               <LogoMunicipal comoEnlace={false} tamanio="sm" />
               <span className="hidden rounded-md bg-municipal-50 px-2 py-1 text-xs font-semibold text-municipal-700 sm:inline">
