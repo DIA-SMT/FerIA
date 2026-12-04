@@ -4,7 +4,10 @@
  * El precio del producto salió del sistema en `20260814000000_quitar_precio_
  * productos` por decisión de la Dirección de Ferias y Mercados: la plataforma
  * es vidriera, el municipio no interviene en la venta y los términos
- * publicados dicen textualmente «La plataforma no publica precios».
+ * publicados dicen «Por regla general, la plataforma no publica precios». La
+ * excepción es la carta de los gastronómicos que eligen mostrarlos
+ * (`preciosEnLaCarta`, ver `src/lib/carta-del-feriante.ts`), que los términos
+ * nombran desde el 4/12/2026.
  *
  * El pedido de convertir esto en marketplace revierte esa decisión, y eso no
  * lo puede firmar el equipo de desarrollo: cambia la naturaleza jurídica de la

@@ -3,7 +3,8 @@
  * consultarlos todos juntos por WhatsApp (pedido del 4/12/2026).
  *
  * No es un carrito de compras ni un pedido: la plataforma no publica precios
- * ni toma pedidos (ver `src/lib/marketplace.ts`), así que la lista termina en
+ * (salvo la carta de algunos gastronómicos) ni toma pedidos (ver
+ * `src/lib/marketplace.ts`), así que la lista termina en
  * el mismo lugar que el botón «Consultar» de cada producto —un WhatsApp al
  * feriante—, sólo que con varios productos en un mensaje. El carrito de
  * pedidos (`src/components/carrito/`) es otra cosa y sigue apagado.

@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
  */
 
 /** Fecha de la última revisión del texto. Actualizar al editarlo. */
-export const ULTIMA_ACTUALIZACION_TERMINOS = "20 de agosto de 2026";
+export const ULTIMA_ACTUALIZACION_TERMINOS = "4 de diciembre de 2026";
 
 function Seccion({
   titulo,
@@ -48,9 +48,8 @@ export function TerminosContenido() {
       <Seccion titulo="1. Alcance de la plataforma">
         <p>
           Esta plataforma es un servicio de la Municipalidad de San Miguel de
-          Tucumán que difunde las ferias itinerantes organizadas por el municipio
-          y publica el catálogo de las personas habilitadas para participar en
-          ellas.
+          Tucumán que difunde las ferias organizadas por el municipio y publica
+          el catálogo de las personas emprendedoras que participan en ellas.
         </p>
         <p>
           Su función es informativa y de contacto. No es una tienda en línea: no
@@ -71,24 +70,18 @@ export function TerminosContenido() {
             Las fotografías de los productos pueden haber sido editadas o
             recompuestas mediante inteligencia artificial.
           </strong>{" "}
-          En esos casos la imagen debe entenderse como ilustrativa: puede diferir
-          del producto real en fondo, iluminación, encuadre, escenario y
-          terminaciones. Antes de concretar una compra, se recomienda consultar
-          al feriante por las características concretas del producto.
+          La edición está pensada para cambiar el fondo, la iluminación, el
+          encuadre o el escenario, no el producto; aun así, el resultado puede
+          no reflejar con exactitud sus colores, medidas o terminaciones. Por
+          eso la imagen debe entenderse como ilustrativa, y antes de concretar
+          una compra se recomienda consultar al feriante por las características
+          concretas del producto.
         </p>
         <p>
           Las descripciones de los emprendimientos pueden haber sido redactadas
           con asistencia de inteligencia artificial. En todos los casos el texto
           final es revisado y aceptado por la persona feriante, que es
           responsable de su contenido.
-        </p>
-        <p>
-          La presencia del isologo municipal en una imagen identifica a esta
-          plataforma como el medio de publicación.{" "}
-          <strong className="font-semibold text-slate-900">
-            No constituye certificación, control de calidad ni aval del municipio
-            sobre el producto exhibido.
-          </strong>
         </p>
         <p>
           El sitio ofrece además un asistente virtual que responde consultas
@@ -109,12 +102,22 @@ export function TerminosContenido() {
         <p>
           El municipio no garantiza la disponibilidad, el stock, la calidad, la
           aptitud para un fin determinado ni la exactitud de las características
-          publicadas de los productos.
+          publicadas de los productos.{" "}
+          <strong className="font-semibold text-slate-900">
+            Que un emprendimiento aparezca en esta plataforma oficial no implica
+            certificación, control de calidad ni aval del municipio sobre sus
+            productos.
+          </strong>
         </p>
         <p>
-          La plataforma no publica precios. Cualquier valor se acuerda
-          directamente entre las partes por los canales de contacto que cada
-          feriante informa.
+          Por regla general, la plataforma no publica precios. Algunos puestos
+          gastronómicos eligen mostrarlos en la carta de su página: esos precios
+          los carga la persona feriante, que es responsable de ellos, y el
+          municipio no los fija ni los verifica. Lo mismo vale para el total que
+          muestra «Tu lista» cuando todos sus productos tienen precio. Antes de
+          comprar, se recomienda confirmar el precio con el feriante. Cualquier
+          otro valor se acuerda directamente entre las partes por los canales de
+          contacto que cada feriante informa.
         </p>
       </Seccion>
 
@@ -126,11 +129,22 @@ export function TerminosContenido() {
           publicarlos y es responsable de su veracidad, licitud y actualización.
         </p>
         <p>
-          El municipio habilita la participación en las ferias y administra la
-          plataforma, pero no audita cada publicación de forma previa. Puede
-          editar, despublicar o dar de baja contenidos que incumplan estas
-          condiciones, la normativa vigente o las reglas de las ferias
-          municipales.
+          Antes de publicarse, cada cambio de un stand pasa por una revisión que
+          verifica que tenga relación con el emprendimiento. La puede hacer un
+          sistema de inteligencia artificial o una persona del municipio. El
+          sistema sólo puede aprobar: si tiene dudas, decide una persona, y
+          rechazar o dar de baja un contenido lo decide siempre una persona. El
+          nombre, el rubro y los datos de contacto del stand los revisa siempre
+          una persona.{" "}
+          <strong className="font-semibold text-slate-900">
+            Esta revisión no es un control de calidad, de veracidad, de derechos
+            ni de habilitaciones.
+          </strong>
+        </p>
+        <p>
+          El municipio administra la plataforma y puede no publicar, despublicar
+          o dar de baja contenidos que incumplan estas condiciones, la normativa
+          vigente o las reglas de las ferias municipales.
         </p>
       </Seccion>
 
