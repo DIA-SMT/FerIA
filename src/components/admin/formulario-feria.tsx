@@ -101,16 +101,14 @@ export function FormularioFeria({ accion, feria }: PropsFormularioFeria) {
           <Campo
             htmlFor="descripcion"
             etiqueta="Descripción"
-            ayuda="Qué se puede encontrar, cómo es el paseo, para quién está pensada."
+            ayuda="Qué se puede encontrar, cómo es el paseo, para quién está pensada. Si la dejás vacía, la página de la feria no la muestra."
             errores={errores?.descripcion}
-            requerido
           >
             <AreaTexto
               name="descripcion"
               rows={5}
               defaultValue={feria?.descripcion}
               errores={errores?.descripcion}
-              required
             />
           </Campo>
         </TarjetaCuerpo>
@@ -125,16 +123,14 @@ export function FormularioFeria({ accion, feria }: PropsFormularioFeria) {
           <Campo
             htmlFor="direccion"
             etiqueta="Dirección"
-            ayuda="Sin la ciudad ni la provincia: se agregan solas."
+            ayuda="Sin la ciudad ni la provincia: se agregan solas. Si la feria cambia de lugar, dejala vacía y cargá el lugar en cada fecha."
             errores={errores?.direccion}
-            requerido
           >
             <Entrada
               name="direccion"
               defaultValue={feria?.direccion}
               placeholder="Ej. Parque 9 de Julio, Av. Benjamín Aráoz y Av. Soldati"
               errores={errores?.direccion}
-              required
             />
           </Campo>
 

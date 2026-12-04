@@ -16,15 +16,31 @@ import {
   textoOpcional,
 } from "@/lib/validations/comunes";
 
-/** Alta y edición de una feria. */
+/**
+ * Alta y edición de una feria.
+ *
+ * La descripción y la dirección pueden quedar vacías: así están casi todas,
+ * a propósito (sin texto de relleno; la página pública omite la descripción
+ * y sin dirección muestra «Lugar a confirmar»). Cuando eran obligatorias, el
+ * panel no dejaba guardar nada en esas ferias, ni siquiera la portada
+ * (pedido del 4/12/2026). Las columnas no admiten nulo: vacías son «».
+ */
 export const feriaSchema = z
   .object({
     nombre: texto(3, 140, "El nombre"),
-    descripcion: texto(10, 4000, "La descripción"),
+    descripcion: z
+      .string()
+      .trim()
+      .max(4000, "La descripción no puede superar los 4000 caracteres.")
+      .default(""),
     categoria: z.nativeEnum(CategoriaFeria, {
       errorMap: () => ({ message: "Elegí una categoría." }),
     }),
-    direccion: texto(3, 240, "La dirección"),
+    direccion: z
+      .string()
+      .trim()
+      .max(240, "La dirección no puede superar los 240 caracteres.")
+      .default(""),
     latitud: coordenadaOpcional(
       LIMITES_TUCUMAN.latMin,
       LIMITES_TUCUMAN.latMax,

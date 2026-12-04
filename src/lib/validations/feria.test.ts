@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edicionSchema } from "@/lib/validations/feria";
+import { edicionSchema, feriaSchema } from "@/lib/validations/feria";
 
 const base = {
   feriaId: "cmwm4t10p000s6trcn0au3dp0",
@@ -44,5 +44,37 @@ describe("edicionSchema", () => {
     );
     const sin = edicionSchema.safeParse({ ...base, lugar: "   " });
     expect(sin.success && sin.data.lugar).toBe(null);
+  });
+});
+
+describe("feriaSchema", () => {
+  // Lo que manda el formulario del panel: los campos vacíos llegan como «».
+  const feria = {
+    nombre: "Mercado en tu barrio",
+    descripcion: "",
+    categoria: "GASTRONOMIA",
+    direccion: "",
+    latitud: "",
+    longitud: "",
+  };
+
+  it("guarda una feria sin descripción ni dirección (así están casi todas)", () => {
+    const r = feriaSchema.safeParse(feria);
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.descripcion).toBe("");
+    expect(r.success && r.data.direccion).toBe("");
+  });
+
+  it("recorta los espacios y sigue poniendo un tope", () => {
+    const r = feriaSchema.safeParse({
+      ...feria,
+      descripcion: "  Comida de la zona  ",
+      direccion: " Parque 9 de Julio ",
+    });
+    expect(r.success && r.data.descripcion).toBe("Comida de la zona");
+    expect(r.success && r.data.direccion).toBe("Parque 9 de Julio");
+    expect(
+      feriaSchema.safeParse({ ...feria, direccion: "x".repeat(241) }).success,
+    ).toBe(false);
   });
 });
