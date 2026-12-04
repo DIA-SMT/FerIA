@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { ProveedorCarrito } from "@/components/carrito/estado-carrito";
+import { ProveedorLista } from "@/components/lista/estado-lista";
+import { PanelLista } from "@/components/lista/panel-lista";
 import { AsistenteBurbuja } from "@/components/public/asistente-burbuja";
 import { EncabezadoPublico } from "@/components/public/encabezado-publico";
 import { ProveedorAsistente } from "@/components/public/estado-asistente";
@@ -48,7 +50,17 @@ export default function LayoutPublico({ children }: { children: ReactNode }) {
     contenido
   );
 
-  if (!hayPedidos()) return conAsistente;
+  // Sin pedidos, lo que junta productos es «Tu lista», que termina en una
+  // consulta por WhatsApp (ver `src/lib/lista.ts`). Con pedidos, el carrito:
+  // las dos juntas serían dos bolsas para lo mismo.
+  if (!hayPedidos()) {
+    return (
+      <ProveedorLista>
+        {conAsistente}
+        <PanelLista />
+      </ProveedorLista>
+    );
+  }
 
   return <ProveedorCarrito>{conAsistente}</ProveedorCarrito>;
 }

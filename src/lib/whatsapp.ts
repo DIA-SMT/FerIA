@@ -131,6 +131,28 @@ export function mensajeConsultaProducto(
   return `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por "${conEleccion(producto, eleccion)}".`;
 }
 
+/**
+ * Mensaje para consultar por todo lo de «Tu lista» (ver `src/lib/lista.ts`):
+ * un renglón por producto, con cuántos y lo que eligió.
+ */
+export function mensajeConsultaLista(
+  emprendimiento: string,
+  lineas: ReadonlyArray<{
+    nombre: string;
+    eleccion: string | null;
+    cantidad: number;
+  }>,
+): string {
+  const renglones = lineas.map(
+    ({ nombre, eleccion, cantidad }) =>
+      `• ${cantidad} × ${conEleccion(nombre, eleccion)}`,
+  );
+  return [
+    `¡Hola ${emprendimiento}! Los vi en las Ferias Municipales de San Miguel de Tucumán y quería consultar por:`,
+    ...renglones,
+  ].join("\n");
+}
+
 /*
  * Casos probados de `normalizarWhatsapp`. Va como comentario y no como test
  * porque todavía no hay corredor de tests en el repo; cuando lo haya, esta

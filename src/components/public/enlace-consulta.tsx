@@ -2,12 +2,19 @@
 
 import type { ReactNode } from "react";
 
-/** Qué se está consultando. Uno u otro, nunca los dos. */
-export type EventoDeConsulta = { producto: string } | { stand: string };
+/**
+ * Qué se está consultando: un producto, el stand en general o los productos
+ * de «Tu lista» (ver `src/lib/lista.ts`), cada uno una consulta. Una sola de
+ * las tres.
+ */
+export type EventoDeConsulta =
+  { producto: string } | { stand: string } | { productos: string[] };
 
 interface PropsEnlaceConsulta {
   href: string;
   evento: EventoDeConsulta;
+  /** Lo que haga falta además de avisar, como anotar que se consultó. */
+  alConsultar?: () => void;
   className?: string;
   children: ReactNode;
 }
@@ -31,6 +38,7 @@ interface PropsEnlaceConsulta {
 export function EnlaceConsulta({
   href,
   evento,
+  alConsultar,
   className,
   children,
 }: PropsEnlaceConsulta) {
@@ -43,6 +51,7 @@ export function EnlaceConsulta({
     } catch {
       // Un contador roto no es motivo para no dejar consultar.
     }
+    alConsultar?.();
   }
 
   return (

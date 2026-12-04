@@ -269,6 +269,27 @@ export function IconoCarrito(props: PropsIcono) {
   );
 }
 
+/** La bolsa de «Tu lista» (ver `src/lib/lista.ts`). */
+export function IconoBolsa(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M5.5 8h13l-.9 11.1a1.5 1.5 0 01-1.5 1.4H7.9a1.5 1.5 0 01-1.5-1.4L5.5 8z" />
+      <path d="M9 10V7a3 3 0 016 0v3" />
+    </Base>
+  );
+}
+
+/** «Agregar a tu lista»: la bolsa con un más. */
+export function IconoBolsaMas(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M5.5 8h13l-.9 11.1a1.5 1.5 0 01-1.5 1.4H7.9a1.5 1.5 0 01-1.5-1.4L5.5 8z" />
+      <path d="M9 10V7a3 3 0 016 0v3" />
+      <path d="M12 12.5v5M9.5 15h5" />
+    </Base>
+  );
+}
+
 export function IconoLapiz(props: PropsIcono) {
   return (
     <Base {...props}>

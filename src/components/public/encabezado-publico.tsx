@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { cerrarSesion } from "@/actions/auth";
 import { IndicadorCarrito } from "@/components/carrito/indicador-carrito";
+import { IndicadorLista } from "@/components/lista/indicador-lista";
 import { MenuModoFeria } from "@/components/public/menu-modo-feria";
 import { MenuMovil } from "@/components/public/menu-movil";
 import { estilosBoton } from "@/components/ui/boton";
@@ -56,7 +57,9 @@ export async function EncabezadoPublico() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-superficie/95 backdrop-blur">
-      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      {/* `gap-2` en el celular: con la bolsa de «Tu lista» a la derecha, el
+          nombre del municipio no entraba entero. */}
+      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <LogoMunicipal />
 
         <nav className="hidden items-center gap-1 lg:flex">
@@ -72,12 +75,13 @@ export async function EncabezadoPublico() {
           <MenuModoFeria opciones={MODO_FERIA} />
         </nav>
 
-        {/* El carrito queda afuera del menú móvil y visible siempre que tenga
-            algo: es el único control del encabezado que cambia solo, y
-            esconderlo detrás de un menú hace que nadie se entere. */}
+        {/* El carrito —o «Tu lista», sin pedidos— queda afuera del menú móvil
+            y visible siempre que tenga algo: es el único control del
+            encabezado que cambia solo, y esconderlo detrás de un menú hace que
+            nadie se entere. */}
         <div className="flex items-center gap-1">
           <SelectorTema />
-          {hayPedidos() && <IndicadorCarrito />}
+          {hayPedidos() ? <IndicadorCarrito /> : <IndicadorLista />}
           <div className="hidden lg:block">{acciones}</div>
           <MenuMovil
             enlaces={[

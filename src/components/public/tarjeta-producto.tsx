@@ -67,7 +67,12 @@ export function TarjetaProducto({
   const servicio = producto.tipo === "SERVICIO";
 
   return (
-    <article className="@container flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-slate-300 hover:shadow-[var(--shadow-tarjeta-hover)]">
+    <article
+      data-producto={producto.id}
+      // `relative`: la bolsa de «Tu lista» va en la esquina de la foto (ver
+      // `BotonAgregarALista`).
+      className="@container relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-sm transition-[box-shadow,border-color] duration-200 hover:border-slate-300 hover:shadow-[var(--shadow-tarjeta-hover)]"
+    >
       <div className="relative">
         <CarruselDeFotos
           imagenes={producto.imagenes}
@@ -134,6 +139,7 @@ export function TarjetaProducto({
           stand={stand}
           whatsapp={whatsapp}
           pedidos={marketplace.pedidos}
+          precios={marketplace.precios}
           texto={
             servicio
               ? "Consultar por este servicio"
@@ -168,7 +174,10 @@ export function FilaDeCarta({
   const muestraPrecio = marketplace.precios && producto.precio !== null;
 
   return (
-    <article className={cn("flex gap-4 py-4", !quedan && "opacity-70")}>
+    <article
+      data-producto={producto.id}
+      className={cn("flex gap-4 py-4", !quedan && "opacity-70")}
+    >
       <CarruselDeFotos
         imagenes={producto.imagenes}
         alt={producto.nombre}
@@ -180,7 +189,9 @@ export function FilaDeCarta({
         className="aspect-square w-24 shrink-0 rounded-xl ring-1 ring-slate-200 sm:w-28"
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* `@container`: la bolsa de «Tu lista» se queda sin texto si no entra
+          al lado de «Consultar» (ver `BotonAgregarALista`). */}
+      <div className="@container flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           <h4 className="font-semibold text-slate-900">
             <EnlaceAFicha id={producto.id}>{producto.nombre}</EnlaceAFicha>
@@ -205,6 +216,7 @@ export function FilaDeCarta({
               stand={stand}
               whatsapp={whatsapp}
               pedidos={marketplace.pedidos}
+              precios={marketplace.precios}
               texto="Consultar"
             />
           ) : (

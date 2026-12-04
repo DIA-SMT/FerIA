@@ -4,6 +4,7 @@ import {
   registrarConsultaDeProducto,
   registrarConsultaDeStand,
 } from "@/lib/interes";
+import { MAXIMO_DE_LINEAS } from "@/lib/lista";
 import { esVisitaDeUnaPersona } from "@/lib/visitas";
 
 /**
@@ -44,6 +45,21 @@ export async function POST(peticion: NextRequest): Promise<NextResponse> {
   const producto = identificador(evento.producto);
   if (producto) {
     await registrarConsultaDeProducto(producto);
+    return listo;
+  }
+
+  // «Consultar todo por WhatsApp» de «Tu lista»: cada producto cuenta como
+  // una consulta, igual que si se lo hubiera consultado solo. Una lista no
+  // pasa de `MAXIMO_DE_LINEAS` productos, así que más que eso no viene de
+  // ella. De a uno y no todos juntos: no hay apuro, el beacon no espera.
+  if (Array.isArray(evento.productos)) {
+    const productos = new Set(
+      evento.productos
+        .map(identificador)
+        .filter((id): id is string => id !== null)
+        .slice(0, MAXIMO_DE_LINEAS),
+    );
+    for (const id of productos) await registrarConsultaDeProducto(id);
     return listo;
   }
 

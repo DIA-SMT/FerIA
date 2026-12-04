@@ -286,8 +286,31 @@
   }
 }
 
+/* «Tu lista» (ver `panel-lista.tsx`): entra desde la derecha, donde está
+   el ícono de la bolsa, y se va por el mismo lado. */
+.dialogo-lateral {
+  transform: translateX(100%);
+  transition:
+    transform 0.2s var(--ease-irse),
+    overlay 0.2s allow-discrete,
+    display 0.2s allow-discrete;
+}
+
+.dialogo-lateral[open] {
+  transform: none;
+  transition-duration: 0.3s;
+  transition-timing-function: var(--ease-aparecer);
+}
+
+@starting-style {
+  .dialogo-lateral[open] {
+    transform: translateX(100%);
+  }
+}
+
 .dialogo-modal::backdrop,
-.dialogo-fundido::backdrop {
+.dialogo-fundido::backdrop,
+.dialogo-lateral::backdrop {
   opacity: 0;
   transition:
     opacity 0.15s var(--ease-irse),
@@ -296,7 +319,8 @@
 }
 
 .dialogo-modal[open]::backdrop,
-.dialogo-fundido[open]::backdrop {
+.dialogo-fundido[open]::backdrop,
+.dialogo-lateral[open]::backdrop {
   opacity: 1;
   transition-duration: 0.25s;
   transition-timing-function: var(--ease-aparecer);
@@ -304,7 +328,8 @@
 
 @starting-style {
   .dialogo-modal[open]::backdrop,
-  .dialogo-fundido[open]::backdrop {
+  .dialogo-fundido[open]::backdrop,
+  .dialogo-lateral[open]::backdrop {
     opacity: 0;
   }
 }
@@ -523,6 +548,22 @@ details[open]::details-content {
   to {
     opacity: 0;
     transform: translateY(-0.5rem);
+  }
+}
+
+/* El número de la bolsa de «Tu lista» cuando cambia: salta un poco. El
+   viaje de la foto hasta la bolsa y la sacudida de la bolsa van por código
+   (ver `src/components/lista/vuelo.ts`). */
+.animar-salto {
+  animation: salto 0.35s var(--ease-aparecer);
+}
+
+@keyframes salto {
+  from {
+    transform: scale(0.4);
+  }
+  55% {
+    transform: scale(1.25);
   }
 }
 

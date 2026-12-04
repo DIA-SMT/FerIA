@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { useUnidadesDeLaLista } from "@/components/lista/estado-lista";
+import { IndicadorLista } from "@/components/lista/indicador-lista";
 import { ConsultaDelProducto } from "@/components/public/consulta-del-producto";
 import type {
   EstadoMarketplace,
@@ -180,18 +182,28 @@ function Contenido({
   const quedan = hayUnidades(producto);
   const muestraPrecio = marketplace.precios && producto.precio !== null;
   const servicio = producto.tipo === "SERVICIO";
+  // La ficha tapa la bolsa del encabezado: tiene la suya, arriba (ver
+  // `IndicadorLista`), y en la compu el título le deja lugar.
+  const conBolsa = useUnidadesDeLaLista() > 0;
 
   return (
-    <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain md:max-h-[90dvh] md:flex-row md:overflow-hidden">
-      {/* Primero en el orden del foco: es lo que enfoca `showModal()`. */}
-      <button
-        type="button"
-        onClick={cerrarFicha}
-        aria-label="Cerrar"
-        className="absolute top-3 right-3 z-10 hidden size-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none md:flex"
-      >
-        <IconoCerrar className="size-5" />
-      </button>
+    <div
+      data-producto={producto.id}
+      className="relative flex h-full flex-col overflow-y-auto overscroll-contain md:max-h-[90dvh] md:flex-row md:overflow-hidden"
+    >
+      {/* El de cerrar, primero en el orden del foco: es lo que enfoca
+          `showModal()`. La bolsa va después, aunque se vea a su izquierda. */}
+      <div className="absolute top-3 right-3 z-10 hidden flex-row-reverse items-center gap-1 md:flex">
+        <button
+          type="button"
+          onClick={cerrarFicha}
+          aria-label="Cerrar"
+          className="flex size-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-municipal-500 focus-visible:outline-none"
+        >
+          <IconoCerrar className="size-5" />
+        </button>
+        <IndicadorLista />
+      </div>
 
       {/* En el celular la ficha tapa todo el stand: arriba dice de quién es
           y adónde se vuelve. */}
@@ -207,6 +219,7 @@ function Contenido({
         <p className="truncate text-sm font-medium text-slate-700">
           {stand.emprendimiento}
         </p>
+        <IndicadorLista className="ml-auto" />
       </header>
 
       <div className="shrink-0 md:w-[55%] md:p-5">
@@ -219,7 +232,12 @@ function Contenido({
 
       <div className="flex flex-1 flex-col md:relative md:border-l md:border-slate-200">
         <div className="flex flex-1 flex-col md:absolute md:inset-0">
-          <div className="flex-1 space-y-3 px-4 pt-4 pb-2 md:min-h-0 md:overflow-y-auto md:px-6 md:pt-6 md:pr-14">
+          <div
+            className={cn(
+              "flex-1 space-y-3 px-4 pt-4 pb-2 md:min-h-0 md:overflow-y-auto md:px-6 md:pt-6",
+              conBolsa ? "md:pr-28" : "md:pr-14",
+            )}
+          >
             {(servicio || !quedan) && (
               <div className="flex flex-wrap gap-2">
                 {servicio && (
@@ -266,7 +284,7 @@ function Contenido({
           </div>
 
           {/* En el celular queda pegado abajo mientras se scrollea. */}
-          <footer className="sticky bottom-0 space-y-2 border-t border-slate-200 bg-superficie px-4 py-3 md:static md:px-6 md:py-4">
+          <footer className="@container sticky bottom-0 space-y-2 border-t border-slate-200 bg-superficie px-4 py-3 md:static md:px-6 md:py-4">
             {dueno ? (
               <Link
                 href={`/mi-stand/productos/${producto.id}`}
@@ -281,12 +299,14 @@ function Contenido({
                 stand={stand}
                 whatsapp={whatsapp}
                 pedidos={marketplace.pedidos}
+                precios={marketplace.precios}
                 texto={
                   servicio
                     ? "Consultar por este servicio"
                     : "Consultar por este producto"
                 }
                 ancho
+                enLaFicha
               />
             )}
             {(!dueno || dueno.compartibles.includes(producto.id)) && (

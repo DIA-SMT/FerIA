@@ -34,6 +34,13 @@ plataforma, ocurre todos los días, y hoy se tira.
 | Consulta por un producto | clic en «Consultar por este producto» | el **numerador**, por producto |
 | Consulta general del stand | clic en «Consultar» del encabezado | interés sin producto identificado |
 
+Desde el 4/12/2026 el vecino puede juntar varios productos de un feriante en
+«Tu lista» y consultarlos en un solo WhatsApp («Consultar todo por WhatsApp»,
+ver `src/lib/lista.ts`). Ese clic manda `{ productos: [...] }` y **cada
+producto suma una consulta**, igual que si lo hubiera consultado solo: es la
+misma pregunta, hecha de una vez. Agregar a la lista no cuenta; cuenta recién
+la consulta, que es lo que dice que alguien preguntó.
+
 Lo útil no es el conteo suelto, es el cociente:
 
 > De cada 100 personas que abrieron tu vidriera, 7 preguntaron por el pan de
@@ -249,6 +256,7 @@ Implementado el mismo día. Lo que hay que saber para leerlo:
 | Contar y resumir | `src/lib/interes.ts` |
 | Quién cuenta como persona | `src/lib/visitas.ts` y su prueba |
 | El aviso del clic | `src/components/public/enlace-consulta.tsx` → `POST /api/interes` |
+| La consulta de «Tu lista» | `src/components/lista/panel-lista.tsx`, con el mismo enlace |
 | La apertura | `after()` en `/stands/[slug]` |
 | La pantalla del feriante | `src/components/vendedor/interes-en-la-vidriera.tsx` |
 

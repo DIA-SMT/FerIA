@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { BotonAgregar } from "@/components/carrito/boton-agregar";
+import { BotonAgregarALista } from "@/components/lista/boton-agregar-a-lista";
+import { useLista } from "@/components/lista/estado-lista";
 import { EnlaceConsulta } from "@/components/public/enlace-consulta";
 import { IconoWhatsapp } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
@@ -26,6 +28,19 @@ interface ProductoDeLaConsulta {
 }
 
 /**
+ * Cuándo el botón dice sólo «Consultar» (ver `compacta`). En la ficha, sólo
+ * con la bolsa al lado, que le quita lugar. Van escritas enteras para que
+ * Tailwind las vea.
+ */
+const ACORTAR = {
+  tarjeta: { corto: "@min-[17rem]:hidden", largo: "@max-[17rem]:hidden" },
+  fichaConLista: {
+    corto: "@min-[22rem]:hidden",
+    largo: "@max-[22rem]:hidden",
+  },
+} as const;
+
+/**
  * El pie de la tarjeta de un producto: lo que se puede elegir, si hay algo, y
  * el botón de consultar por WhatsApp («Agregar al pedido» si hay pedidos).
  *
@@ -40,15 +55,22 @@ interface ProductoDeLaConsulta {
  * Con un producto que tiene variantes se consulta aunque haya pedidos: el
  * carrito todavía no lleva la elección, y un pedido sin el talle sería un
  * pedido incompleto. Hoy los pedidos están apagados, así que no se nota.
+ *
+ * Sin pedidos, al lado de «Consultar» va la bolsa de «Tu lista» (ver
+ * `src/lib/lista.ts`), para juntar varios y consultarlos en un solo mensaje.
+ * En la tarjeta del catálogo va sobre la foto: en el celular, de a dos, al
+ * lado no entraba ni «Consultar».
  */
 export function ConsultaDelProducto({
   producto,
   stand,
   whatsapp,
   pedidos,
+  precios = false,
   texto,
   ancho = false,
   compacta = false,
+  enLaFicha = false,
   className,
 }: {
   producto: ProductoDeLaConsulta;
@@ -56,6 +78,11 @@ export function ConsultaDelProducto({
   whatsapp: string;
   /** Si el marketplace tiene pedidos (ver `EstadoMarketplace`). */
   pedidos: boolean;
+  /**
+   * Si el precio se ve en este stand (`EstadoMarketplace`): sólo así viaja a
+   * «Tu lista».
+   */
+  precios?: boolean;
   /** Lo que dice el botón sin nada elegido. */
   texto: string;
   /** El botón a todo el ancho, como en la tarjeta; en la carta va justo. */
@@ -68,8 +95,14 @@ export function ConsultaDelProducto({
    * que se puede elegir queda para la ficha.
    */
   compacta?: boolean;
+  /**
+   * En la ficha del producto, que tiene a la vista todo lo que se puede
+   * elegir. Su pie es un `@container`.
+   */
+  enLaFicha?: boolean;
   className?: string;
 }) {
+  const lista = useLista();
   const variantes = producto.variantes ?? [];
   // Lo elegido y si se abrió «+N más», por variante y en su orden.
   const [elegidos, setElegidos] = useState<ReadonlyArray<string | null>>(() =>
@@ -89,6 +122,45 @@ export function ConsultaDelProducto({
     }),
   );
 
+  const conLista = lista !== null;
+  const acortar = compacta
+    ? ACORTAR.tarjeta
+    : enLaFicha && conLista
+      ? ACORTAR.fichaConLista
+      : null;
+  // La bolsa va al lado de «Consultar», salvo en la tarjeta: ahí, sobre la
+  // foto.
+  const alLado = conLista && !compacta;
+
+  const enlace = (
+    <EnlaceConsulta
+      href={linkWhatsapp(
+        whatsapp,
+        mensajeConsultaProducto(
+          stand.emprendimiento,
+          producto.nombre,
+          eleccion,
+        ),
+      )}
+      evento={{ producto: producto.id }}
+      className={cn(
+        "inline-flex max-w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100",
+        ancho && (alLado ? "min-w-0 flex-1" : "w-full"),
+      )}
+    >
+      <IconoWhatsapp className="size-4 shrink-0" />
+      {acortar && !eleccion && (
+        <span className={cn("truncate", acortar.corto)}>
+          Consultar
+          <span className="sr-only"> por {producto.nombre}</span>
+        </span>
+      )}
+      <span className={cn("truncate", acortar && !eleccion && acortar.largo)}>
+        {eleccion ? `Consultar por ${eleccion}` : texto}
+      </span>
+    </EnlaceConsulta>
+  );
+
   const accion =
     pedidos && sePuedePedir(producto) && variantes.length === 0 ? (
       <BotonAgregar
@@ -101,38 +173,30 @@ export function ConsultaDelProducto({
           imagen: producto.imagenes[0] ?? null,
         }}
       />
-    ) : (
-      <EnlaceConsulta
-        href={linkWhatsapp(
-          whatsapp,
-          mensajeConsultaProducto(
-            stand.emprendimiento,
-            producto.nombre,
-            eleccion,
-          ),
-        )}
-        evento={{ producto: producto.id }}
-        className={cn(
-          "inline-flex max-w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100",
-          ancho && "w-full",
-        )}
+    ) : conLista ? (
+      // En la tarjeta la bolsa es `absolute` y no ocupa lugar en el renglón.
+      <div
+        className={cn(alLado && "flex gap-2", alLado && !ancho && "flex-wrap")}
       >
-        <IconoWhatsapp className="size-4 shrink-0" />
-        {compacta && !eleccion && (
-          <span className="truncate @min-[17rem]:hidden">
-            Consultar
-            <span className="sr-only"> por {producto.nombre}</span>
-          </span>
-        )}
-        <span
-          className={cn(
-            "truncate",
-            compacta && !eleccion && "@max-[17rem]:hidden",
-          )}
-        >
-          {eleccion ? `Consultar por ${eleccion}` : texto}
-        </span>
-      </EnlaceConsulta>
+        {enlace}
+        <BotonAgregarALista
+          producto={{
+            id: producto.id,
+            nombre: producto.nombre,
+            imagen: producto.imagenes[0] ?? null,
+            precio: precios ? producto.precio : null,
+          }}
+          stand={{ ...stand, whatsapp }}
+          eleccion={eleccion}
+          // Fuera de la ficha, con algo para elegir y nada elegido, la bolsa
+          // abre la ficha (ver `BotonAgregarALista`).
+          elegirEnLaFicha={!enLaFicha && variantes.length > 0 && !eleccion}
+          texto={compacta ? "nunca" : ancho ? "siempre" : "si-entra"}
+          sobreLaFoto={compacta}
+        />
+      </div>
+    ) : (
+      enlace
     );
 
   if (variantes.length === 0) {
