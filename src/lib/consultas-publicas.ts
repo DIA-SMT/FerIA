@@ -181,6 +181,67 @@ export function relevancia(consulta: string, ficha: FichaPublica): number {
 }
 
 /**
+ * Las fichas entre las que se busca: los feriantes visibles, del rubro y de
+ * la feria si los piden. Son unas mil fichas cortas: se puntúan acá, como el
+ * buscador del panel, porque la base no tiene `unaccent` ni trigramas.
+ */
+async function candidatosDelCatalogo(criterios: {
+  rubro?: Rubro;
+  feria?: string;
+}) {
+  const condiciones: Prisma.VendedorWhereInput[] = [FERIANTES_VISIBLES];
+  if (criterios.rubro) condiciones.push({ rubro: criterios.rubro });
+  if (criterios.feria) {
+    condiciones.push(deLaFeria({ slug: criterios.feria, activa: true }));
+  }
+  return prisma.vendedor.findMany({
+    where: { AND: condiciones },
+    orderBy: { emprendimiento: "asc" },
+    select: {
+      id: true,
+      emprendimiento: true,
+      slug: true,
+      descripcion: true,
+      productos: {
+        where: { publicado: true, disponible: true },
+        select: { nombre: true, descripcion: true },
+      },
+    },
+  });
+}
+
+/**
+ * Los que coinciden con el texto, de la mejor coincidencia a la peor. Sin
+ * texto, todos. `soloParecidos` dice que ninguno coincide de verdad.
+ */
+function elegirEntre(
+  texto: string,
+  candidatos: Array<FichaPublica & { id: string }>,
+): { elegidos: Array<{ id: string; puntos: number }>; soloParecidos: boolean } {
+  if (!texto) {
+    return {
+      elegidos: candidatos.map((ficha) => ({ id: ficha.id, puntos: 1 })),
+      soloParecidos: false,
+    };
+  }
+  const puntuados = candidatos
+    .map((ficha) => ({ id: ficha.id, puntos: relevancia(texto, ficha) }))
+    .filter((ficha) => ficha.puntos > 0)
+    .sort((uno, otro) => otro.puntos - uno.puntos);
+  // Si hay coincidencias buenas, las flojas sobran: «velas aromáticas» con
+  // feriantes que venden velas no trae a todos los que tienen «aroma».
+  const mejor = puntuados[0]?.puntos ?? 0;
+  return {
+    elegidos: puntuados.filter(
+      (ficha) => ficha.puntos >= Math.min(30, mejor / 2),
+    ),
+    // Y si sólo hay flojas, que lo sepa: sin esto, ante «velas aromáticas»
+    // presentaba a los de «Aroma…» como si vendieran velas.
+    soloParecidos: mejor > 0 && mejor < 30,
+  };
+}
+
+/**
  * Feriantes por nombre, por lo que venden, por rubro o por feria. Los
  * criterios se suman: «alfajores en la feria de emprendedores».
  */
@@ -197,45 +258,26 @@ export async function buscarFeriantesPublicos(criterios: {
     };
   }
 
-  const condiciones: Prisma.VendedorWhereInput[] = [FERIANTES_VISIBLES];
-  if (criterios.rubro) condiciones.push({ rubro: criterios.rubro });
-  if (criterios.feria) {
-    condiciones.push(deLaFeria({ slug: criterios.feria, activa: true }));
-  }
+  let { elegidos, soloParecidos } = elegirEntre(
+    texto,
+    await candidatosDelCatalogo(criterios),
+  );
 
-  // Son unas mil fichas cortas: se puntúan acá, como el buscador del panel,
-  // porque la base no tiene `unaccent` ni trigramas.
-  const candidatos = await prisma.vendedor.findMany({
-    where: { AND: condiciones },
-    orderBy: { emprendimiento: "asc" },
-    select: {
-      id: true,
-      emprendimiento: true,
-      slug: true,
-      descripcion: true,
-      productos: {
-        where: { publicado: true, disponible: true },
-        select: { nombre: true, descripcion: true },
-      },
-    },
-  });
-
-  let elegidos = candidatos.map((ficha) => ({ id: ficha.id, puntos: 1 }));
-  let soloParecidos = false;
-  if (texto) {
-    const puntuados = candidatos
-      .map((ficha) => ({ id: ficha.id, puntos: relevancia(texto, ficha) }))
-      .filter((ficha) => ficha.puntos > 0)
-      .sort((uno, otro) => otro.puntos - uno.puntos);
-    // Si hay coincidencias buenas, las flojas sobran: «velas aromáticas» con
-    // feriantes que venden velas no trae a todos los que tienen «aroma».
-    const mejor = puntuados[0]?.puntos ?? 0;
-    elegidos = puntuados.filter(
-      (ficha) => ficha.puntos >= Math.min(30, mejor / 2),
+  // El modelo a veces suma un rubro que la persona no pidió y deja afuera a
+  // quien lo vende en otro: a «espejos decorados para el living» le puso
+  // Decoración, y los espejos están en un stand de Artesanías (visto el
+  // 11/12/2026: contestó que nadie vendía espejos). Si en el rubro no hay una
+  // coincidencia buena, se busca en todos, y se le avisa para que lo diga.
+  let fueraDelRubro = false;
+  if (texto && criterios.rubro && (elegidos.length === 0 || soloParecidos)) {
+    const enTodos = elegirEntre(
+      texto,
+      await candidatosDelCatalogo({ feria: criterios.feria }),
     );
-    // Y si sólo hay flojas, que lo sepa: sin esto, ante «velas aromáticas»
-    // presentaba a los de «Aroma…» como si vendieran velas.
-    soloParecidos = mejor > 0 && mejor < 30;
+    if (enTodos.elegidos.length > 0 && !enTodos.soloParecidos) {
+      ({ elegidos, soloParecidos } = enTodos);
+      fueraDelRubro = true;
+    }
   }
 
   const hoy = hoyEnZona();
@@ -273,11 +315,16 @@ export async function buscarFeriantesPublicos(criterios: {
 
   const filtros = new URLSearchParams();
   if (texto) filtros.set("q", texto);
-  if (criterios.rubro) filtros.set("rubro", criterios.rubro);
+  if (criterios.rubro && !fueraDelRubro) filtros.set("rubro", criterios.rubro);
   if (criterios.feria) filtros.set("feria", criterios.feria);
 
   return {
     total: elegidos.length,
+    ...(fueraDelRubro && criterios.rubro
+      ? {
+          aviso: `En el rubro ${RUBROS[criterios.rubro]} nadie dice eso; estos sí, y son de otros rubros. Nombralos: no digas que no hay.`,
+        }
+      : {}),
     ...(soloParecidos
       ? {
           aviso:

@@ -61,7 +61,7 @@ export const HERRAMIENTAS_PUBLICAS: Herramienta[] = [
       rubro: {
         type: "string",
         enum: RUBROS_PARA_BUSCAR,
-        description: `Opcional. ${RUBROS_PARA_BUSCAR.map(
+        description: `Opcional: sólo si piden un rubro entero («¿quién hace artesanías?»). Para algo concreto alcanza con texto: lo mismo se vende en rubros distintos (los espejos, en Artesanías). ${RUBROS_PARA_BUSCAR.map(
           (rubro) => `${rubro}: ${RUBROS[rubro]}`,
         ).join("; ")}.`,
       },
