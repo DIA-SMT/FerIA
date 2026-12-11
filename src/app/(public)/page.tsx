@@ -65,11 +65,11 @@ export default async function PaginaInicio() {
 
   // Una tarjeta por edición, de hoy en adelante: lo que queda de esta semana
   // o, si ya no queda nada, las próximas. Un fin de semana es una tarjeta.
-  const { deEstaSemana, tarjetas: agenda } = agendaDeLaPortada(
-    hoy,
-    proximas,
-    4,
-  );
+  const {
+    deEstaSemana,
+    tarjetas: agenda,
+    semana,
+  } = agendaDeLaPortada(hoy, proximas, 4);
 
   return (
     <>
@@ -80,6 +80,7 @@ export default async function PaginaInicio() {
         hoy={hoy}
         deEstaSemana={deEstaSemana}
         tarjetas={agenda}
+        semana={semana}
       />
 
       {/* ------------------------------ Modo Feria -------------------------- */}

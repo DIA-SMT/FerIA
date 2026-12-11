@@ -164,7 +164,17 @@ export function agendaDeLaPortada<E extends EdicionConHorario>(
   hoy: Date,
   ediciones: E[],
   maximo: number,
-): { deEstaSemana: boolean; tarjetas: TarjetaDeAgenda<E>[] } {
+): {
+  deEstaSemana: boolean;
+  tarjetas: TarjetaDeAgenda<E>[];
+  /**
+   * Todas las de esta semana, sin el tope de `maximo`: con ellas se llena la
+   * franja de los siete días. Con las tarjetas solas, un fin de semana con más
+   * de `maximo` ferias mostraba en la franja sólo las primeras (visto el
+   * 11/12/2026: 10 fechas el sábado y el domingo, y la franja mostraba 2).
+   */
+  semana: TarjetaDeAgenda<E>[];
+} {
   const domingo = (semanaDe(hoy)[6] as Date).getTime();
   const tarjetas = tarjetasDeAgenda(hoy, ediciones, DIAS_DE_AGENDA);
 
@@ -172,8 +182,12 @@ export function agendaDeLaPortada<E extends EdicionConHorario>(
     (tarjeta) => tarjeta.desde.getTime() <= domingo,
   );
   return deEstaSemana.length > 0
-    ? { deEstaSemana: true, tarjetas: deEstaSemana.slice(0, maximo) }
-    : { deEstaSemana: false, tarjetas: tarjetas.slice(0, maximo) };
+    ? {
+        deEstaSemana: true,
+        tarjetas: deEstaSemana.slice(0, maximo),
+        semana: deEstaSemana,
+      }
+    : { deEstaSemana: false, tarjetas: tarjetas.slice(0, maximo), semana: [] };
 }
 
 const MESES_CORTOS = [

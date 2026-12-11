@@ -287,6 +287,25 @@ describe("agendaDeLaPortada", () => {
     expect(fechas(tarjetas)).toEqual(["2026-12-05 a 2026-12-06"]);
   });
 
+  it("la franja de la semana lleva todas las de esta semana, no sólo las tarjetas", () => {
+    const cinco = ["a", "b", "c", "d", "e"].map((nombre) =>
+      finde(nombre, "2026-11-28", "2026-11-29"),
+    );
+    const { tarjetas, semana } = agendaDeLaPortada(jueves, cinco, 4);
+    expect(tarjetas).toHaveLength(4);
+    expect(semana).toHaveLength(5);
+  });
+
+  it("sin ferias esta semana, la franja queda vacía", () => {
+    const { deEstaSemana, semana } = agendaDeLaPortada(
+      jueves,
+      [finde("la otra", "2026-12-05", "2026-12-06")],
+      4,
+    );
+    expect(deEstaSemana).toBe(false);
+    expect(semana).toEqual([]);
+  });
+
   it("una edición larga muestra sólo el próximo día que abre", () => {
     // Abre todos los fines de semana hasta fin de año: un rango hasta el
     // domingo daría a entender que ahí termina.

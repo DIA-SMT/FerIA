@@ -67,10 +67,13 @@ export function AgendaDeLaPortada({
   hoy,
   deEstaSemana,
   tarjetas,
+  semana,
 }: {
   hoy: Date;
   deEstaSemana: boolean;
   tarjetas: Tarjeta[];
+  /** Todas las de esta semana, para la franja de los siete días. */
+  semana: Tarjeta[];
 }) {
   const anchas = tarjetas.length <= MAXIMO_DE_ANCHAS;
 
@@ -100,7 +103,7 @@ export function AgendaDeLaPortada({
         </p>
       ) : (
         <>
-          {deEstaSemana && <SemanaDeFerias hoy={hoy} tarjetas={tarjetas} />}
+          {deEstaSemana && <SemanaDeFerias hoy={hoy} tarjetas={semana} />}
 
           <div
             className={cn(
