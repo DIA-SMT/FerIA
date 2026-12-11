@@ -23,7 +23,7 @@ import { CampoVariantes } from "@/components/vendedor/campo-variantes";
 import { SelectorDeFoto } from "@/components/vendedor/selector-de-foto";
 import { IconoCerrar } from "@/components/ui/iconos";
 import { Tarjeta, TarjetaCuerpo, TarjetaPie } from "@/components/ui/tarjeta";
-import { MAXIMO_FOTOS } from "@/lib/borradores";
+import { MAXIMO_FOTOS, PARAMETRO_BORRADOR } from "@/lib/borradores";
 import { SECCIONES_SUGERIDAS } from "@/lib/catalogo";
 import { cn } from "@/lib/cn";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/form";
@@ -137,7 +137,7 @@ type EstadoDelBorrador =
 
 export function FormularioProducto({
   accion,
-  producto,
+  producto: productoDeLaPagina,
   rubro,
   hayIA = true,
   conPrecios = false,
@@ -147,6 +147,12 @@ export function FormularioProducto({
 }: PropsFormularioProducto) {
   const [estado, enviar] = useActionState(accion, ESTADO_INICIAL);
   const errores = estado.errores;
+
+  // El producto con el que arrancó el formulario. Cada autoguardado vuelve a
+  // dibujar la página (la acción revalida) y puede traer el borrador recién
+  // creado: si el formulario lo tomara a mitad de la carga, cambiaría lo que
+  // muestra (por ejemplo, el campo de la cantidad) mientras el feriante escribe.
+  const [producto] = useState(productoDeLaPagina);
 
   // Fotos ya guardadas que el feriante decide conservar. Se envían al servidor
   // en un único campo separado por comas; las que se quitan se borran del disco.
@@ -246,12 +252,14 @@ export function FormularioProducto({
       if (!idDelBorrador.current) {
         idDelBorrador.current = resultado.productoId;
         setIdEnPantalla(resultado.productoId);
-        // Si recarga, sigue con este borrador y no con un alta vacía.
-        window.history.replaceState(
-          null,
-          "",
-          `/mi-stand/productos/${resultado.productoId}`,
-        );
+        // Si recarga, sigue con este borrador y no con un alta vacía. Va como
+        // parámetro y no como otra ruta: cambiar la ruta vuelve a montar la
+        // página (`TransicionDePagina`), y el formulario quedaba en blanco y
+        // sin el id, así que lo que el feriante volvía a cargar se guardaba
+        // como un segundo producto (visto el 11/12/2026).
+        const url = new URL(window.location.href);
+        url.searchParams.set(PARAMETRO_BORRADOR, resultado.productoId);
+        window.history.replaceState(null, "", url);
       }
       setBorrador({ estado: "guardado" });
     } else {

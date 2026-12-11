@@ -22,6 +22,12 @@ export const DIAS_DE_BORRADOR = 7;
 export const MAXIMO_BORRADORES = 30;
 
 /**
+ * El parámetro con el que el alta (`/mi-stand/productos/nuevo`) recuerda el
+ * borrador que se está armando: si recarga, sigue con ése.
+ */
+export const PARAMETRO_BORRADOR = "borrador";
+
+/**
  * Las fotos de un producto, en el alta, la edición y los borradores. Eran 4;
  * pasaron a 10 a pedido de una feriante con colecciones de 7 u 8 modelos
  * (2/12/2026). Para elegir entre muchos colores están las variantes (ver

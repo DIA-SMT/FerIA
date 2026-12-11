@@ -2,12 +2,19 @@ import { hayIAConfigurada } from "@/lib/ai";
 import Link from "next/link";
 
 import { crearProducto } from "@/actions/productos";
-import { FormularioProducto } from "@/components/vendedor/formulario-producto";
+import {
+  FormularioProducto,
+  type ValoresProducto,
+} from "@/components/vendedor/formulario-producto";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
+import { PARAMETRO_BORRADOR } from "@/lib/borradores";
 import { esCarta } from "@/lib/catalogo";
 import { fotosIARestantes } from "@/lib/cupo-fotos-ia";
+import { prisma } from "@/lib/db";
+import { aNumero } from "@/lib/format";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { requerirVendedorAprobado } from "@/lib/session";
+import { leerVariantes } from "@/lib/variantes-del-producto";
 
 export const metadata = { title: "Nuevo producto" };
 
@@ -31,10 +38,51 @@ export const metadata = { title: "Nuevo producto" };
  */
 export const maxDuration = 60;
 
-export default async function PaginaNuevoProducto() {
+/**
+ * El borrador que el alta ya guardó (`?borrador=`, lo pone el formulario con
+ * el primer autoguardado), para seguir con él si el feriante recarga. Sólo si
+ * es suyo y sigue siendo borrador: si ya lo mandó a revisión o se borró, el
+ * alta arranca vacía.
+ */
+async function borradorParaSeguir(
+  id: string | undefined,
+  vendedorId: string,
+): Promise<ValoresProducto | undefined> {
+  if (!id) return undefined;
+  const producto = await prisma.producto.findFirst({
+    where: { id, vendedorId, borrador: true },
+  });
+  if (!producto) return undefined;
+  return {
+    id: producto.id,
+    tipo: producto.tipo,
+    nombre: producto.nombre,
+    descripcion: producto.descripcion,
+    imagenes: producto.imagenes,
+    disponible: producto.disponible,
+    destacado: producto.destacado,
+    precio: producto.precio === null ? null : aNumero(producto.precio),
+    stock: producto.stock,
+    seccion: producto.seccion,
+    variantes: leerVariantes(producto.variantes),
+  };
+}
+
+export default async function PaginaNuevoProducto({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { vendedor } = await requerirVendedorAprobado();
   const conIA = hayIAConfigurada();
-  const restantesIA = conIA ? await fotosIARestantes(vendedor.id) : 0;
+  const parametro = (await searchParams)[PARAMETRO_BORRADOR];
+  const [restantesIA, borrador] = await Promise.all([
+    conIA ? fotosIARestantes(vendedor.id) : 0,
+    borradorParaSeguir(
+      typeof parametro === "string" ? parametro : undefined,
+      vendedor.id,
+    ),
+  ]);
   const carta = esCarta(vendedor.rubro)
     ? { conPrecios: vendedor.preciosEnLaCarta }
     : undefined;
@@ -69,6 +117,7 @@ export default async function PaginaNuevoProducto() {
 
       <FormularioProducto
         accion={crearProducto}
+        producto={borrador}
         hayIA={conIA}
         conPrecios={hayPreciosPublicos()}
         restantesIA={restantesIA}
