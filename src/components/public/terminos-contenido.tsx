@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
  */
 
 /** Fecha de la última revisión del texto. Actualizar al editarlo. */
-export const ULTIMA_ACTUALIZACION_TERMINOS = "4 de diciembre de 2026";
+export const ULTIMA_ACTUALIZACION_TERMINOS = "11 de diciembre de 2026";
 
 function Seccion({
   titulo,
@@ -82,6 +82,14 @@ export function TerminosContenido() {
           con asistencia de inteligencia artificial. En todos los casos el texto
           final es revisado y aceptado por la persona feriante, que es
           responsable de su contenido.
+        </p>
+        <p>
+          Las fotos de los productos pueden llevar el isologo municipal, que
+          identifica a esta plataforma como el medio de publicación.{" "}
+          <strong className="font-semibold text-slate-900">
+            No constituye certificación, control de calidad ni aval del
+            municipio sobre el producto exhibido.
+          </strong>
         </p>
         <p>
           El sitio ofrece además un asistente virtual que responde consultas
