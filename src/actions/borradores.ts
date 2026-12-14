@@ -277,10 +277,10 @@ export async function enviarBorradores(): Promise<{
 
     const borradores = await prisma.producto.findMany({
       where: { vendedorId: vendedor.id, borrador: true },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, imagenes: true },
     });
     const listos = borradores.filter((producto) =>
-      borradorCompleto(producto.nombre),
+      borradorCompleto(producto.nombre, producto.imagenes.length),
     );
 
     for (const producto of listos) {

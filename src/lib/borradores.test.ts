@@ -147,10 +147,12 @@ describe("cuándo se borra un borrador", () => {
     );
   });
 
-  it("para mandarlo a revisión alcanza con el nombre", () => {
-    expect(borradorCompleto("")).toBe(false);
-    expect(borradorCompleto("  a ")).toBe(false);
-    expect(borradorCompleto("Té")).toBe(true);
+  it("para mandarlo a revisión necesita nombre y al menos una foto", () => {
+    expect(borradorCompleto("", 1)).toBe(false);
+    expect(borradorCompleto("  a ", 1)).toBe(false);
+    expect(borradorCompleto("Té", 1)).toBe(true);
+    // Desde el 14/12/2026: sin foto no se manda.
+    expect(borradorCompleto("Té", 0)).toBe(false);
   });
 });
 

@@ -209,7 +209,10 @@ export function ListaDeBorradores({
   }, []);
 
   const listos = borradores.filter((borrador) =>
-    borradorCompleto(nombres[borrador.id] ?? borrador.nombre),
+    borradorCompleto(
+      nombres[borrador.id] ?? borrador.nombre,
+      borrador.foto ? 1 : 0,
+    ),
   ).length;
   const guardando = Object.values(pendientes).some(Boolean);
 
@@ -230,7 +233,7 @@ export function ListaDeBorradores({
       return;
     }
     setResultado(
-      `${respuesta.enviados === 1 ? "Mandaste 1 producto" : `Mandaste ${respuesta.enviados} productos`} a revisión. ${respuesta.sinNombre === 1 ? "Queda 1 sin nombre" : `Quedan ${respuesta.sinNombre} sin nombre`}: ponéselo para mandarlo${respuesta.sinNombre === 1 ? "" : "s"} también.`,
+      `${respuesta.enviados === 1 ? "Mandaste 1 producto" : `Mandaste ${respuesta.enviados} productos`} a revisión. ${respuesta.sinNombre === 1 ? "Queda 1 sin nombre o sin foto" : `Quedan ${respuesta.sinNombre} sin nombre o sin foto`}: completalo${respuesta.sinNombre === 1 ? "" : "s"} para mandarlo${respuesta.sinNombre === 1 ? "" : "s"} también.`,
     );
     router.refresh();
   }
@@ -266,8 +269,8 @@ export function ListaDeBorradores({
       <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-superficie p-4">
         <p className="mr-auto text-sm text-slate-600">
           {listos === borradores.length
-            ? "Todos tienen nombre: ya los podés mandar a revisión."
-            : `${listos} de ${borradores.length} tienen nombre. Los que no, se quedan como borradores.`}
+            ? "Todos tienen nombre y foto: ya los podés mandar a revisión."
+            : `${listos} de ${borradores.length} tienen nombre y foto. Los que no, se quedan como borradores.`}
         </p>
         <Boton
           type="button"
@@ -362,7 +365,8 @@ function FilaDeBorrador({
     [guardar],
   );
 
-  const sinNombre = !borradorCompleto(nombre);
+  const sinNombre = nombre.trim().length < 2;
+  const sinFoto = !borrador.foto;
   const deMigue = propuesto !== null && nombre === propuesto;
 
   return (
@@ -415,7 +419,7 @@ function FilaDeBorrador({
                   ? "text-red-700"
                   : deMigue
                     ? "text-municipal-700"
-                    : sinNombre
+                    : sinNombre || sinFoto
                       ? "text-acento-900"
                       : "text-slate-500"
               }
@@ -425,7 +429,9 @@ function FilaDeBorrador({
                   ? "✨ Lo propuso Migue mirando la foto. Revisalo."
                   : sinNombre
                     ? "Falta el nombre."
-                    : `Se borra ${borrador.seBorra} si no lo tocás.`)}
+                    : sinFoto
+                      ? "Falta la foto: entrá a completarlo."
+                      : `Se borra ${borrador.seBorra} si no lo tocás.`)}
             </span>
           )}
           <Link

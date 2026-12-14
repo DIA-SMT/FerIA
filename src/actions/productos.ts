@@ -9,6 +9,7 @@ import {
   fotosDelProducto,
   fotosQueSobran,
   MAXIMO_FOTOS,
+  FALTA_LA_FOTO,
 } from "@/lib/borradores";
 import { prisma } from "@/lib/db";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
@@ -200,6 +201,7 @@ export async function crearProducto(
           vendedorId: vendedor.id,
         })
       : fotosElegidas(datos, vendedor.id, 0);
+    if (imagenes.length === 0) return estadoDeError(FALTA_LA_FOTO);
 
     const campos = {
       tipo: entrada.tipo,
@@ -311,6 +313,7 @@ export async function actualizarProducto(
     );
     const nuevas = fotosElegidas(datos, vendedor.id, conservadas.length);
     const imagenes = [...conservadas, ...nuevas];
+    if (imagenes.length === 0) return estadoDeError(FALTA_LA_FOTO);
 
     if (!actual.publicado) {
       // Todavía no lo ve nadie: se corrige en su propia fila y vuelve a

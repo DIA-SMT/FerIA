@@ -82,10 +82,18 @@ export function nombreDelArchivo(archivo: string): string {
   );
 }
 
-/** Para mandarlo a revisión le alcanza con el nombre: el resto es opcional. */
-export function borradorCompleto(nombre: string): boolean {
-  return nombre.trim().length >= 2;
+/**
+ * Para mandarlo a revisión necesita el nombre y al menos una foto; lo demás es
+ * opcional. La foto se exige desde el 14/12/2026: se publicaban productos con
+ * sólo el nombre, que en el catálogo se ven como una tarjeta vacía.
+ */
+export function borradorCompleto(nombre: string, fotos: number): boolean {
+  return nombre.trim().length >= 2 && fotos > 0;
 }
+
+/** El aviso para el producto que no se puede mandar sin foto. */
+export const FALTA_LA_FOTO =
+  "Agregá al menos una foto del producto para mandarlo a revisión.";
 
 /** El momento en que se borra un borrador que no se vuelva a tocar. */
 export function seBorraEl(actualizadoEn: Date): Date {

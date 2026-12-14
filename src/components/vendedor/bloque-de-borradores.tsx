@@ -15,20 +15,20 @@ export interface BorradorEnBloque {
   foto: string | null;
 }
 
-/** Cuántos tienen nombre, que es lo que falta para mandarlos. */
+/** Cuántos tienen nombre y foto, que es lo que falta para mandarlos. */
 function nombres(total: number, sinNombre: number): string {
   if (total === 1) {
     return sinNombre === 0
-      ? "Ya tiene nombre: lo podés mandar a revisión."
-      : "Le falta el nombre.";
+      ? "Ya tiene nombre y foto: lo podés mandar a revisión."
+      : "Le falta el nombre o la foto.";
   }
   if (sinNombre === 0) {
-    return "Todos tienen nombre: ya los podés mandar a revisión.";
+    return "Todos tienen nombre y foto: ya los podés mandar a revisión.";
   }
-  if (sinNombre === total) return "Les falta el nombre.";
+  if (sinNombre === total) return "Les falta el nombre o la foto.";
   return sinNombre === 1
-    ? "A 1 le falta el nombre."
-    : `A ${sinNombre} les falta el nombre.`;
+    ? "A 1 le falta el nombre o la foto."
+    : `A ${sinNombre} les falta el nombre o la foto.`;
 }
 
 function vencimiento(total: number): string {
@@ -53,7 +53,7 @@ export function BloqueDeBorradores({
 
   const total = borradores.length;
   const sinNombre = borradores.filter(
-    (borrador) => !borradorCompleto(borrador.nombre),
+    (borrador) => !borradorCompleto(borrador.nombre, borrador.foto ? 1 : 0),
   ).length;
   const resto = total - MINIATURAS;
 
