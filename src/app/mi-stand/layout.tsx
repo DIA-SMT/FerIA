@@ -16,6 +16,7 @@ import { SelectorTema } from "@/components/ui/selector-tema";
 import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { hayIAConfigurada } from "@/lib/ai";
 import { prisma } from "@/lib/db";
+import { pedirRondaDeFotos } from "@/lib/fotos-con-texto";
 import { ESTADOS_VENDEDOR, TONO_ESTADO_VENDEDOR } from "@/lib/labels";
 import { hayPedidos } from "@/lib/marketplace";
 import { hayCanon } from "@/lib/modulo-canon";
@@ -37,6 +38,9 @@ export default async function LayoutMiStand({
   children: ReactNode;
 }) {
   const { sesion, vendedor } = await obtenerVendedorActual();
+  // Migue mira las fotos con texto encima, a lo sumo cada media hora y
+  // después de responder (`fotos-con-texto.ts`).
+  pedirRondaDeFotos();
   const aprobado = vendedor.estado === "APROBADO";
 
   // Las secciones de vidriera sólo tienen sentido una vez aprobada la solicitud.

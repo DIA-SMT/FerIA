@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { actualizarProducto, crearProducto } from "@/actions/productos";
 import { FormularioProducto } from "@/components/vendedor/formulario-producto";
+import { Alerta } from "@/components/ui/alerta";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import { EstadoDeRevision } from "@/components/vendedor/estado-de-revision";
 import { fotosIARestantes } from "@/lib/cupo-fotos-ia";
@@ -11,6 +12,7 @@ import { prisma } from "@/lib/db";
 import { cuandoSeBorra } from "@/lib/borradores";
 import { esCarta } from "@/lib/catalogo";
 import { aNumero } from "@/lib/format";
+import { fechaDelPlazo } from "@/lib/fotos-con-texto";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { cambiosAbiertos, productoDelDueno } from "@/lib/revision";
 import { requerirVendedorAprobado } from "@/lib/session";
@@ -144,6 +146,21 @@ export default async function PaginaEditarProducto({
             className="mt-3"
           />
         )}
+        {publicado.publicado &&
+          publicado.avisoFoto &&
+          publicado.avisoFotoHasta && (
+            <Alerta
+              tipo="advertencia"
+              titulo="Cambiá la foto"
+              className="mt-3"
+            >
+              {publicado.avisoFoto.replace(/\.$/, "")}. Las fotos tienen que
+              mostrar el producto solo: los textos van en la descripción, y
+              «Mejorar imagen con IA» los saca. Si no la cambiás antes del{" "}
+              <strong>{fechaDelPlazo(publicado.avisoFotoHasta)}</strong>, el
+              producto se da de baja.
+            </Alerta>
+          )}
         <p className="mt-3 text-sm text-slate-600">
           Lo que cambies se revisa antes de publicarse: si tiene que ver con
           tu emprendimiento, en general sale en unos minutos. La cantidad, el

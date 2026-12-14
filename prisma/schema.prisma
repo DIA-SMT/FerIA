@@ -570,6 +570,17 @@ model Producto {
   /// si pasa 7 días sin cambios se borra solo (`src/lib/borradores.ts`).
   borrador Boolean @default(false)
 
+  /// Fotos con texto encima (pedido del 14/12/2026, `src/lib/fotos-con-texto.ts`).
+  /// Migue mira las fotos publicadas; si tienen textos, precios, @usuario o
+  /// son una historia de Instagram o un flyer, deja acá qué vio y el feriante
+  /// ve un aviso con plazo. Vencido el plazo, el producto se da de baja.
+  avisoFoto      String?   @db.VarChar(200)
+  avisoFotoHasta DateTime?
+  /// Cuándo miró Migue estas fotos. `null`: falta mirarlas (nuevas o cambiadas).
+  fotosMiradasEn DateTime?
+  /// Se dio de baja por la foto. Si vuelve con la misma, se baja otra vez sin plazo.
+  bajaPorFoto    Boolean   @default(false)
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 

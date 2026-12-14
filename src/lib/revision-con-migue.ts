@@ -369,11 +369,13 @@ export function reservarUnaRevision(
 // La revisión
 // ---------------------------------------------------------------------------
 
-const MODELO_DE_REVISION =
+export const MODELO_DE_REVISION =
   process.env.OPENROUTER_MODELO_REVISION ?? MODELO_ASISTENTE_POR_DEFECTO;
 
 /** Las fotos a 512 px y sobre blanco (un logo transparente en JPEG sale negro). `null` si falta alguna. */
-async function fotosParaMirar(rutas: string[]): Promise<string[] | null> {
+export async function fotosParaMirar(
+  rutas: string[],
+): Promise<string[] | null> {
   const fotos: string[] = [];
   for (const ruta of rutas) {
     const archivo = ruta ? await almacenamiento.abrir(ruta) : null;

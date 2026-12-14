@@ -161,6 +161,13 @@ async function borrar(rutas: string[], salvo: Iterable<string> = []) {
   );
 }
 
+function mismasFotos(antes: string[], despues: string[]): boolean {
+  return (
+    antes.length === despues.length &&
+    antes.every((ruta, i) => ruta === despues[i])
+  );
+}
+
 /** Las fotos publicadas que un cambio de esta sección podría estar usando. */
 async function imagenesPublicadas(
   cambio: Pick<
@@ -491,7 +498,8 @@ async function aplicar(
         await prisma.$transaction([
           prisma.producto.update({
             where: { id: producto.id },
-            data: { publicado: true },
+            // Migue vuelve a mirar las fotos (`fotos-con-texto.ts`).
+            data: { publicado: true, fotosMiradasEn: null },
           }),
           marca,
         ]);
@@ -514,6 +522,10 @@ async function aplicar(
               ...contenido,
               ...(variantes === undefined ? {} : { variantes }),
               publicado: true,
+              // Si cambiaron las fotos, Migue las vuelve a mirar.
+              ...(mismasFotos(producto.imagenes, datos.imagenes)
+                ? {}
+                : { fotosMiradasEn: null }),
             },
           }),
           marca,
@@ -886,4 +898,86 @@ export function cambiosAbiertos(vendedorId: string) {
       motivoRechazo: true,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Baja por fotos con texto (pedido del 14/12/2026, `fotos-con-texto.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Da de baja un producto publicado porque venció el plazo para cambiar una
+ * foto con texto encima. Queda como un alta rechazada, igual que cuando la
+ * Dirección baja algo que publicó Migue (`bajarCambio`): sin publicar, con el
+ * motivo a la vista del feriante, para que cambie la foto y lo vuelva a mandar.
+ *
+ * Si el feriante ya mandó un cambio y está esperando revisión, no se baja: lo
+ * que mandó se mira primero. Devuelve el slug del stand para refrescarlo, o
+ * `null` si no hizo nada.
+ */
+export async function bajarProductoPorFoto(
+  productoId: string,
+  motivoRechazo: string,
+): Promise<string | null> {
+  const producto = await prisma.producto.findUnique({
+    where: { id: productoId },
+    select: {
+      id: true,
+      publicado: true,
+      imagenes: true,
+      vendedorId: true,
+      vendedor: { select: { slug: true } },
+    },
+  });
+  if (!producto?.publicado) return null;
+
+  const abierto = await prisma.cambioDelStand.findFirst({
+    where: {
+      productoId,
+      seccion: "PRODUCTO",
+      estado: { in: ["PENDIENTE", "RECHAZADO"] },
+    },
+    orderBy: { creadoEn: "desc" },
+  });
+  if (abierto?.estado === "PENDIENTE") return null;
+
+  const datos = { nuevo: true } as Prisma.InputJsonValue;
+  const ahora = new Date();
+  await prisma.$transaction([
+    prisma.producto.update({
+      where: { id: producto.id, publicado: true },
+      data: { publicado: false, bajaPorFoto: true, avisoFotoHasta: null },
+    }),
+    abierto
+      ? prisma.cambioDelStand.update({
+          where: { id: abierto.id },
+          data: {
+            datos,
+            motivoRechazo,
+            revisadoEn: ahora,
+            revisadoPorId: null,
+            aprobadoPorMigue: false,
+          },
+        })
+      : prisma.cambioDelStand.create({
+          data: {
+            vendedorId: producto.vendedorId,
+            seccion: "PRODUCTO",
+            productoId: producto.id,
+            datos,
+            estado: "RECHAZADO",
+            motivoRechazo,
+            revisadoEn: ahora,
+          },
+        }),
+  ]);
+
+  // Las fotos que proponía el cambio rechazado viejo y no están publicadas
+  // ya no las va a usar nadie.
+  if (abierto) {
+    await borrar(
+      imagenesDelCambio("PRODUCTO", abierto.datos),
+      producto.imagenes,
+    );
+  }
+  return producto.vendedor.slug;
 }

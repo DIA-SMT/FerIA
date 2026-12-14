@@ -15,6 +15,7 @@ import { SelectorTema } from "@/components/ui/selector-tema";
 import { TransicionDePagina } from "@/components/ui/transicion-de-pagina";
 import { hayIAConfigurada } from "@/lib/ai";
 import { prisma } from "@/lib/db";
+import { pedirRondaDeFotos } from "@/lib/fotos-con-texto";
 import { SOLICITUD_PENDIENTE } from "@/lib/feriantes";
 import { hayCanon } from "@/lib/modulo-canon";
 import { recorridosPara } from "@/lib/recorridos";
@@ -35,6 +36,9 @@ export default async function LayoutAdmin({
 }) {
   // Doble barrera: el middleware ya filtró, pero las páginas no confían en él.
   const sesion = await requerirAdmin();
+  // Migue mira las fotos con texto encima, a lo sumo cada media hora y
+  // después de responder (`fotos-con-texto.ts`).
+  pedirRondaDeFotos();
 
   // Una sola bandeja, con los dos permisos adentro: el alta de la ficha y el
   // pedido de feria. El contador los suma porque es lo que hay para contestar.

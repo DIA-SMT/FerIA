@@ -46,6 +46,7 @@ import {
 } from "@/lib/catalogo";
 import { HAY_CUPOS_PRESENCIALES } from "@/lib/cupos";
 import { prisma } from "@/lib/db";
+import { fechaDelPlazo } from "@/lib/fotos-con-texto";
 import { aNumero, formatearFechaHora } from "@/lib/format";
 import { obtenerInteresDelStand } from "@/lib/interes";
 import { RUBROS } from "@/lib/labels";
@@ -272,6 +273,8 @@ export default async function PaginaMiStand({
           borrador: true,
           precio: true,
           stock: true,
+          avisoFoto: true,
+          avisoFotoHasta: true,
         },
       }),
       proximasAsignaciones(vendedor.id),
@@ -286,6 +289,17 @@ export default async function PaginaMiStand({
   // Sale del rubro como lo ve él, con un cambio pendiente ya aplicado.
   const carta = esCarta(stand.rubro);
   const borradores = publicados.filter((producto) => producto.borrador);
+  // Fotos con texto encima que Migue encontró (`fotos-con-texto.ts`).
+  const conAvisoDeFoto = publicados.filter(
+    (producto) =>
+      !producto.borrador &&
+      producto.publicado &&
+      producto.avisoFoto &&
+      producto.avisoFotoHasta,
+  );
+  const plazoDeFotos = conAvisoDeFoto
+    .map((producto) => producto.avisoFotoHasta!)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
   const productos = ordenarParaMostrar(
     publicados.filter((producto) => !producto.borrador),
     { carta, hay: (producto) => producto.disponible },
@@ -355,6 +369,37 @@ export default async function PaginaMiStand({
               `${pendientes === 1 ? "Tenés 1 cambio" : `Tenés ${pendientes} cambios`} esperando la revisión de la Dirección de Relaciones Institucionales. Hasta que lo${pendientes === 1 ? "" : "s"} aprueben, los vecinos ven la versión anterior. `}
             {rechazados > 0 &&
               `${rechazados === 1 ? "1 cambio no se aprobó" : `${rechazados} cambios no se aprobaron`}: fijate el motivo en esa parte del stand, corregilo y volvé a guardar.`}
+          </Alerta>
+        )}
+
+        {plazoDeFotos && (
+          <Alerta
+            tipo="advertencia"
+            titulo={
+              conAvisoDeFoto.length === 1
+                ? "Cambiá la foto de un producto"
+                : `Cambiá las fotos de ${conAvisoDeFoto.length} productos`
+            }
+          >
+            Las fotos del catálogo tienen que mostrar el producto solo, sin
+            textos, precios, @usuario ni historias de Instagram encima: esos
+            datos van en la descripción. Si no las cambiás antes del{" "}
+            <strong>{fechaDelPlazo(plazoDeFotos)}</strong>,{" "}
+            {conAvisoDeFoto.length === 1 ? "el producto se da" : "los productos se dan"}{" "}
+            de baja. Con «Mejorar imagen con IA» se sacan los textos solos.
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {conAvisoDeFoto.map((producto) => (
+                <li key={producto.id}>
+                  <Link
+                    href={`/mi-stand/productos/${producto.id}`}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    {producto.nombre}
+                  </Link>
+                  : {producto.avisoFoto}
+                </li>
+              ))}
+            </ul>
           </Alerta>
         )}
 
