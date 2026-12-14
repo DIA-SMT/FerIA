@@ -3,6 +3,7 @@
 import type { Rubro, TipoDeOferta } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import {
   useActionState,
   useCallback,
@@ -251,7 +252,11 @@ export function FormularioProducto({
     if (resultado.ok) {
       if (!idDelBorrador.current) {
         idDelBorrador.current = resultado.productoId;
-        setIdEnPantalla(resultado.productoId);
+        // Ya, no en el próximo dibujo: si el feriante tocó «Enviar a revisión»
+        // mientras se guardaba, el envío sale apenas termina esto, y el campo
+        // oculto con el id tiene que estar en el formulario. Si no, el envío
+        // creaba un segundo producto (visto en la revisión del 14/12/2026).
+        flushSync(() => setIdEnPantalla(resultado.productoId));
         // Si recarga, sigue con este borrador y no con un alta vacía. Va como
         // parámetro y no como otra ruta: cambiar la ruta vuelve a montar la
         // página (`TransicionDePagina`), y el formulario quedaba en blanco y
@@ -316,6 +321,16 @@ export function FormularioProducto({
       ref={formularioRef}
       action={enviar}
       onChange={autoguardado ? programarGuardado : undefined}
+      onKeyDown={(evento) => {
+        // Enter en un campo de una línea mandaba el producto a revisión: el
+        // único botón del formulario es «Enviar a revisión», y en el celular
+        // la tecla «Ir» del teclado hace lo mismo. Así se publicaron
+        // productos con sólo el nombre. Las áreas de texto siguen igual.
+        const campo = evento.target as HTMLElement;
+        if (evento.key === "Enter" && campo.tagName === "INPUT") {
+          evento.preventDefault();
+        }
+      }}
       onSubmit={(evento) => {
         if (temporizador.current) {
           clearTimeout(temporizador.current);

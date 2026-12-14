@@ -20,6 +20,7 @@ import {
 } from "@/lib/costos";
 import { ESTADO_INICIAL } from "@/lib/form";
 import { formatearMoneda } from "@/lib/format";
+import { leerImporte } from "@/lib/libros";
 
 /**
  * Armar o editar una ficha de costos.
@@ -58,16 +59,15 @@ const INSUMO_VACIO: FilaInsumo = {
 
 const OTRO_VACIO: FilaOtro = { nombre: "", monto: "" };
 
-/** «1.250,5» o «1250.5» → 1250.5. Vacío → null. */
+/**
+ * «1.250,5», «1250.5» o «1.500» → el número. Vacío o ilegible → null.
+ *
+ * Con la misma regla que Mis libros (`leerImporte`): sin coma, el punto es de
+ * miles si separa grupos de tres. Antes «1.500» se leía 1,5 y la ficha daba
+ * costos mil veces más bajos (visto en la revisión del 14/12/2026).
+ */
 function numero(texto: string): number | null {
-  const limpio = texto.trim().replace(/\$/g, "").replace(/\s/g, "");
-  if (!limpio) return null;
-  // Con coma decimal (es-AR), los puntos son de miles.
-  const normal = limpio.includes(",")
-    ? limpio.replace(/\./g, "").replace(",", ".")
-    : limpio;
-  const valor = Number(normal);
-  return Number.isFinite(valor) ? valor : null;
+  return leerImporte(texto.trim());
 }
 
 const texto = (valor: number | null | undefined) =>
