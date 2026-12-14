@@ -54,6 +54,7 @@ export function promptFotosConTexto(nombre: string): string {
     "- un cartel o una pizarra que está físicamente en la escena (en el puesto, en la pared);",
     "- una marca de agua chica en una esquina: el logo del emprendimiento o el de la aplicación con que se editó (Photoroom, Dola AI, CapCut, Canva);",
     "- adornos del fondo sin letras (copos de nieve, luces, brillos);",
+    "- una imagen que es entera un dibujo o una ilustración, no una fotografía (por ejemplo la etiqueta dibujada de un kit), aunque tenga el nombre del producto o del emprendimiento, siempre que no tenga precios, promociones, teléfonos, @usuario ni redes;",
     "- la insignia municipal (un isotipo azul y celeste en una esquina): la pone el sitio.",
     "Si dudás, contestá que está limpia.",
     "",
