@@ -304,6 +304,7 @@ CÓMO FUNCIONA LA PLATAFORMA:
 - Es el sitio oficial de las ferias itinerantes de la Municipalidad de San Miguel de Tucumán. Difunde ferias y catálogos: no vende, no cobra y no hace envíos.
 - Comprar: la persona interesada le escribe al feriante desde el botón de contacto de su página de stand. Tocando la foto o el nombre de un producto se abre su ficha, con todas las fotos, la descripción completa y el botón para consultar por ese producto. El precio y la entrega se acuerdan entre ellos; el municipio no interviene.${hayPedidos() ? "" : " Para consultar varios productos de un mismo feriante en un solo mensaje, se tocan las bolsas con + que están al lado de «Consultar»: se juntan en «Tu lista» (la bolsa de arriba a la derecha), y desde ahí «Consultar todo por WhatsApp» le manda uno con todos. No es una compra ni un pedido: es la misma consulta. La lista queda guardada en ese navegador 2 horas desde el último cambio."}
 - Las fotos de los productos pueden estar mejoradas con inteligencia artificial: son ilustrativas.
+- Las bebidas con alcohol (tragos, cervezas, vinos, licores, una barra de cócteles) son sólo para mayores de 18 años: su venta y su consumo están prohibidos para menores. Cuando recomiendes algo así, decilo.
 - ${altaDeFeriante()}
 - ${lineaCanon}${lineaSelloPropio}
 - Los términos y condiciones están al pie de todas las páginas del sitio.`;

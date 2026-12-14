@@ -296,6 +296,210 @@ async function blanquearFondo(imagen: sharp.Sharp): Promise<Buffer | null> {
     .toBuffer();
 }
 
+// ---------------------------------------------------------------------------
+// Marcos y encuadre sin franjas (pedido del 14/12/2026)
+// ---------------------------------------------------------------------------
+
+/** Lado de la copia chica en la que se buscan los marcos. */
+const LADO_DE_MEDICION = 400;
+/** Cuánto puede alejarse un píxel del color del marco y seguir siendo marco. */
+const TOLERANCIA_MARCO = 30;
+/** Una línea es marco si casi todos sus píxeles son del color del marco. */
+const PARTE_MARCO = 0.97;
+/**
+ * La línea siguiente al marco tiene que cortar de golpe, casi entera: menos
+ * de esta parte del color del marco. Así un fondo blanco de estudio, que se va llenando de
+ * producto de a poco, no se toma por un marco y no se recorta.
+ */
+const PARTE_BORDE_NETO = 0.15;
+/** Ningún marco se come más que esto de cada lado. */
+const MARCO_MAXIMO = 0.3;
+/** Hasta esta proporción la foto se recorta a cuadrado en vez de rellenar. */
+const CASI_CUADRADA = 1.12;
+
+type Lado = "arriba" | "abajo" | "izquierda" | "derecha";
+
+/**
+ * Cuántas líneas de marco liso hay en un costado de la imagen (en la copia
+ * chica), o 0 si no hay un marco con borde neto.
+ */
+function lineasDeMarco(
+  datos: Buffer,
+  ancho: number,
+  alto: number,
+  canales: number,
+  lado: Lado,
+): number {
+  const horizontal = lado === "arriba" || lado === "abajo";
+  const largo = horizontal ? ancho : alto;
+  const profundidad = horizontal ? alto : ancho;
+  const pixel = (linea: number, i: number) => {
+    const fila = horizontal ? (lado === "arriba" ? linea : alto - 1 - linea) : i;
+    const columna = horizontal
+      ? i
+      : lado === "izquierda"
+        ? linea
+        : ancho - 1 - linea;
+    return (fila * ancho + columna) * canales;
+  };
+
+  // Se mira el tramo del medio de cada línea: en las esquinas puede estar la
+  // insignia municipal de una foto ya publicada, encima del marco.
+  const desde = Math.floor(largo * 0.15);
+  const hasta = Math.ceil(largo * 0.85);
+
+  // El color del marco: el promedio del medio de la primera línea.
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let i = desde; i < hasta; i++) {
+    const p = pixel(0, i);
+    r += datos[p]!;
+    g += datos[p + 1]!;
+    b += datos[p + 2]!;
+  }
+  r /= hasta - desde;
+  g /= hasta - desde;
+  b /= hasta - desde;
+
+  // Sólo blanco o negro casi puros: los marcos de Instagram y las franjas de
+  // las capturas son así. Un fondo claro de estudio (crema, gris perla) no.
+  const blanco = Math.min(r, g, b) >= 238;
+  const negro = Math.max(r, g, b) <= 22;
+  if (!blanco && !negro) return 0;
+
+  const parteDelColor = (linea: number) => {
+    let iguales = 0;
+    for (let i = desde; i < hasta; i++) {
+      const p = pixel(linea, i);
+      if (
+        distancia(datos[p]!, datos[p + 1]!, datos[p + 2]!, r, g, b) <=
+        TOLERANCIA_MARCO
+      ) {
+        iguales++;
+      }
+    }
+    return iguales / (hasta - desde);
+  };
+
+  const tope = Math.floor(profundidad * MARCO_MAXIMO);
+  let lineas = 0;
+  while (lineas < tope && parteDelColor(lineas) >= PARTE_MARCO) lineas++;
+  if (lineas < 2 || lineas >= tope) return 0;
+  return parteDelColor(lineas) < PARTE_BORDE_NETO ? lineas : 0;
+}
+
+/**
+ * Saca los marcos lisos que traen algunas fotos: el blanco de una foto
+ * reenviada por Instagram, las franjas de una captura, el relleno de una
+ * versión anterior del sitio. Sólo corta si el marco termina en un borde neto
+ * (ver `PARTE_BORDE_NETO`); si no encuentra ninguno devuelve la misma imagen.
+ * La entrada tiene que venir ya rotada según el EXIF.
+ */
+export async function quitarMarco(entrada: Buffer): Promise<Buffer> {
+  const meta = await sharp(entrada, { failOn: "none" }).metadata();
+  const ancho = meta.width ?? 0;
+  const alto = meta.height ?? 0;
+  if (!ancho || !alto) return entrada;
+
+  const { data, info } = await sharp(entrada, { failOn: "none" })
+    .flatten({ background: { r: 255, g: 255, b: 255 } })
+    .resize(LADO_DE_MEDICION, LADO_DE_MEDICION, { fit: "inside" })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const medir = (lado: Lado) =>
+    lineasDeMarco(data, info.width, info.height, info.channels, lado);
+  const escalaX = ancho / info.width;
+  const escalaY = alto / info.height;
+  // Una línea chica de más, para no dejar el filo antialiasado del marco.
+  const enGrande = (lineas: number, escala: number) =>
+    lineas ? Math.ceil((lineas + 1) * escala) : 0;
+
+  const izquierda = enGrande(medir("izquierda"), escalaX);
+  const derecha = enGrande(medir("derecha"), escalaX);
+  const arriba = enGrande(medir("arriba"), escalaY);
+  const abajo = enGrande(medir("abajo"), escalaY);
+  if (!izquierda && !derecha && !arriba && !abajo) return entrada;
+
+  const nuevoAncho = ancho - izquierda - derecha;
+  const nuevoAlto = alto - arriba - abajo;
+  if (nuevoAncho < ancho * 0.4 || nuevoAlto < alto * 0.4) return entrada;
+
+  return sharp(entrada, { failOn: "none" })
+    .extract({ left: izquierda, top: arriba, width: nuevoAncho, height: nuevoAlto })
+    .toBuffer();
+}
+
+/**
+ * ¿Los dos costados donde iría el relleno son blancos? Entonces el relleno
+ * blanco se continúa sin costura con la foto y no se ve como franja.
+ */
+async function costadosBlancos(entrada: Buffer): Promise<boolean> {
+  const { data, info } = await sharp(entrada, { failOn: "none" })
+    .flatten({ background: { r: 255, g: 255, b: 255 } })
+    .resize(LADO_DE_MEDICION, LADO_DE_MEDICION, { fit: "inside" })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const vertical = info.height > info.width;
+  const largo = vertical ? info.height : info.width;
+  let blancos = 0;
+  for (let i = 0; i < largo; i++) {
+    for (const extremo of [0, (vertical ? info.width : info.height) - 1]) {
+      const fila = vertical ? i : extremo;
+      const columna = vertical ? extremo : i;
+      const p = (fila * info.width + columna) * info.channels;
+      if (distancia(data[p]!, data[p + 1]!, data[p + 2]!, 255, 255, 255) <= 24) {
+        blancos++;
+      }
+    }
+  }
+  return blancos / (largo * 2) >= 0.95;
+}
+
+/**
+ * Lleva la foto al cuadrado del catálogo sin dejar franjas:
+ * · casi cuadrada → se recorta lo poco que sobra, al centro;
+ * · con los costados blancos → relleno blanco, que no se nota;
+ * · si no → la foto entera, sobre una copia de ella misma agrandada y
+ *   desenfocada. Antes el relleno era siempre blanco y una foto vertical con
+ *   fondo de color quedaba con dos franjas blancas a los costados.
+ */
+export async function cuadrarSinFranjas(entrada: Buffer): Promise<sharp.Sharp> {
+  const meta = await sharp(entrada, { failOn: "none" }).metadata();
+  const ancho = meta.width ?? LADO;
+  const alto = meta.height ?? LADO;
+  const proporcion = Math.max(ancho, alto) / Math.min(ancho, alto);
+
+  if (proporcion <= CASI_CUADRADA) {
+    return sharp(entrada, { failOn: "none" }).resize(LADO, LADO, {
+      fit: "cover",
+      position: "centre",
+    });
+  }
+
+  if (await costadosBlancos(entrada)) {
+    return sharp(entrada, { failOn: "none" }).resize(LADO, LADO, {
+      fit: "contain",
+      background: { r: 255, g: 255, b: 255 },
+    });
+  }
+
+  const [fondo, frente] = await Promise.all([
+    sharp(entrada, { failOn: "none" })
+      .resize(LADO, LADO, { fit: "cover", position: "centre" })
+      .blur(40)
+      .modulate({ brightness: 0.92 })
+      .toBuffer(),
+    sharp(entrada, { failOn: "none" })
+      .resize(LADO, LADO, { fit: "inside" })
+      .toBuffer(),
+  ]);
+  return sharp(fondo).composite([{ input: frente, gravity: "centre" }]);
+}
+
 /**
  * Procesa una foto de producto: la deja cuadrada, bien expuesta y —si se puede—
  * con el fondo blanco.
@@ -317,9 +521,15 @@ export async function procesarFotoProducto(
   // los bordes, así que hay que blanquearlo ANTES de encuadrar en cuadrado. Si
   // se rellena primero, los bordes que se muestrean son el propio relleno
   // blanco y la detección nunca encuentra la mesa.
-  let cadena = original
-    .rotate()
-    .flatten({ background: { r: 255, g: 255, b: 255 } });
+  // El marco se saca antes que nada: si quedara, el blanqueo lo tomaría por
+  // fondo y la exposición se mediría con él.
+  const sinMarco = await quitarMarco(
+    await original
+      .rotate()
+      .flatten({ background: { r: 255, g: 255, b: 255 } })
+      .toBuffer(),
+  );
+  let cadena = sharp(sinMarco, { failOn: "none" });
 
   const ganancia = await gananciaDeExposicion(cadena);
   const exposicion = ganancia > 1;
@@ -336,14 +546,17 @@ export async function procesarFotoProducto(
   const conFondo = await blanquearFondo(cadena);
   const fondoBlanco = conFondo !== null;
 
-  // Recién ahora el encuadre cuadrado. La foto entera entra (`contain`), no se
-  // recorta nada del producto, y el relleno blanco se continúa sin costura con
-  // el fondo si se llegó a blanquear.
-  const contenido = await sharp(conFondo ?? (await cadena.toBuffer()))
-    .resize(LADO, LADO, {
-      fit: "contain",
-      background: { r: 255, g: 255, b: 255 },
-    })
+  // Recién ahora el encuadre cuadrado. Con el fondo blanqueado, el relleno
+  // blanco se continúa sin costura; si no, `cuadrarSinFranjas` evita las
+  // franjas blancas a los costados.
+  const contenido = await (
+    conFondo
+      ? sharp(conFondo).resize(LADO, LADO, {
+          fit: "contain",
+          background: { r: 255, g: 255, b: 255 },
+        })
+      : await cuadrarSinFranjas(await cadena.toBuffer())
+  )
     .webp({ quality: CALIDAD })
     .toBuffer();
 
@@ -360,13 +573,13 @@ export async function procesarFotoProducto(
  * poder decir "no me lo toques".
  */
 export async function encuadrarSinRetocar(entrada: Buffer): Promise<Buffer> {
-  return sharp(entrada, { failOn: "none" })
+  const rotada = await sharp(entrada, { failOn: "none" })
     .rotate()
     .flatten({ background: { r: 255, g: 255, b: 255 } })
-    .resize(LADO, LADO, {
-      fit: "contain",
-      background: { r: 255, g: 255, b: 255 },
-    })
+    .toBuffer();
+  // Sin marco y sin franjas blancas: el modelo las copiaba tal cual y la foto
+  // mejorada salía con dos bandas blancas a los costados.
+  return (await cuadrarSinFranjas(await quitarMarco(rotada)))
     .webp({ quality: CALIDAD })
     .toBuffer();
 }
@@ -402,7 +615,9 @@ export async function encuadrarSinRetocar(entrada: Buffer): Promise<Buffer> {
  * toca la exposición (ya viene iluminada como estudio).
  */
 export async function normalizarSalidaIA(entrada: Buffer): Promise<Buffer> {
-  return sharp(entrada, { failOn: "none" })
+  // Si a pesar del prompt el modelo dejó un marco liso, se saca acá; el `cover`
+  // de abajo recorta lo poco que eso le quite al cuadrado.
+  return sharp(await quitarMarco(entrada), { failOn: "none" })
     .resize(LADO, LADO, { fit: "cover", position: "centre" })
     .webp({ quality: CALIDAD })
     .toBuffer();

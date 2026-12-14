@@ -7,6 +7,7 @@ import {
   RUBROS_PARA_BUSCAR,
   verFeriantePublico,
 } from "@/lib/consultas-publicas";
+import { conAvisoDeAlcohol } from "@/lib/aviso-alcohol";
 import { tiposConPropuestas } from "@/lib/consultas-sello-propio";
 import { prisma } from "@/lib/db";
 import {
@@ -144,7 +145,7 @@ export async function responderConsultaPublica(
     opciones?.area,
   );
 
-  return responderConHerramientas({
+  const respuesta = await responderConHerramientas({
     sistema,
     historial,
     pregunta,
@@ -154,4 +155,7 @@ export async function responderConsultaPublica(
     etiqueta: "asistente-publico",
     modelo: opciones?.modelo,
   });
+
+  // El +18 no queda librado al modelo: ver `aviso-alcohol.ts`.
+  return { ...respuesta, texto: conAvisoDeAlcohol(pregunta, respuesta.texto) };
 }
