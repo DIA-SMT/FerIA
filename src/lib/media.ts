@@ -64,6 +64,17 @@ export function partirRuta(
 ): { bucket: string; objeto: string } | null {
   const separador = ruta.indexOf("/");
   if (separador <= 0 || separador === ruta.length - 1) return null;
+  // Ni `..` ni `.` ni barras invertidas: `productos/..%2Fcomprobantes/…`
+  // pasaba la lista blanca de buckets públicos con el primer tramo y leía de
+  // otro (visto en la revisión del 14/12/2026).
+  if (
+    ruta.includes("\\") ||
+    ruta
+      .split("/")
+      .some((tramo) => tramo === "" || tramo === "." || tramo === "..")
+  ) {
+    return null;
+  }
   return {
     bucket: ruta.slice(0, separador),
     objeto: ruta.slice(separador + 1),

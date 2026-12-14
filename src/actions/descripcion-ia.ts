@@ -166,7 +166,7 @@ async function abrir(pedido: PedidoRedaccion): Promise<Entrada> {
     const { vendedor } = await requerirVendedorAprobado();
     return {
       ok: true,
-      clave: null,
+      clave: `perfil:${vendedor.id}`,
       contexto: {
         nombre: nombreEnviado || vendedor.emprendimiento,
         categoria: RUBROS[rubroEnviado ?? vendedor.rubro],
@@ -245,8 +245,8 @@ function elegirTarea(
 /**
  * Veinte llamadas cada diez minutos por cuenta, en el alta.
  *
- * El perfil no lo necesita: ahí entra sólo quien la Dirección ya aprobó. En la
- * encuesta alcanza con haber entrado por CiDiTuc, y cada llamada al modelo se
+ * El perfil tiene el suyo, más holgado (abajo): ahí entra sólo quien la
+ * Dirección ya aprobó. En la encuesta alcanza con haber entrado por CiDiTuc, y cada llamada al modelo se
  * paga. Una entrevista son dos (las preguntas y el texto) y cada «Probar otra»
  * una más, así que veinte da para varias vueltas de sobra.
  */
@@ -255,8 +255,22 @@ const superaElLimiteDelAlta = crearLimiteDeRitmo({
   maximo: 20,
 });
 
+/**
+ * En el panel, más holgado: sesenta cada diez minutos por feriante. Alcanza
+ * para escribir las descripciones de un catálogo entero de una sentada, y
+ * corta a un script que llame sin parar, que antes no tenía tope (revisión
+ * del 14/12/2026).
+ */
+const superaElLimiteDelPerfil = crearLimiteDeRitmo({
+  ventanaMs: 10 * 60 * 1000,
+  maximo: 60,
+});
+
 function superaElLimite(clave: string | null): boolean {
-  return clave !== null && superaElLimiteDelAlta(clave);
+  if (clave === null) return false;
+  return clave.startsWith("perfil:")
+    ? superaElLimiteDelPerfil(clave)
+    : superaElLimiteDelAlta(clave);
 }
 
 const LIMITE_SUPERADO = {

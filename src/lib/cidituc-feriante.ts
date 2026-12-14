@@ -125,6 +125,12 @@ export async function vincularFeriante(
       select: { id: true, rol: true },
     });
 
+    // Por CiDiTuc sólo se entra a cuentas de feriante: una de administración
+    // no se abre con el documento ni con el correo (ver más abajo).
+    if (usuario && usuario.rol !== "VENDEDOR") {
+      return { ok: false, motivo: "sin-cuenta" };
+    }
+
     if (usuario) {
       await completarDocumento(usuario.id, persona.documento);
       await abrirSesion(usuario.id, usuario.rol);
@@ -137,8 +143,15 @@ export async function vincularFeriante(
 
   const existente = await prisma.usuario.findUnique({
     where: { email },
-    select: { id: true },
+    select: { id: true, rol: true },
   });
+
+  // Un correo igual al de una cuenta de administración no abre esa cuenta:
+  // la sesión toma el rol de la base, así que entraría con permisos de admin
+  // (visto en la revisión del 14/12/2026).
+  if (existente && existente.rol !== "VENDEDOR") {
+    return { ok: false, motivo: "sin-cuenta" };
+  }
 
   let usuarioId = existente?.id ?? null;
 

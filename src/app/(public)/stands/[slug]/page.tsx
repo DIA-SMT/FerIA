@@ -214,25 +214,33 @@ export default async function PaginaStand({
     (stand) => stand.edicion.fechaFin >= hoy,
   );
 
+  // Un gastronómico muestra carta: filas por sección y, si lo eligió, sus
+  // precios aunque el resto del catálogo no los publique.
+  const carta = esCarta(vendedor.rubro);
+  const preciosVisibles =
+    hayPreciosPublicos() || (carta && vendedor.preciosEnLaCarta);
+
   // El `Decimal` de Prisma no se puede serializar hacia un Client Component,
   // y el botón de agregar al carrito lo es. Se convierte acá, una sola vez.
-  // Las variantes son JSON en la base: se leen acá también.
+  // Las variantes son JSON en la base: se leen acá también. Si el stand no
+  // muestra precios, el precio no sale del servidor: viajaba igual, escondido
+  // en los datos de la página (visto el 14/12/2026).
   const productos = vendedor.productos.map((producto) => ({
     ...producto,
-    precio: producto.precio === null ? null : aNumero(producto.precio),
+    precio:
+      !preciosVisibles || producto.precio === null
+        ? null
+        : aNumero(producto.precio),
     variantes: leerVariantes(producto.variantes),
   }));
 
   const disponibles = productos.filter(hayUnidades);
   const agotados = productos.filter((producto) => !hayUnidades(producto));
 
-  // Un gastronómico muestra carta: filas por sección y, si lo eligió, sus
-  // precios aunque el resto del catálogo no los publique.
-  const carta = esCarta(vendedor.rubro);
   const enPantalla = ordenarParaMostrar(productos, { carta, hay: hayUnidades });
 
   const marketplace = {
-    precios: hayPreciosPublicos() || (carta && vendedor.preciosEnLaCarta),
+    precios: preciosVisibles,
     pedidos: hayPedidos(),
   };
   const stand = {
