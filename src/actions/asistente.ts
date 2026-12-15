@@ -48,7 +48,12 @@ const MAXIMO_TURNOS_FERIANTE = 24;
 const MAXIMO_TEXTO_TURNO = 2000;
 
 /**
- * Límite de ritmo: 10 preguntas por IP cada 10 minutos.
+ * Límite de ritmo: 60 preguntas por IP cada 10 minutos.
+ *
+ * Eran 10, y en la presentación del 15/12/2026 alcanzó con una sala en el
+ * mismo wifi —una sola IP para todos— para que Migue dejara de responder.
+ * Con 60 entra una sala entera y el abuso grosero sigue cortado (a ~US$ 0,0016
+ * la consulta, el tope son centavos por IP).
  *
  * Vive en memoria y es deliberadamente el mecanismo simple: en serverless cada
  * instancia tiene su propio mapa, así que el tope real puede ser algo mayor que
@@ -58,7 +63,7 @@ const MAXIMO_TEXTO_TURNO = 2000;
  * es lo que permite que el registro de preguntas sea anónimo de verdad.
  */
 const VENTANA_MS = 10 * 60 * 1000;
-const MAXIMO_EN_VENTANA = 10;
+const MAXIMO_EN_VENTANA = 60;
 const consultasPorIp = new Map<string, number[]>();
 
 function superaElLimite(
