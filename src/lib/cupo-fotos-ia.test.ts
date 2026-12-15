@@ -13,6 +13,7 @@ vi.mock("@/lib/db", () => ({ prisma }));
 
 import { fotosIARestantes } from "@/lib/cupo-fotos-ia";
 import { inicioDelDiaEnZona } from "@/lib/format";
+import { FOTOS_IA_POR_DIA } from "@/lib/fotos-producto";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -44,7 +45,7 @@ describe("cuántas fotos le quedan por mejorar", () => {
 
   it("cuenta sólo las de hoy y del feriante", async () => {
     prisma.fotoMejorada.count.mockResolvedValueOnce(2);
-    expect(await fotosIARestantes("v1", ahora)).toBe(8);
+    expect(await fotosIARestantes("v1", ahora)).toBe(FOTOS_IA_POR_DIA - 2);
     expect(prisma.fotoMejorada.count).toHaveBeenCalledWith({
       where: {
         vendedorId: "v1",
@@ -54,7 +55,7 @@ describe("cuántas fotos le quedan por mejorar", () => {
   });
 
   it("nunca da menos de cero", async () => {
-    prisma.fotoMejorada.count.mockResolvedValueOnce(12);
+    prisma.fotoMejorada.count.mockResolvedValueOnce(FOTOS_IA_POR_DIA + 2);
     expect(await fotosIARestantes("v1", ahora)).toBe(0);
   });
 });

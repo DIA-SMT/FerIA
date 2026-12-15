@@ -288,7 +288,7 @@ export function SelectorDeFoto({
             <p className="min-w-0 flex-1 text-xs text-slate-500">
               {restantes === 0
                 ? `Ya mejoraste ${FOTOS_IA_POR_DIA} fotos con IA hoy. Mañana podés mejorar más.`
-                : `Reemplaza el fondo por un escenario de estudio y te deja elegir con cuál quedarte. Tarda unos 10 segundos. Hoy ${restantes === 1 ? "te queda 1" : `te quedan ${restantes}`}.`}
+                : `Reemplaza el fondo por un escenario de estudio y te deja elegir con cuál quedarte. Tarda unos 20 segundos.${restantes > 10 ? "" : ` Hoy ${restantes === 1 ? "te queda 1" : `te quedan ${restantes}`}.`}`}
             </p>
           </div>
         </div>

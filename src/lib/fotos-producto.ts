@@ -54,8 +54,11 @@ export const ESTADO_VARIANTES_INICIAL: EstadoVariantes = {};
  * entre 11 feriantes (unos US$ 1,30), y 3 llegaron al tope. El techo por
  * feriante queda en US$ 0,40 por día; el uso real es una tanda al cargar el
  * catálogo y después alguna suelta.
+ *
+ * El 15/12/2026 se pidió sacar el límite. Queda un techo alto sólo contra un
+ * uso desbocado (un script, un botón trabado); en el uso normal no se ve.
  */
-export const FOTOS_IA_POR_DIA = 10;
+export const FOTOS_IA_POR_DIA = 200;
 
 /**
  * Carpeta donde van las fotos de un feriante.
