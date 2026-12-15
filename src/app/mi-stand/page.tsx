@@ -386,7 +386,7 @@ export default async function PaginaMiStand({
             datos van en la descripción. Si no las cambiás antes del{" "}
             <strong>{fechaDelPlazo(plazoDeFotos)}</strong>,{" "}
             {conAvisoDeFoto.length === 1 ? "el producto se da" : "los productos se dan"}{" "}
-            de baja. Con «Mejorar imagen con IA» se sacan los textos solos.
+            de baja.
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {conAvisoDeFoto.map((producto) => (
                 <li key={producto.id}>

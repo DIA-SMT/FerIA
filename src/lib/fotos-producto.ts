@@ -38,7 +38,16 @@ export interface EstadoVariantes {
   errorIA?: string;
   /** Cuántas mejoras con IA le quedan hoy, si se pidió una. */
   restantesIA?: number;
+  /**
+   * Si Migue vio textos agregados encima de la foto (precios, @usuario, un
+   * flyer), qué vio. La foto se guarda igual, pero no se mejora con IA.
+   */
+  fotoConTexto?: string;
 }
+
+/** La advertencia que ve el feriante cuando la foto tiene textos encima. */
+export const AVISO_FOTO_CON_TEXTO =
+  "Esta foto tiene textos o datos escritos encima. Para el catálogo usá una foto sólo del producto: los precios y los datos van en la descripción.";
 
 export const ESTADO_VARIANTES_INICIAL: EstadoVariantes = {};
 

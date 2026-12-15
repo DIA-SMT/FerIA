@@ -2,7 +2,9 @@
 
 import { fotosIARestantes, registrarFotoMejorada } from "@/lib/cupo-fotos-ia";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
+import { mirarFotoSubida } from "@/lib/fotos-con-texto";
 import {
+  AVISO_FOTO_CON_TEXTO,
   carpetaDelVendedor,
   FOTOS_IA_POR_DIA,
   type EstadoVariantes,
@@ -68,6 +70,12 @@ export async function generarVariantesDeFoto(
     const subir = (contenido: Buffer) =>
       almacenamiento.guardarBuffer(contenido, "productos", { carpeta });
 
+    const nombre = String(datos.get("nombre") ?? "").trim();
+
+    // Migue mira si la foto tiene textos encima mientras se acomoda: así la
+    // espera es una sola. Si no se pudo mirar, no se frena nada.
+    const mirada = mirarFotoSubida(entrada, nombre);
+
     // --- La foto del feriante, acomodada (determinista, ~300 ms) -----------
     // Es el «antes» de la comparación y también lo que se publica cuando no se
     // pide la IA, así que se hace siempre.
@@ -85,7 +93,17 @@ export async function generarVariantesDeFoto(
       },
     ];
 
-    if (!usarIA) return { ok: true, variantes };
+    const veredicto = await mirada;
+    const fotoConTexto =
+      veredicto && !veredicto.limpia ? veredicto.motivo : undefined;
+
+    if (!usarIA) return { ok: true, variantes, fotoConTexto };
+
+    // Con textos encima la foto no va al modelo de imágenes: se guarda como
+    // está y el feriante ve la advertencia.
+    if (fotoConTexto) {
+      return { ok: true, variantes, fotoConTexto, errorIA: AVISO_FOTO_CON_TEXTO };
+    }
 
     // El tope se mira antes de llamar al modelo y la mejora se anota recién
     // cuando está subida: lo que falla no cuenta.
@@ -112,7 +130,7 @@ export async function generarVariantesDeFoto(
       // devolvía 864x1184 y el cuadrado se comía 13,5 % arriba y abajo: en un
       // poncho colgado eso es la percha y los flecos.
       const editada = await mejorarFotoConIA(sinRetocar, "image/webp", {
-        nombre: String(datos.get("nombre") ?? "").trim() || "Producto artesanal",
+        nombre: nombre || "Producto artesanal",
         categoria: RUBROS[vendedor.rubro],
         descripcion: String(datos.get("descripcion") ?? ""),
         // Su estilo, en versión suave: sólo el clima del fondo y de la luz.

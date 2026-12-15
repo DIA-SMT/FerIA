@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
+
 import { after } from "next/server";
+import sharp from "sharp";
 
 import { hayIAConfigurada, obtenerClienteIA } from "@/lib/ai";
 import { prisma } from "@/lib/db";
@@ -100,7 +103,7 @@ export function leerVeredictoFotos(
 export function motivoDeBaja(aviso: string | null): string {
   return [
     `Dado de baja por la foto${aviso ? `: ${aviso.replace(/\.$/, "")}` : ""}.`,
-    "Cambiala por una del producto solo, sin textos encima (los datos van en la descripción; «Mejorar imagen con IA» te los saca) y mandalo de nuevo a revisión.",
+    "Cambiala por una del producto solo, sin textos encima (los datos van en la descripción) y mandalo de nuevo a revisión.",
   ].join(" ");
 }
 
@@ -126,6 +129,67 @@ async function preguntarle(
     ],
   });
   return leerVeredictoFotos(respuesta.choices?.[0]?.message?.content);
+}
+
+/*
+  La misma mirada, al subir la foto (pedido del 15/12/2026). Si tiene textos
+  encima, el feriante ve una advertencia y la foto se guarda igual, pero no se
+  manda al modelo de imágenes: pedirle que borre textos y marcas de agua es
+  lo que probablemente hizo que Google bloqueara la cuenta ese mismo día.
+
+  Se recuerda lo que se vio de cada foto (por su huella) un rato, para que al
+  pedir «Mejorar imagen con IA» no haya que preguntar de nuevo.
+*/
+
+const VISTAS_MAXIMAS = 500;
+const VISTAS_DURAN = 60 * 60 * 1000;
+const fotosVistas = new Map<
+  string,
+  { veredicto: VeredictoFotos; en: number }
+>();
+
+function huella(foto: Buffer): string {
+  return createHash("sha256").update(foto).digest("hex");
+}
+
+/**
+ * Mira una foto recién subida. Devuelve `null` si no se pudo mirar (sin IA,
+ * con la revisión apagada o si el modelo falla): en ese caso no se frena nada,
+ * porque un error nuestro no le tiene que trabar la herramienta al feriante.
+ */
+export async function mirarFotoSubida(
+  foto: Buffer,
+  nombre: string,
+  ahora = Date.now(),
+): Promise<VeredictoFotos | null> {
+  if (modoDeRevision() === "apagada" || !hayIAConfigurada()) return null;
+
+  const clave = huella(foto);
+  const vista = fotosVistas.get(clave);
+  if (vista && ahora - vista.en < VISTAS_DURAN) return vista.veredicto;
+
+  try {
+    const jpeg = await sharp(foto)
+      .rotate()
+      .resize({ width: 512, height: 512, fit: "inside" })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 75 })
+      .toBuffer();
+    const veredicto = await preguntarle(nombre || "Producto", [
+      `data:image/jpeg;base64,${jpeg.toString("base64")}`,
+    ]);
+    if (fotosVistas.size >= VISTAS_MAXIMAS) {
+      for (const [k, v] of fotosVistas) {
+        if (ahora - v.en >= VISTAS_DURAN) fotosVistas.delete(k);
+      }
+      if (fotosVistas.size >= VISTAS_MAXIMAS) fotosVistas.clear();
+    }
+    fotosVistas.set(clave, { veredicto, en: ahora });
+    return veredicto;
+  } catch (error) {
+    console.error("[fotos-con-texto] no se pudo mirar la foto subida", error);
+    return null;
+  }
 }
 
 /**

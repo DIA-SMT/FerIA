@@ -10,6 +10,7 @@ import {
 
 import { generarVariantesDeFoto } from "@/actions/fotos-producto";
 import {
+  AVISO_FOTO_CON_TEXTO,
   ESTADO_VARIANTES_INICIAL,
   FOTOS_IA_POR_DIA,
   type EstadoVariantes,
@@ -115,6 +116,9 @@ export function SelectorDeFoto({
     despues: Variante;
   } | null>(null);
   const [errorIA, setErrorIA] = useState<string | null>(null);
+  // Lo que vio Migue si la foto tiene textos encima: se guarda igual, pero
+  // no se ofrece mejorarla con IA.
+  const [textoEncima, setTextoEncima] = useState<string | null>(null);
   const [restantes, setRestantes] = useState(restantesIA);
   const [achicando, setAchicando] = useState(false);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
@@ -151,6 +155,16 @@ export function SelectorDeFoto({
         variantes.filter((v) => v !== automatica).map((v) => v.ruta),
       );
       setAgregada(automatica);
+      setTextoEncima(estado.fotoConTexto ?? null);
+      return;
+    }
+
+    // El servidor también la frena si se pide la IA: la advertencia ya está
+    // a la vista, no se repite en rojo.
+    if (estado.fotoConTexto) {
+      setTextoEncima(estado.fotoConTexto);
+      const sobrantesTexto = variantes.map((v) => v.ruta);
+      if (sobrantesTexto.length > 0) onConfirmar(null, sobrantesTexto);
       return;
     }
 
@@ -182,6 +196,7 @@ export function SelectorDeFoto({
     if (comparacion) onConfirmar(null, [comparacion.despues.ruta]);
     setComparacion(null);
     setAgregada(null);
+    setTextoEncima(null);
     setErrorArchivo(null);
     setArchivo(elegida);
 
@@ -276,21 +291,30 @@ export function SelectorDeFoto({
             <IconoTildeCirculo className="size-4 shrink-0" />
             Se agregó la foto
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Boton
-              type="button"
-              variante="contorno"
-              onClick={() => archivo && pedir("ia", archivo)}
-              disabled={generando || restantes === 0}
-            >
-              {mejorando ? "Mejorando la imagen…" : "Mejorar imagen con IA"}
-            </Boton>
-            <p className="min-w-0 flex-1 text-xs text-slate-500">
-              {restantes === 0
-                ? `Ya mejoraste ${FOTOS_IA_POR_DIA} fotos con IA hoy. Mañana podés mejorar más.`
-                : `Reemplaza el fondo por un escenario de estudio y te deja elegir con cuál quedarte. Tarda unos 20 segundos.${restantes > 10 ? "" : ` Hoy ${restantes === 1 ? "te queda 1" : `te quedan ${restantes}`}.`}`}
-            </p>
-          </div>
+          {textoEncima ? (
+            // Se guarda igual, pero no se ofrece la IA: la foto no va al
+            // modelo de imágenes (ver `mirarFotoSubida`).
+            <Alerta tipo="advertencia" titulo="La foto tiene textos encima">
+              {textoEncima.replace(/\.$/, "")}. {AVISO_FOTO_CON_TEXTO} Con
+              textos encima no se puede mejorar con IA.
+            </Alerta>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <Boton
+                type="button"
+                variante="contorno"
+                onClick={() => archivo && pedir("ia", archivo)}
+                disabled={generando || restantes === 0}
+              >
+                {mejorando ? "Mejorando la imagen…" : "Mejorar imagen con IA"}
+              </Boton>
+              <p className="min-w-0 flex-1 text-xs text-slate-500">
+                {restantes === 0
+                  ? `Ya mejoraste ${FOTOS_IA_POR_DIA} fotos con IA hoy. Mañana podés mejorar más.`
+                  : `Reemplaza el fondo por un escenario de estudio y te deja elegir con cuál quedarte. Tarda unos 10 segundos.${restantes > 10 ? "" : ` Hoy ${restantes === 1 ? "te queda 1" : `te quedan ${restantes}`}.`}`}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

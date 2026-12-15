@@ -155,8 +155,8 @@ export default async function PaginaEditarProducto({
               className="mt-3"
             >
               {publicado.avisoFoto.replace(/\.$/, "")}. Las fotos tienen que
-              mostrar el producto solo: los textos van en la descripción, y
-              «Mejorar imagen con IA» los saca. Si no la cambiás antes del{" "}
+              mostrar el producto solo: los textos van en la descripción. Si
+              no la cambiás antes del{" "}
               <strong>{fechaDelPlazo(publicado.avisoFotoHasta)}</strong>, el
               producto se da de baja.
             </Alerta>
