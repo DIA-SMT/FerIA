@@ -3,6 +3,7 @@ import {
   ErrorDeIA,
   imagenDeLaRespuesta,
   MODELO_IMAGEN_POR_DEFECTO,
+  modalidadesDeImagen,
 } from "@/lib/ia-imagenes";
 
 /*
@@ -26,7 +27,7 @@ export async function generarPropuestaDeLogo(prompt: string): Promise<Buffer> {
     respuesta = await cliente.chat.completions.create({
       model: MODELO_IMAGEN_POR_DEFECTO,
       // Sin esto OpenRouter contesta sólo texto describiendo lo que haría.
-      modalities: ["image", "text"],
+      modalities: modalidadesDeImagen(MODELO_IMAGEN_POR_DEFECTO),
       image_config: { aspect_ratio: PROPORCION },
       messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
     } as never);

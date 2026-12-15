@@ -19,6 +19,16 @@ import {
  */
 
 /** Nano Banana. Configurable porque la familia se renueva seguido. */
+/**
+ * Qué pedirle de vuelta a OpenRouter según el modelo. Gemini y los GPT de chat
+ * contestan imagen y texto; los que sólo generan imágenes (Flux, Seedream)
+ * rechazan el pedido si se declara texto. Se agregó el 15/12/2026, cuando hubo
+ * que salir de Gemini de urgencia.
+ */
+export function modalidadesDeImagen(modelo: string): string[] {
+  return /^(google|openai)\//.test(modelo) ? ["image", "text"] : ["image"];
+}
+
 export const MODELO_IMAGEN_POR_DEFECTO =
   process.env.OPENROUTER_MODELO_IMAGEN ?? "google/gemini-2.5-flash-image";
 
@@ -64,11 +74,6 @@ export interface ContextoProducto {
  *    identidad municipal la aporta el marco del sitio y la insignia que se
  *    agrega por código.
  *
- * 4. **La limpieza va arriba, junto a las prohibiciones** (pedido del
- *    14/12/2026). Llegaban historias de Instagram con títulos, @usuario y
- *    emojis encima, y fotos con marco blanco que el modelo copiaba como dos
- *    franjas a los costados. Los textos del producto van en la descripción.
- *
  * Las cláusulas 2, 3 y 4 son las que sostienen la fidelidad del producto: en las
  * pruebas conservaron la etiqueta de un frasco carácter por carácter, incluidos
  * la tilde de "Tucumán" y el punto medio. Si se toca el prompt, hay que volver a
@@ -82,16 +87,8 @@ export function promptDeMejora(producto: ContextoProducto): string {
 
 · NO dibujes escudos, sellos, emblemas, blasones, insignias ni marcas de agua de ningún tipo, en ninguna esquina ni en ningún lugar de la imagen.
 · NO dibujes logos, isotipos, firmas ni símbolos institucionales.
-· NO agregues absolutamente ningún texto, letra, número, palabra ni carácter.
+· NO escribas absolutamente ningún texto, letra, número, palabra ni carácter que no esté ya presente en la fotografía original.
 · Las cuatro esquinas de la imagen deben quedar completamente vacías: sólo fondo, sin ningún elemento gráfico.
-
-LIMPIEZA OBLIGATORIA DE LA FOTO:
-
-· Eliminá todo lo que esté superpuesto a la fotografía y no sea parte física del producto: títulos, textos agregados, precios, promociones, nombres de usuario (@…), teléfonos, emojis, stickers, flechas, recuadros, marcos, franjas, collages, logos pegados encima y cualquier elemento de una historia de Instagram, de un estado de WhatsApp o de un flyer. Donde estaban, reconstruí el fondo.
-· El único texto que se conserva es el que está impreso o grabado físicamente en el producto, su etiqueta o su envase, y se conserva exactamente igual.
-· Si la imagen es una historia, un flyer o un collage donde el producto ocupa sólo una parte, quedate únicamente con el producto y armá con él una fotografía de producto completa, con exactamente la misma cantidad de piezas que se ven en la original: no agregues ni quites ninguna.
-· No sumes objetos que el comprador pueda creer que vienen con el producto o que se usan con él (por ejemplo, un mate junto a un porta mate, o una taza junto a un individual): la ambientación es sólo de fondo y superficie.
-· La imagen final ocupa todo el cuadro de borde a borde: sin franjas ni bandas a los costados, sin bordes blancos y sin relleno desenfocado. Si la entrada trae franjas, bordes o un fondo desenfocado de relleno, reemplazalos por la escena.
 
 Editá y mejorá profesionalmente la fotografía de producto proporcionada para publicarla en el catálogo online de ferias municipales.
 
@@ -121,7 +118,7 @@ REGLAS PRIORITARIAS:
 13. No recortes ninguna parte importante del producto. Mantené un margen de seguridad visual mínimo del 8 % alrededor del objeto principal.
 ${estilo ? `\n${estilo}\n` : ""}
 SALIDA:
-Generá una única imagen final en formato cuadrado 1:1, que ocupe todo el cuadro, sin texto añadido ni superpuesto, sin bordes, sin franjas, sin marcos, sin logo y sin marcas de agua visuales. La imagen debe estar lista para formar parte de un catálogo digital coherente, atractivo y profesional.`;
+Generá una única imagen final en formato cuadrado 1:1, sin texto añadido, sin bordes, sin marcos, sin logo y sin marcas de agua visuales. La imagen debe estar lista para formar parte de un catálogo digital coherente, atractivo y profesional.`;
 }
 
 export class ErrorDeIA extends Error {}
@@ -155,7 +152,7 @@ export async function mejorarFotoConIA(
       model: MODELO_IMAGEN_POR_DEFECTO,
       // OpenRouter necesita que se declare que se espera una imagen de vuelta;
       // sin esto responde sólo texto describiendo lo que haría.
-      modalities: ["image", "text"],
+      modalities: modalidadesDeImagen(MODELO_IMAGEN_POR_DEFECTO),
       messages: [
         {
           role: "user",

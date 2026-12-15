@@ -14,6 +14,7 @@ import {
   ErrorDeIA,
   imagenDeLaRespuesta,
   MODELO_IMAGEN_POR_DEFECTO,
+  modalidadesDeImagen,
 } from "@/lib/ia-imagenes";
 import { MODELO_TEXTO_POR_DEFECTO } from "@/lib/ia-texto";
 
@@ -206,7 +207,7 @@ export async function ilustracionDeTapa(
     respuesta = await cliente.chat.completions.create({
       model: MODELO_IMAGEN_POR_DEFECTO,
       // Sin esto OpenRouter contesta sólo texto describiendo lo que haría.
-      modalities: ["image", "text"],
+      modalities: modalidadesDeImagen(MODELO_IMAGEN_POR_DEFECTO),
       image_config: { aspect_ratio: PROPORCION_DE_LA_ILUSTRACION.texto },
       messages: [
         {

@@ -7,7 +7,11 @@ import {
   ESTILO_POR_DEFECTO,
   ESTILOS_DE_IMAGEN,
 } from "@/lib/estilos-de-imagen";
-import { ErrorDeIA, imagenDeLaRespuesta } from "@/lib/ia-imagenes";
+import {
+  ErrorDeIA,
+  imagenDeLaRespuesta,
+  modalidadesDeImagen,
+} from "@/lib/ia-imagenes";
 
 /*
   La escena de la imagen publicitaria: el modelo de imagen pone las fotos
@@ -165,7 +169,7 @@ export async function generarEscenaPublicitaria(
   try {
     respuesta = await cliente.chat.completions.create({
       model: MODELO_PUBLICIDAD,
-      modalities: ["image", "text"],
+      modalities: modalidadesDeImagen(MODELO_PUBLICIDAD),
       image_config: { aspect_ratio: PROPORCION },
       messages: [
         {
