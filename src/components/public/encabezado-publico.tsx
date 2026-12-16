@@ -14,6 +14,7 @@ import { obtenerSesion } from "@/lib/session";
 
 const ENLACES = [
   { href: "/", texto: "Inicio" },
+  { href: "/descubri", texto: "Descubrí" },
   { href: "/ferias", texto: "Ferias" },
   { href: "/stands", texto: "Emprendedores" },
 ];

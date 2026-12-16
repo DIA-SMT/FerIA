@@ -18,6 +18,7 @@ export function HeroFerias() {
     ["ubicacion", "Dónde quedan", "/ferias"],
     ["personas", hayPedidos() ? "Tienda" : "Emprendedores", "/stands"],
     ["tienda", "Cómo participar", "/registro"],
+    ["hoja", "Descubrí productos", "/descubri"],
   ] as const;
 
   return (
