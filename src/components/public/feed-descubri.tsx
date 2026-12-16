@@ -1,6 +1,5 @@
 "use client";
 
-import type { TipoDeOferta } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -13,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { masDeDescubri } from "@/actions/descubri";
 import { useLista } from "@/components/lista/estado-lista";
 import { EnlaceConsulta } from "@/components/public/enlace-consulta";
 import {
@@ -25,27 +25,11 @@ import {
   IconoWhatsapp,
 } from "@/components/ui/iconos";
 import { cn } from "@/lib/cn";
+import type { ProductoDelFeed } from "@/lib/descubri-datos";
 import { linkDeProducto } from "@/lib/ficha-de-producto";
 import { formatearMoneda, iniciales } from "@/lib/format";
 import { urlPublica } from "@/lib/media";
 import { linkWhatsapp, mensajeConsultaProducto } from "@/lib/whatsapp";
-
-/** Un producto del feed, con lo justo para mostrarlo y consultarlo. */
-export interface ProductoDelFeed {
-  id: string;
-  tipo: TipoDeOferta;
-  nombre: string;
-  /** Al menos una: el feed sólo trae productos con foto. */
-  imagenes: string[];
-  /** `null` si no tiene o si su stand no muestra precios. */
-  precio: number | null;
-  stand: {
-    slug: string;
-    emprendimiento: string;
-    logo: string | null;
-    whatsapp: string;
-  };
-}
 
 /** La curva de todas las transiciones: arranca rápido y se asienta suave. */
 const CURVA = "ease-[cubic-bezier(0.22,1,0.36,1)]";
@@ -53,7 +37,8 @@ const CURVA = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 /**
  * «Descubrí»: un producto por pantalla, deslizando hacia arriba, como los
  * reels (pedido del 16/12/2026). El orden ya viene mezclado del servidor (ver
- * `src/lib/descubri.ts`).
+ * `src/lib/descubri.ts`), y los productos llegan de a tandas: la primera con
+ * la página y las demás a medida que se baja (`masDeDescubri`).
  *
  * **El desplazamiento** es el scroll del navegador con `scroll-snap`, no un
  * carrusel hecho a mano: el dedo, la rueda del mouse y las flechas del teclado
@@ -75,10 +60,51 @@ const CURVA = "ease-[cubic-bezier(0.22,1,0.36,1)]";
  * Los colores son `neutral`, blanco y negro a propósito: `slate` se da vuelta
  * en el tema oscuro (`tema-oscuro.css`) y esto se ve igual en los dos temas.
  */
-export function FeedDescubri({ productos }: { productos: ProductoDelFeed[] }) {
+export function FeedDescubri({
+  inicial,
+  total,
+  semilla,
+}: {
+  /** La primera tanda, que llega con la página. */
+  inicial: ProductoDelFeed[];
+  /** Cuántos hay en total: sirve para saber si quedan por pedir. */
+  total: number;
+  /** El día con el que se armó el orden (ver `semillaDeHoy`). */
+  semilla: string;
+}) {
   const contenedor = useRef<HTMLDivElement>(null);
+  const [productos, setProductos] = useState(inicial);
   const [activa, setActiva] = useState(0);
+  const [pidiendo, setPidiendo] = useState(false);
+  // Si una tanda vino vacía o falló, no se insiste: se muestra el final.
+  const [sinMas, setSinMas] = useState(false);
+  const quedan = !sinMas && productos.length < total;
 
+  /**
+   * La tanda siguiente se pide cuando faltan pocas pantallas para llegar al
+   * final de lo que hay, así llega antes de que se note. Si el vecino baja
+   * más rápido que la red, ve la pantalla de «Cargando» en vez del final.
+   */
+  useEffect(() => {
+    if (!quedan || pidiendo || activa < productos.length - 4) return;
+    setPidiendo(true);
+    masDeDescubri(semilla, productos.length)
+      .then((tanda) => {
+        if (tanda.length === 0) {
+          setSinMas(true);
+          return;
+        }
+        setProductos((previos) => {
+          const ya = new Set(previos.map((producto) => producto.id));
+          return [...previos, ...tanda.filter((p) => !ya.has(p.id))];
+        });
+      })
+      .catch(() => setSinMas(true))
+      .finally(() => setPidiendo(false));
+  }, [activa, productos.length, quedan, pidiendo, semilla]);
+
+  // Cada pantalla nueva se suma a lo que se observa: se vuelve a armar el
+  // observador cuando llega una tanda.
   useEffect(() => {
     const raiz = contenedor.current;
     if (!raiz) return;
@@ -96,7 +122,7 @@ export function FeedDescubri({ productos }: { productos: ProductoDelFeed[] }) {
       .querySelectorAll<HTMLElement>("[data-indice]")
       .forEach((pantalla) => observador.observe(pantalla));
     return () => observador.disconnect();
-  }, []);
+  }, [productos.length, quedan]);
 
   return (
     <div
@@ -104,6 +130,7 @@ export function FeedDescubri({ productos }: { productos: ProductoDelFeed[] }) {
       // El alto de la pantalla menos el encabezado (`h-16`).
       className="h-[calc(100dvh-4rem)] snap-y snap-mandatory overflow-y-auto overscroll-y-contain bg-neutral-950 [scrollbar-width:none] focus-visible:outline-none [&::-webkit-scrollbar]:hidden"
       aria-label="Productos de las ferias"
+      aria-busy={pidiendo}
       // Para que las flechas del teclado lo muevan sin tener que hacer click.
       tabIndex={0}
     >
@@ -117,11 +144,28 @@ export function FeedDescubri({ productos }: { productos: ProductoDelFeed[] }) {
         />
       ))}
 
-      <PantallaFinal
-        activa={activa === productos.length}
-        indice={productos.length}
-      />
+      {quedan ? (
+        <PantallaCargando indice={productos.length} />
+      ) : (
+        <PantallaFinal
+          activa={activa === productos.length}
+          indice={productos.length}
+        />
+      )}
     </div>
+  );
+}
+
+/** La que se ve si se llega al final antes que la tanda siguiente. */
+function PantallaCargando({ indice }: { indice: number }) {
+  return (
+    <section
+      data-indice={indice}
+      aria-label="Cargando más productos"
+      className="flex h-full snap-start items-center justify-center"
+    >
+      <span className="size-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+    </section>
   );
 }
 
