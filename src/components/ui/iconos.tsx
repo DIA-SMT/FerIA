@@ -703,3 +703,24 @@ export function IconoCamion(props: PropsIcono) {
     </Base>
   );
 }
+
+/** Una casa: «Inicio» en el menú. */
+export function IconoCasa(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9v10.5h13V9" />
+      <path d="M10 19.5v-5h4v5" />
+    </Base>
+  );
+}
+
+/** Destellos: «Descubrí» en el menú. */
+export function IconoDestellos(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <path d="M10 3.5c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z" />
+      <path d="M18 14.5c.3 1.6 1 2.3 2.5 2.5-1.5.2-2.2.9-2.5 2.5-.3-1.6-1-2.3-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z" />
+    </Base>
+  );
+}
