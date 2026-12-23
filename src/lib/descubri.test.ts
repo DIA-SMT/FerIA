@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mezclarPorStand } from "@/lib/descubri";
+import { barajarConSemilla, mezclarPorStand } from "@/lib/descubri";
 
 interface Item {
   id: string;
@@ -73,5 +73,25 @@ describe("mezclarPorStand", () => {
     for (const stand of ["a", "b", "c", "d", "e", "f"]) {
       expect(primeros).toContain(stand);
     }
+  });
+});
+
+describe("barajarConSemilla", () => {
+  const ids = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}` }));
+  const idDe = (item: { id: string }) => item.id;
+
+  it("con la misma semilla da el mismo orden, aunque lleguen en otro orden", () => {
+    const una = barajarConSemilla(ids, idDe, "2026-12-23").map(idDe);
+    const otra = barajarConSemilla([...ids].reverse(), idDe, "2026-12-23").map(
+      idDe,
+    );
+    expect(otra).toEqual(una);
+    expect(new Set(una).size).toBe(30);
+  });
+
+  it("otro día, otros primeros", () => {
+    const hoy = barajarConSemilla(ids, idDe, "2026-12-23").slice(0, 8);
+    const manana = barajarConSemilla(ids, idDe, "2026-12-24").slice(0, 8);
+    expect(manana).not.toEqual(hoy);
   });
 });

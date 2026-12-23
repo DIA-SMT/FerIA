@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,11 +18,10 @@ import {
 } from "@/components/ui/iconos";
 import { ImagenPortada } from "@/components/ui/imagen";
 import {
-  deLaFeria,
   EDICIONES_PUBLICAS,
   etapaDeEdicion,
-  FERIANTES_VISIBLES,
   type EtapaEdicion,
+  vendedoresAprobados,
 } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import {
@@ -83,36 +81,15 @@ async function obtenerFeria(slug: string) {
 /**
  * Los feriantes de la feria: el total y la muestra que entra en la página.
  *
- * Sólo los que ya entraron al sitio (`FERIANTES_VISIBLES`), igual que el
- * catálogo: «Ver los N en el catálogo» tiene que llevar a esos mismos N.
+ * Sale del mismo lugar que el catálogo (`vendedoresAprobados` con esta
+ * feria): los que ya entraron al sitio, en el orden del día —primero los que
+ * tienen productos, mezclados, y cambia cada día (pedido del 23/12/2026)—.
+ * Así «Ver los N en el catálogo» lleva a esos mismos N, y las flechas de la
+ * ficha de cada uno siguen el mismo orden que esta lista.
  */
 async function obtenerFeriantes(slug: string) {
-  const where: Prisma.VendedorWhereInput = {
-    ...FERIANTES_VISIBLES,
-    ...deLaFeria({ slug }),
-  };
-
-  const [total, muestra] = await Promise.all([
-    prisma.vendedor.count({ where }),
-    prisma.vendedor.findMany({
-      where,
-      select: {
-        slug: true,
-        emprendimiento: true,
-        rubro: true,
-        descripcion: true,
-        imagenPortada: true,
-        logo: true,
-        _count: {
-          select: { productos: { where: { disponible: true, publicado: true } } },
-        },
-      },
-      orderBy: [{ emprendimiento: "asc" }, { id: "asc" }],
-      take: FERIANTES_A_LA_VISTA,
-    }),
-  ]);
-
-  return { total, muestra };
+  const { total, stands } = await vendedoresAprobados({ feriaSlug: slug });
+  return { total, muestra: stands.slice(0, FERIANTES_A_LA_VISTA) };
 }
 
 export async function generateMetadata({
@@ -372,8 +349,10 @@ export default async function PaginaFeria({
                         descripcion: vendedor.descripcion,
                         imagenPortada: vendedor.imagenPortada,
                         logo: vendedor.logo,
-                        cantidadProductos: vendedor._count.productos,
+                        cantidadProductos: vendedor.cantidadProductos,
                       }}
+                      // Las flechas de la ficha recorren esta feria.
+                      filtros={{ feria: feria.slug }}
                     />
                   ))}
                 </div>

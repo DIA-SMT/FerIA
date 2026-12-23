@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { CatalogoFiltrable } from "@/components/public/catalogo-filtrable";
 import { FichaDeProducto } from "@/components/public/ficha-de-producto";
+import { FlechasEntreStands } from "@/components/public/flechas-entre-stands";
 import {
   FilaDeCarta,
   TarjetaProducto,
@@ -23,7 +24,11 @@ import {
   ordenarParaMostrar,
   valoresPublicos,
 } from "@/lib/catalogo";
-import { EDICIONES_PUBLICAS, seVeEnElSitio } from "@/lib/consultas";
+import {
+  EDICIONES_PUBLICAS,
+  seVeEnElSitio,
+  vecinosEnElDirectorio,
+} from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { aNumero, hoyEnZona, truncar } from "@/lib/format";
 import { registrarApertura } from "@/lib/interes";
@@ -138,6 +143,11 @@ export async function generateMetadata({
     return {
       title: titulo,
       description: descripcion,
+      // Los filtros del catálogo (`?rubro=…`, que usan las flechas) no
+      // hacen otra página: la dirección que vale es la del producto.
+      alternates: {
+        canonical: `/stands/${slug}?${PARAMETRO_PRODUCTO}=${encodeURIComponent(String(idProducto))}`,
+      },
       openGraph: {
         title: titulo,
         description: descripcion,
@@ -154,6 +164,8 @@ export async function generateMetadata({
   return {
     title: vendedor.emprendimiento,
     description: descripcion,
+    // Con o sin los filtros del catálogo (`?rubro=…`), es la misma ficha.
+    alternates: { canonical: `/stands/${slug}` },
     openGraph: {
       title: vendedor.emprendimiento,
       description: descripcion,
@@ -164,11 +176,32 @@ export async function generateMetadata({
 
 export default async function PaginaStand({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  const vendedor = await obtenerStand(slug);
+  const consulta = await searchParams;
+  // Los filtros del catálogo desde el que se llegó: las flechas recorren esa
+  // lista. Un rubro inventado en la URL se ignora.
+  const texto = (clave: string) => {
+    const valor = consulta[clave];
+    return typeof valor === "string" ? valor.trim() : "";
+  };
+  const filtros = {
+    q: texto("q"),
+    rubro: texto("rubro") in RUBROS ? texto("rubro") : "",
+    feria: texto("feria"),
+  };
+  const [vendedor, vecinos] = await Promise.all([
+    obtenerStand(slug),
+    vecinosEnElDirectorio(slug, {
+      busqueda: filtros.q || undefined,
+      rubro: filtros.rubro || undefined,
+      feriaSlug: filtros.feria || undefined,
+    }),
+  ]);
 
   /**
    * El 404 se decide acá, y tiene que decidirse ANTES de que salga el primer
@@ -343,7 +376,20 @@ export default async function PaginaStand({
     />
   );
 
-  if (!oculta) return vista;
+  if (!oculta) {
+    return (
+      <>
+        {vista}
+        {vecinos && (
+          <FlechasEntreStands
+            anterior={vecinos.anterior}
+            siguiente={vecinos.siguiente}
+            filtros={filtros}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>

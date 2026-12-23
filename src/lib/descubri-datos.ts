@@ -4,7 +4,7 @@ import { esCarta } from "@/lib/catalogo";
 import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 import { mezclarPorStand } from "@/lib/descubri";
-import { aNumero, hoyEnZona } from "@/lib/format";
+import { aNumero } from "@/lib/format";
 import { hayPreciosPublicos } from "@/lib/marketplace";
 import { hayUnidades } from "@/lib/pedidos";
 
@@ -34,14 +34,7 @@ export interface ProductoDelFeed {
 /** Cuántos van en cada tanda: los de la página y los de cada pedido. */
 export const POR_TANDA = 10;
 
-/**
- * El día en Tucumán, `AAAA-MM-DD`: es la semilla del orden. Viaja del
- * servidor al navegador y vuelve en cada pedido, así que si el vecino cruza la
- * medianoche mirando, sigue con el orden con el que empezó.
- */
-export function semillaDeHoy(): string {
-  return hoyEnZona().toISOString().slice(0, 10);
-}
+export { semillaDeHoy } from "@/lib/descubri";
 
 export function esSemillaValida(semilla: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(semilla);

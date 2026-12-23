@@ -1,3 +1,5 @@
+import { hoyEnZona } from "@/lib/format";
+
 /**
  * «Descubrí»: todos los productos del sitio en un solo scroll vertical, uno
  * por pantalla, como los reels (pedido del 16/12/2026).
@@ -106,4 +108,34 @@ export function mezclarPorStand<T>(
   }
 
   return mezclados;
+}
+
+/**
+ * Una lista mezclada con una semilla: con la misma semilla, el mismo orden,
+ * aunque lleguen en otro orden (se ordenan por `idDe` antes de mezclar).
+ *
+ * La usa el catálogo de emprendedores (pedido del 23/12/2026): en orden
+ * alfabético, la primera pantalla mostraba siempre a los mismos. Con el día
+ * como semilla el orden cambia cada día y se mantiene mientras se pasa de
+ * página, así nadie aparece dos veces ni se queda afuera.
+ */
+export function barajarConSemilla<T>(
+  items: readonly T[],
+  idDe: (item: T) => string,
+  semilla: string,
+): T[] {
+  const ordenados = [...items].sort((a, b) =>
+    idDe(a) < idDe(b) ? -1 : idDe(a) > idDe(b) ? 1 : 0,
+  );
+  return barajar(ordenados, generador(semilla));
+}
+
+/**
+ * El día en Tucumán, `AAAA-MM-DD`: es la semilla del orden. En «Descubrí» viaja
+ * del servidor al navegador y vuelve en cada pedido, así que si el vecino
+ * cruza la medianoche mirando, sigue con el orden con el que empezó. El
+ * catálogo de emprendedores la usa también.
+ */
+export function semillaDeHoy(): string {
+  return hoyEnZona().toISOString().slice(0, 10);
 }

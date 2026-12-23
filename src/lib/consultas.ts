@@ -1,6 +1,7 @@
 import type { EstadoEdicion, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { barajarConSemilla, semillaDeHoy } from "@/lib/descubri";
 import { hoyEnZona } from "@/lib/format";
 import { lugarDeEdicion } from "@/lib/horarios";
 import { paginar } from "@/lib/paginacion";
@@ -248,18 +249,16 @@ export function deLaFeria(
  */
 export const STANDS_POR_PAGINA = 24;
 
-/**
- * Feriantes del directorio público (`FERIANTES_VISIBLES`), de a una página.
- *
- * Pagina desde que entró el padrón de Feria Digital: con las 989 fichas en una
- * sola página, `/stands` pesaba 3,9 MB.
- */
-export async function vendedoresAprobados(filtros?: {
+/** Los filtros del directorio, tal como llegan de la URL de `/stands`. */
+export interface FiltrosDirectorio {
   busqueda?: string;
   rubro?: string;
   feriaSlug?: string;
-  pagina?: number;
-}) {
+}
+
+function whereDelDirectorio(
+  filtros?: FiltrosDirectorio,
+): Prisma.VendedorWhereInput {
   const where: Prisma.VendedorWhereInput = { ...FERIANTES_VISIBLES };
 
   if (filtros?.busqueda) {
@@ -295,11 +294,72 @@ export async function vendedoresAprobados(filtros?: {
     where.AND = [deLaFeria({ slug: filtros.feriaSlug })];
   }
 
-  const total = await prisma.vendedor.count({ where });
+  return where;
+}
+
+/**
+ * El orden del directorio: todos los que pasan los filtros, en el orden del
+ * día (pedido del 23/12/2026).
+ *
+ * Hasta ese día iba por orden alfabético y la primera pantalla mostraba
+ * siempre a los mismos. Ahora se mezcla con el día como semilla
+ * (`barajarConSemilla`): cambia cada día, y durante el día es el mismo, así
+ * que pasar de página no repite a nadie ni deja a nadie afuera. Primero van
+ * los que tienen productos y después los que tienen el catálogo en
+ * preparación, cada grupo mezclado: si no, algún día la primera pantalla
+ * saldría llena de tarjetas sin fotos.
+ *
+ * Trae sólo ids y la cuenta de productos de todos los que pasan el filtro
+ * (son unos cientos como mucho); los datos de cada tarjeta se piden después,
+ * sólo para la página que se muestra. Lo usan el directorio y las flechas de
+ * la ficha del stand, que siguen este mismo orden.
+ */
+async function ordenDelDirectorio(
+  filtros: FiltrosDirectorio | undefined,
+  semilla: string,
+): Promise<{ id: string; slug: string; emprendimiento: string }[]> {
+  const todos = await prisma.vendedor.findMany({
+    where: whereDelDirectorio(filtros),
+    select: {
+      id: true,
+      slug: true,
+      emprendimiento: true,
+      _count: {
+        select: { productos: { where: { disponible: true, publicado: true } } },
+      },
+    },
+  });
+  const idDe = (vendedor: { id: string }) => vendedor.id;
+  const conCatalogo = todos.filter((vendedor) => vendedor._count.productos > 0);
+  const sinCatalogo = todos.filter(
+    (vendedor) => vendedor._count.productos === 0,
+  );
+  return [
+    ...barajarConSemilla(conCatalogo, idDe, semilla),
+    ...barajarConSemilla(sinCatalogo, idDe, semilla),
+  ].map(({ id, slug, emprendimiento }) => ({ id, slug, emprendimiento }));
+}
+
+/**
+ * Feriantes del directorio público (`FERIANTES_VISIBLES`), de a una página,
+ * en el orden del día (`ordenDelDirectorio`).
+ *
+ * Pagina desde que entró el padrón de Feria Digital: con las 989 fichas en una
+ * sola página, `/stands` pesaba 3,9 MB.
+ */
+export async function vendedoresAprobados(
+  filtros?: FiltrosDirectorio & { pagina?: number },
+  semilla: string = semillaDeHoy(),
+) {
+  const orden = await ordenDelDirectorio(filtros, semilla);
+  const total = orden.length;
   const paginado = paginar(total, filtros?.pagina ?? 1, STANDS_POR_PAGINA);
+  const ids = orden
+    .slice(paginado.salto, paginado.salto + paginado.porPagina)
+    .map((vendedor) => vendedor.id);
 
   const vendedores = await prisma.vendedor.findMany({
-    where,
+    where: { id: { in: ids } },
     select: {
       id: true,
       slug: true,
@@ -312,13 +372,9 @@ export async function vendedoresAprobados(filtros?: {
         select: { productos: { where: { disponible: true, publicado: true } } },
       },
     },
-    // El id desempata. En el padrón hay nombres de emprendimiento repetidos, y
-    // sin un orden total la base puede devolverlos distinto en cada consulta:
-    // uno aparecería en dos páginas y otro en ninguna.
-    orderBy: [{ emprendimiento: "asc" }, { id: "asc" }],
-    skip: paginado.salto,
-    take: paginado.porPagina,
   });
+  const lugar = new Map(ids.map((id, indice) => [id, indice]));
+  vendedores.sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!);
 
   return {
     ...paginado,
@@ -333,4 +389,39 @@ export async function vendedoresAprobados(filtros?: {
       cantidadProductos: vendedor._count.productos,
     })),
   };
+}
+
+/** Un stand vecino en el orden del directorio, para las flechas. */
+export interface StandVecino {
+  slug: string;
+  emprendimiento: string;
+}
+
+/**
+ * El anterior y el siguiente de un stand en el orden del directorio de hoy,
+ * para las flechas de su ficha (pedido del 23/12/2026). Dan la vuelta: el
+ * siguiente del último es el primero.
+ *
+ * Con filtros —se llegó desde «Gastronomía», por ejemplo— se recorre esa
+ * lista. Si el stand no está en ella (un link viejo con otros filtros), se
+ * recorre el directorio entero. Con uno solo no hay adónde ir: `null`.
+ */
+export async function vecinosEnElDirectorio(
+  slug: string,
+  filtros?: FiltrosDirectorio,
+  semilla: string = semillaDeHoy(),
+): Promise<{ anterior: StandVecino; siguiente: StandVecino } | null> {
+  let orden = await ordenDelDirectorio(filtros, semilla);
+  let lugar = orden.findIndex((vendedor) => vendedor.slug === slug);
+  if (lugar === -1 && filtros && Object.values(filtros).some(Boolean)) {
+    orden = await ordenDelDirectorio(undefined, semilla);
+    lugar = orden.findIndex((vendedor) => vendedor.slug === slug);
+  }
+  if (lugar === -1 || orden.length < 2) return null;
+  const vecino = (indice: number): StandVecino => {
+    const { slug: suyo, emprendimiento } =
+      orden[(indice + orden.length) % orden.length]!;
+    return { slug: suyo, emprendimiento };
+  };
+  return { anterior: vecino(lugar - 1), siguiente: vecino(lugar + 1) };
 }

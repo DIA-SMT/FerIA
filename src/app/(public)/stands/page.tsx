@@ -129,6 +129,7 @@ async function ContenidoStands({
                 key={stand.slug}
                 stand={stand}
                 prioridad={indice < 4}
+                filtros={{ q, rubro, feria: feriaValida }}
               />
             ))}
           </div>

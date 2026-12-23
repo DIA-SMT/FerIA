@@ -18,16 +18,37 @@ export interface StandResumido {
   cantidadProductos: number;
 }
 
+/**
+ * La dirección de la ficha de un stand, con los filtros del directorio desde
+ * el que se llegó (`q`, `rubro`, `feria`): las flechas de la ficha recorren
+ * esa misma lista (ver `vecinosEnElDirectorio`). Sin filtros, la dirección
+ * de siempre.
+ */
+export function enlaceAlStand(
+  slug: string,
+  filtros?: { q?: string; rubro?: string; feria?: string },
+): string {
+  const parametros = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(filtros ?? {})) {
+    if (valor) parametros.set(clave, valor);
+  }
+  const consulta = parametros.toString();
+  return `/stands/${slug}${consulta ? `?${consulta}` : ""}`;
+}
+
 export function TarjetaStand({
   stand,
   prioridad = false,
+  filtros,
 }: {
   stand: StandResumido;
   prioridad?: boolean;
+  /** Los del directorio, para que las flechas de la ficha sigan en ellos. */
+  filtros?: { q?: string; rubro?: string; feria?: string };
 }) {
   return (
     <Link
-      href={`/stands/${stand.slug}`}
+      href={enlaceAlStand(stand.slug, filtros)}
       className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-[var(--shadow-tarjeta)] transition-[translate,box-shadow,border-color] duration-200 ease-aparecer hover:-translate-y-0.5 hover:border-celeste-300 hover:shadow-[var(--shadow-tarjeta-hover)]"
     >
       {/* Sin foto, el color y el ícono de su rubro: con casi mil fichas del
