@@ -8,6 +8,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { AccionesRevision } from "@/components/admin/acciones-revision";
+import { FotoAmpliable } from "@/components/admin/foto-ampliable";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { formatearFechaHora } from "@/lib/format";
@@ -109,10 +110,11 @@ function Foto({
       </div>
     );
   }
+  // Se toca y se ve entera, en grande (`FotoAmpliable`).
   return (
-    <div className={cn(marco, "relative overflow-hidden rounded-lg ring-1 ring-slate-200")}>
+    <FotoAmpliable rutas={[ruta!]} alt={alt} className={marco}>
       <Image src={url} alt={alt} fill sizes="320px" className="object-cover" />
-    </div>
+    </FotoAmpliable>
   );
 }
 
@@ -181,10 +183,10 @@ function Fotos({ rutas, alt }: { rutas: string[]; alt: string }) {
   }
   return (
     <div className="flex flex-wrap gap-2">
-      {rutas.map((ruta) => (
-        <div key={ruta} className="relative size-24 overflow-hidden rounded-lg ring-1 ring-slate-200">
+      {rutas.map((ruta, indice) => (
+        <FotoAmpliable key={ruta} rutas={rutas} indice={indice} alt={alt} className="size-24">
           <Image src={urlPublica(ruta) ?? ""} alt={alt} fill sizes="96px" className="object-contain" />
-        </div>
+        </FotoAmpliable>
       ))}
     </div>
   );
