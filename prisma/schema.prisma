@@ -354,6 +354,8 @@ model Vendedor {
   publicidadesGeneradas PublicidadGenerada[]
   /// Cuándo mejoró cada foto de producto con IA, para el tope diario.
   fotosMejoradas        FotoMejorada[]
+  /// Los correos que le mandó la Dirección desde el panel (`CorreoEnviado`).
+  correosEnviados       CorreoEnviado[]
   /// Cada tanda de propuestas de «Crear mi logo con Migue», para el tope.
   tandasDeLogos         TandaDeLogos[]
   /// Cada diseño de su «Carta para imprimir» que armó la IA; el último es el
@@ -1071,6 +1073,27 @@ model FotoMejorada {
 
   @@index([vendedorId, creadoEn])
   @@map("fotos_mejoradas")
+}
+
+// ----------------------------- Correos enviados ------------------------------
+// Los correos que la Dirección manda desde el panel municipal, uno por fila
+// (pedido del 28/12/2026). El primero es «ya podés cargar tus productos», a
+// los activos sin productos publicados. El índice único evita mandar dos veces
+// el mismo correo al mismo feriante: la fila se anota recién cuando Gmail lo
+// aceptó, así que un envío que falló se vuelve a intentar. Ver
+// `src/lib/correos-a-feriantes.ts`.
+model CorreoEnviado {
+  id         String   @id @default(cuid())
+  vendedorId String
+  vendedor   Vendedor @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+  /// Qué correo fue, ej. `"CARGAR_PRODUCTOS"`.
+  tipo       String   @db.VarChar(40)
+  /// A qué dirección salió: la cuenta pudo cambiar de correo después.
+  para       String   @db.VarChar(160)
+  enviadoEn  DateTime @default(now())
+
+  @@unique([vendedorId, tipo])
+  @@map("correos_enviados")
 }
 
 // ------------------------- Logos creados con Migue ---------------------------

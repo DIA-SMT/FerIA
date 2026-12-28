@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AvisoPorCorreo } from "@/components/admin/aviso-por-correo";
 import { EncabezadoPagina } from "@/components/admin/encabezado-pagina";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -23,10 +24,17 @@ import {
 import { buscarFeriantes } from "@/lib/busqueda-feriantes";
 import { cn } from "@/lib/cn";
 import { FERIANTES_VISIBLES } from "@/lib/consultas";
+import { casillaDeEnvio, hayCorreo } from "@/lib/correo";
+import {
+  correoCargarProductos,
+  estadoDelEnvio,
+  resumenCargarProductos,
+} from "@/lib/correos-a-feriantes";
 import { prisma } from "@/lib/db";
 import { PADRON_SIN_RECLAMAR, SOLICITUD_PENDIENTE } from "@/lib/feriantes";
 import { formatearFecha, formatearNumero } from "@/lib/format";
 import { leerPagina, paginar } from "@/lib/paginacion";
+import { obtenerSesion } from "@/lib/session";
 import { titularDe } from "@/lib/titular";
 import { ESTADOS_VENDEDOR, RUBROS, TONO_ESTADO_VENDEDOR } from "@/lib/labels";
 import { formatearWhatsapp } from "@/lib/whatsapp";
@@ -281,6 +289,10 @@ export default async function PaginaFeriantes({
         })}
       </nav>
 
+      {/* Con el filtro «Activos sin productos», avisarles por correo que ya
+          pueden cargar (pedido del 28/12/2026). */}
+      {verSinProductos && !busqueda && !feria && !rubro && <AvisoDeCarga />}
+
       {feriantes.length === 0 ? (
         <EstadoVacio
           icono={IconoUsuarios}
@@ -451,5 +463,30 @@ export default async function PaginaFeriantes({
         </>
       )}
     </>
+  );
+}
+
+async function AvisoDeCarga() {
+  const [sesion, resumen] = await Promise.all([
+    obtenerSesion(),
+    resumenCargarProductos(),
+  ]);
+  const correoPropio = sesion?.email ?? "";
+  return (
+    <AvisoPorCorreo
+      pendientes={resumen.pendientes}
+      enviados={resumen.enviados}
+      configurado={hayCorreo()}
+      casilla={casillaDeEnvio()}
+      correoPropio={correoPropio}
+      vistaPrevia={
+        correoCargarProductos({
+          para: correoPropio,
+          nombre: sesion?.nombre ?? "",
+          emprendimiento: "Tu emprendimiento",
+        }).html
+      }
+      estadoInicial={estadoDelEnvio()}
+    />
   );
 }
