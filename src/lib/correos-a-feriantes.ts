@@ -107,9 +107,9 @@ export function correoCargarProductos(datos: {
 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#0f172a;">${escapar(saludo)}</h1>
 <p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#334155;"><strong style="color:#0f172a;">${escapar(emprendimiento)}</strong> ya fue aceptado en el sitio de las Ferias Municipales de San Miguel de Tucumán.</p>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#334155;">Ya podés empezar a cargar tus productos: así los vecinos los ven, los guardan en su lista y te escriben directo por WhatsApp.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 32px;"><tr><td style="border-radius:999px;background:#0455cc;">
-<a href="${enlace}" style="display:inline-block;padding:14px 30px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Cargar mis productos</a>
-</td></tr></table>
+<div style="margin:0 0 22px;">
+<a href="${enlace}" style="display:inline-block;margin:0 8px 10px 0;padding:14px 28px;font-size:16px;font-weight:700;color:#ffffff;background:#0455cc;border:2px solid #0455cc;text-decoration:none;border-radius:999px;">Cargar mis productos</a><a href="${SITIO}" style="display:inline-block;margin:0 0 10px 0;padding:14px 24px;font-size:16px;font-weight:700;color:#0455cc;background:#ffffff;border:2px solid #0455cc;text-decoration:none;border-radius:999px;">Ir al sitio</a>
+</div>
 </td></tr>
 <tr><td style="padding:0 32px 32px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f6fe;border-radius:18px;">
@@ -123,8 +123,20 @@ ${consejos
 <tr><td style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>
 </table>
 </td></tr>
+<tr><td style="padding:0 32px 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #dbe6f7;border-radius:18px;">
+<tr>
+<td width="72" style="padding:18px 0 18px 18px;vertical-align:middle;"><img src="${SITIO}/correo/migue.png" width="64" height="64" alt="Migue" style="display:block;border:0;border-radius:999px;background:#e8f0fd;"></td>
+<td style="padding:18px 18px 18px 14px;vertical-align:middle;">
+<div style="font-size:15px;font-weight:700;color:#0f172a;line-height:1.3;">¿Dudas? Preguntale a Migue</div>
+<div style="margin-top:4px;font-size:14px;line-height:1.5;color:#475569;">Es el asistente del sitio: te ayuda a cargar tus productos, mejorar las fotos y escribir las descripciones.</div>
+<a href="${SITIO}/mi-stand" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:#0455cc;text-decoration:none;">Hablar con Migue →</a>
+</td>
+</tr>
+</table>
+</td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.6;color:#64748b;">
-¿Dudas? Respondé este correo y te ayudamos.<br>
+Este correo se envía automáticamente: por favor, no lo respondas.<br>
 Dirección de Inteligencia Artificial · Municipalidad de San Miguel de Tucumán<br>
 <a href="${SITIO}" style="color:#0455cc;text-decoration:none;">${SITIO.replace(/^https?:\/\//, "")}</a>
 </td></tr>
@@ -142,11 +154,15 @@ Dirección de Inteligencia Artificial · Municipalidad de San Miguel de Tucumán
     "Ya podés empezar a cargar tus productos: así los vecinos los ven, los guardan en su lista y te escriben directo por WhatsApp.",
     "",
     `Cargar mis productos: ${enlace}`,
+    `Ir al sitio: ${SITIO}`,
     "",
     "Para que tu stand luzca:",
     ...consejos.map((consejo) => `- ${consejo}`),
     "",
-    "¿Dudas? Respondé este correo y te ayudamos.",
+    "¿Dudas? Preguntale a Migue, el asistente del sitio: te ayuda a cargar tus productos, mejorar las fotos y escribir las descripciones.",
+    `Hablar con Migue: ${SITIO}/mi-stand`,
+    "",
+    "Este correo se envía automáticamente: por favor, no lo respondas.",
     "Dirección de Inteligencia Artificial · Municipalidad de San Miguel de Tucumán",
   ].join("\n");
 

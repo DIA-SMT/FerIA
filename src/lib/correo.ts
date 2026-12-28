@@ -60,7 +60,6 @@ export async function enviarCorreo(correo: Correo): Promise<void> {
   const casilla = process.env.CORREO_USUARIO!;
   await conexion().sendMail({
     from: { name: "Ferias Municipales SMT", address: casilla },
-    replyTo: casilla,
     to: correo.para,
     subject: correo.asunto,
     html: correo.html,
