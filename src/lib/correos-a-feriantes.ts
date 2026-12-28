@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import { after } from "next/server";
 
-import { enviarCorreo, type Correo } from "@/lib/correo";
+import { enviarCorreo, hayCorreo, type Correo } from "@/lib/correo";
 import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { prisma } from "@/lib/db";
 
@@ -19,15 +20,34 @@ const SITIO = (
   process.env.NEXT_PUBLIC_APP_URL ?? "https://feria.smt.gob.ar"
 ).replace(/\/$/, "");
 
-function destinatarios(): Prisma.VendedorWhereInput {
+/**
+ * Cuántos días espera el aviso automático a los nuevos (pedido del
+ * 28/12/2026): el que recién entra suele cargar algo enseguida, y un «ya podés
+ * cargar tus productos» mientras lo está haciendo no tiene sentido.
+ */
+export const DIAS_ANTES_DEL_AVISO = 2;
+
+/** Cada cuánto, como mucho, se fija si hay nuevos para avisar. */
+const CADA_CUANTO = 30 * 60 * 1000;
+
+/**
+ * Los que tienen que recibirlo. Con `entraronAntesDe`, sólo los que están
+ * en el sitio desde antes de esa fecha: la cuenta se creó antes, y la ficha se
+ * aprobó antes (o es del padrón y nadie tuvo que aprobarla).
+ */
+function destinatarios(entraronAntesDe?: Date): Prisma.VendedorWhereInput {
   return {
     ...FERIANTES_VISIBLES,
+    ...(entraronAntesDe && {
+      OR: [{ revisadoEn: null }, { revisadoEn: { lte: entraronAntesDe } }],
+    }),
     productos: { none: { publicado: true } },
     correosEnviados: { none: { tipo: TIPO_CARGAR_PRODUCTOS } },
     usuario: {
       AND: [
         { email: { not: { endsWith: "@example.com" } } },
         { email: { not: { endsWith: "smt.gob.ar" } } },
+        ...(entraronAntesDe ? [{ creadoEn: { lte: entraronAntesDe } }] : []),
       ],
     },
   };
@@ -193,6 +213,56 @@ export function estadoDelEnvio(): EstadoEnvio {
   return { ...estado };
 }
 
+interface Destinatario {
+  id: string;
+  emprendimiento: string;
+  usuario: { email: string; nombre: string } | null;
+}
+
+const DATOS_DEL_DESTINATARIO = {
+  id: true,
+  emprendimiento: true,
+  usuario: { select: { email: true, nombre: true } },
+} as const;
+
+/**
+ * Le manda el correo a uno y lo anota. `"salteado"` si publicó algo entre que
+ * se armó la lista y su turno.
+ */
+async function enviarA(
+  vendedor: Destinatario,
+): Promise<"enviado" | "salteado" | "fallido"> {
+  const para = vendedor.usuario?.email;
+  if (!para) return "fallido";
+  try {
+    const yaPublico = await prisma.producto.count({
+      where: { vendedorId: vendedor.id, publicado: true },
+    });
+    if (yaPublico > 0) return "salteado";
+    await enviarCorreo(
+      correoCargarProductos({
+        para,
+        nombre: vendedor.usuario?.nombre ?? "",
+        emprendimiento: vendedor.emprendimiento,
+      }),
+    );
+    await prisma.correoEnviado.create({
+      data: { vendedorId: vendedor.id, tipo: TIPO_CARGAR_PRODUCTOS, para },
+    });
+    return "enviado";
+  } catch (error) {
+    console.error(
+      "[correo] no salió «cargar productos» para el vendedor",
+      vendedor.id,
+      error instanceof Error ? error.message : error,
+    );
+    return "fallido";
+  }
+}
+
+let rondaCorriendo = false;
+let ultimaRonda = 0;
+
 /**
  * Arranca el envío a todos los que faltan y vuelve enseguida: son unos cien
  * correos, de a uno cada dos segundos, y esperar a que terminen dejaría al
@@ -201,18 +271,14 @@ export function estadoDelEnvio(): EstadoEnvio {
  *
  * Cada correo aceptado por Gmail se anota en `CorreoEnviado`; uno que falla
  * no, así que volver a tocar el botón reintenta sólo esos. Si ya hay un envío
- * en curso, no arranca otro.
+ * en curso (o la ronda automática está mandando), no arranca otro.
  */
 export async function empezarEnvioCargarProductos(): Promise<EstadoEnvio> {
-  if (estado.enCurso) return estadoDelEnvio();
+  if (estado.enCurso || rondaCorriendo) return estadoDelEnvio();
 
   const lista = await prisma.vendedor.findMany({
     where: destinatarios(),
-    select: {
-      id: true,
-      emprendimiento: true,
-      usuario: { select: { email: true, nombre: true } },
-    },
+    select: DATOS_DEL_DESTINATARIO,
     orderBy: { id: "asc" },
   });
 
@@ -220,42 +286,67 @@ export async function empezarEnvioCargarProductos(): Promise<EstadoEnvio> {
 
   void (async () => {
     for (const vendedor of lista) {
-      const para = vendedor.usuario?.email;
-      if (!para) {
-        estado.fallidos++;
-        continue;
-      }
-      try {
-        // Puede haber publicado algo entre que se armó la lista y su turno.
-        const yaPublico = await prisma.producto.count({
-          where: { vendedorId: vendedor.id, publicado: true },
-        });
-        if (yaPublico > 0) {
-          estado.total--;
-          continue;
-        }
-        await enviarCorreo(
-          correoCargarProductos({
-            para,
-            nombre: vendedor.usuario?.nombre ?? "",
-            emprendimiento: vendedor.emprendimiento,
-          }),
-        );
-        await prisma.correoEnviado.create({
-          data: { vendedorId: vendedor.id, tipo: TIPO_CARGAR_PRODUCTOS, para },
-        });
-        estado.enviados++;
-      } catch (error) {
-        estado.fallidos++;
-        console.error(
-          "[correo] no salió «cargar productos» para el vendedor",
-          vendedor.id,
-          error instanceof Error ? error.message : error,
-        );
-      }
+      const resultado = await enviarA(vendedor);
+      if (resultado === "enviado") estado.enviados++;
+      else if (resultado === "fallido") estado.fallidos++;
+      else estado.total--;
     }
     estado.enCurso = false;
   })();
 
   return estadoDelEnvio();
+}
+
+/**
+ * El aviso automático a los nuevos (pedido del 28/12/2026): a los que entraron
+ * hace más de `DIAS_ANTES_DEL_AVISO` días y todavía no publicaron nada, una
+ * sola vez. Manda como mucho 20 por ronda; si quedan, siguen en la próxima.
+ */
+export async function rondaDeCorreos(ahora = new Date()): Promise<number> {
+  const limite = new Date(
+    ahora.getTime() - DIAS_ANTES_DEL_AVISO * 24 * 60 * 60 * 1000,
+  );
+  const lista = await prisma.vendedor.findMany({
+    where: destinatarios(limite),
+    select: DATOS_DEL_DESTINATARIO,
+    orderBy: { id: "asc" },
+    take: 20,
+  });
+  let enviados = 0;
+  for (const vendedor of lista) {
+    if ((await enviarA(vendedor)) === "enviado") enviados++;
+  }
+  if (enviados > 0) {
+    console.log(`[correo] aviso automático: ${enviados} enviados`);
+  }
+  return enviados;
+}
+
+/**
+ * Larga la ronda, a lo sumo cada media hora, cuando alguien entra al panel o
+ * a la administración: no hay cron, igual que con las fotos con texto
+ * (`pedirRondaDeFotos`). Sin casilla configurada no hace nada.
+ */
+export function pedirRondaDeCorreos(): void {
+  if (!hayCorreo()) return;
+  const ahora = Date.now();
+  if (rondaCorriendo || estado.enCurso || ahora - ultimaRonda < CADA_CUANTO) {
+    return;
+  }
+  ultimaRonda = ahora;
+  const trabajo = async () => {
+    rondaCorriendo = true;
+    try {
+      await rondaDeCorreos();
+    } catch (error) {
+      console.error("[correo] falló la ronda automática", error);
+    } finally {
+      rondaCorriendo = false;
+    }
+  };
+  try {
+    after(trabajo);
+  } catch {
+    void trabajo();
+  }
 }

@@ -32,6 +32,7 @@ export function AvisoPorCorreo({
   correoPropio,
   vistaPrevia,
   estadoInicial,
+  diasAntesDelAviso,
 }: {
   pendientes: number;
   enviados: number;
@@ -41,6 +42,8 @@ export function AvisoPorCorreo({
   /** El HTML del correo, para verlo antes de mandarlo. */
   vistaPrevia: string;
   estadoInicial: EstadoEnvio;
+  /** A los cuántos días de entrar les llega solo a los nuevos. */
+  diasAntesDelAviso: number;
 }) {
   const [pendientes, setPendientes] = useState(pendientesIniciales);
   const [enviados, setEnviados] = useState(enviadosIniciales);
@@ -128,6 +131,10 @@ export function AvisoPorCorreo({
                 : `${formatearNumero(pendientes)} por avisar`}
               {enviados > 0 &&
                 ` · ${formatearNumero(enviados)} ya lo recibieron`}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Los nuevos lo reciben solos si a los {diasAntesDelAviso} días de
+              entrar todavía no publicaron nada.
             </p>
           </div>
         </div>

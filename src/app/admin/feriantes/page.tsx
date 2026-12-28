@@ -27,6 +27,7 @@ import { FERIANTES_VISIBLES } from "@/lib/consultas";
 import { casillaDeEnvio, hayCorreo } from "@/lib/correo";
 import {
   correoCargarProductos,
+  DIAS_ANTES_DEL_AVISO,
   estadoDelEnvio,
   resumenCargarProductos,
 } from "@/lib/correos-a-feriantes";
@@ -487,6 +488,7 @@ async function AvisoDeCarga() {
         }).html
       }
       estadoInicial={estadoDelEnvio()}
+      diasAntesDelAviso={DIAS_ANTES_DEL_AVISO}
     />
   );
 }
